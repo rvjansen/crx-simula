@@ -1,0 +1,17 @@
+begin
+  class vector;
+  begin
+    integer array data(-1:1);
+    procedure fill; setfirst(data);
+  end;
+  procedure setfirst(a); integer array a;
+    a(lowerbound(a,1)) := 7;
+  ref(vector) v;
+  v :- new vector;
+  v.fill;
+  outint(v.data(-1),1);
+  v.data(-1) := 0;
+  setfirst(v.data);
+  outint(v.data(lowerbound(v.data,1)),1);
+  outimage
+end

@@ -27,12 +27,18 @@ the output checks. Keep the initial baseline for historical comparison.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 67 originals match the expected output, 35 are rejected,
+local cREXX VM, 69 originals match the expected output, 33 are rejected,
 and eight have narrower checks. Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
 with IBM floating point.
 
+- `conways-game-of-life` checks five generations of a blinker and 30
+  generations of a glider, with dead cells outside each grid.
+- In `array-concatenation` the comment before the second copy loop extends
+  to the semicolon after its assignment. The original leaves four elements
+  zero. The smoke suite also terminates that comment in a build copy and
+  checks that the four elements become 0, 5, 10 and 15.
 - `ordered-words` runs twice over a four-word test dictionary and prints
   both longest ordered words.
 - The unmodified `mandelbrot-set` assembles. Its escape condition can

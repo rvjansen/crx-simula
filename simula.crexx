@@ -501,7 +501,7 @@ block: procedure expose names slots tok kind idx ln tokenstart
   saved = slots
   localnames = ''
   pending = ''
-  processes = ''
+  classes = ''
   forwardrefs = ''
   cls = ''
   types = 'INTEGER REAL BOOLEAN TEXT CHARACTER'
@@ -529,9 +529,8 @@ block: procedure expose names slots tok kind idx ln tokenstart
       call scan
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
-      processname = tok
+      classes = classes tok
       call classdecl base
-      if subtype(base,'Kg24:0') then processes = processes processname
       iterate
     end
     if tok = 'SWITCH' then do
@@ -556,6 +555,7 @@ block: procedure expose names slots tok kind idx ln tokenstart
       call scan
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
+      classes = classes tok
       call classdecl ''
       iterate
     end
@@ -694,7 +694,7 @@ block: procedure expose names slots tok kind idx ln tokenstart
   do f = 1 to words(forwardrefs)
     if isclass(word(forwardrefs,f)) = 0 then call fail 'Unknown reference class' word(forwardrefs,f)
   end
-  if processes <> '' then call processbodies processes
+  if classes <> '' then call classbodies classes
   if pending <> '' then call compilepending pending
   do while tok <> 'END'
     if tok <> ';' then call statement
@@ -1430,12 +1430,33 @@ subscript: procedure = .string expose tok
   call emit 'iadd' off || ',' || off || ',' || (dim*2+2)
   return off
 
+/* An array attribute is stored in the indexed field of its owner.
+   Pass that array itself, preserving bounds and reference transmission. */
+arrayactual: procedure = .string expose tok
+  field = ''
+  item = lookup()
+  if left(item,1) = 'Z' then do
+    parts = translate(substr(item,2),' ','#')
+    field = word(parts,2)
+    call checktype field,'A'
+    return fieldarray(word(parts,1),field)
+  end
+  if left(item,1) = 'R' & tok = '.' then do
+    call scan
+    field = resolved(refclass(item),tok)
+    call checktype field,'A'
+    call scan
+    call emit 'ichkrng' reg(item) || ',1,g4'
+    return fieldarray(reg(item),field)
+  end
+  call checktype item,'A'
+  return item
+
 arraybound: procedure = .string expose tok
   upperbound = (tok = 'UPPERBOUND')
   call scan
   call need '('
-  spec = lookup()
-  call checktype spec,'A'
+  spec = arrayactual()
   arr = reg(substr(spec,2))
   call need ','
   dim = expression(1)
@@ -1938,8 +1959,7 @@ invoke: procedure = .string expose code tok callbacks names
         code = caller
       end
       else if t = lower(t) then do
-        arrayarg = lookup()
-        call checktype arrayarg,'A'
+        arrayarg = arrayactual()
         value = substr(arrayarg,2)
         call checktype value,upper(t)
         if substr(modes,i,1) = 'D' then value = duplicatearray(value)
@@ -2019,7 +2039,7 @@ endcall: procedure expose withinmethod methodstates states
 
 /* g4 allocates instance numbers across all classes. g5 associates
    each instance with a class tag for virtual dispatch. */
-classdecl: procedure expose names slots tok kind current bodies context idx ln
+classdecl: procedure expose names slots tok kind current idx ln
   arg base = .string
   if current <> '' then call fail 'Local classes are unsupported'
   if kind <> 'ID' then call fail 'Expected class name'
@@ -2178,29 +2198,26 @@ classdecl: procedure expose names slots tok kind current bodies context idx ln
   end
   names = cname names
   slots = spec slots
-  deferred = subtype(spec,'Kg24:0')
+  /* Resolve methods and operating rules after all class headers in
+     the block, so a base method sees later virtual overrides. */
   if methods <> '' then do
-    if deferred then do
-      names = '#methods' || counter names
-      slots = translate(strip(methods),'/',' ') slots
-    end
-    else call compilemethods spec,methods
+    names = '#methods' || counter names
+    slots = translate(strip(methods),'/',' ') slots
   end
   hasbase = 0
-  if base <> '' then hasbase = wordpos(substr(classkey(base),2),bodies)
+  if base <> '' then hasbase = wordpos('#rule' || classkey(base),names)
   if (inside = 1 & tok <> 'END') | arrays <> '' | hasbase > 0 then do
     names = '#rule' || counter names
     slots = idx || '/' || ln || '/' || tok || arrays slots
-    if deferred then do
+    if inside = 1 then do
       depth = 0
       do while tok <> 'END' | depth > 0
-        if kind = 'EOF' then call fail 'Unterminated process'
+        if kind = 'EOF' then call fail 'Unterminated class'
         if tok = 'BEGIN' then depth = depth+1
         if tok = 'END' then depth = depth-1
         call scan
       end
     end
-    else call operating spec
   end
   if inside = 1 then do
     call need 'END'
@@ -2212,16 +2229,16 @@ classdecl: procedure expose names slots tok kind current bodies context idx ln
   call need ';'
   return
 
-/* Resolve mutually referring processes against the complete block. */
-processbodies: procedure expose names slots idx ln tok kind tokenstart
-  arg processes = .string
+/* Resolve mutually referring classes against the complete block. */
+classbodies: procedure expose names slots idx ln tok kind tokenstart
+  arg classes = .string
   savedidx = idx
   savedln = ln
   savedtok = tok
   savedkind = kind
   savedstart = tokenstart
-  do j = 1 to words(processes)
-    cls = metadata(word(processes,j))
+  do j = 1 to words(classes)
+    cls = metadata(word(classes,j))
     key = classkey(cls)
     n = wordpos('#methods' || key,names)
     if n > 0 then call compilemethods cls,translate(word(slots,n),' ','/')
@@ -2234,7 +2251,7 @@ processbodies: procedure expose names slots idx ln tok kind tokenstart
   tokenstart = savedstart
   return
 
-newobject: procedure = .string expose tok system bodies
+newobject: procedure = .string expose tok system names
   if tok = 'NEW' then call scan
   cls = lookup()
   call checktype cls,'K'
@@ -2290,7 +2307,7 @@ newobject: procedure = .string expose tok system bodies
     end
   end
   if arity > 0 then call need ')'
-  if wordpos(tag,bodies) > 0 & subtype(cls,'Kg24:0') = 0 then call emit 'call1' reg(fresh('I')) || ',drive(),' || counter
+  if wordpos('#rule' || classkey(cls),names) > 0 & subtype(cls,'Kg24:0') = 0 then call emit 'call1' reg(fresh('I')) || ',drive(),' || counter
   return item
 
 /* Common Base Language 5.4, reference identity. */
@@ -2322,7 +2339,6 @@ conditional: procedure = .string
   call emit 'brf' other || ',' || reg(test)
   yes = expression(1)
   t = left(yes,1)
-  if t = 'R' then call fail 'Unsupported reference conditional'
   result = fresh(t)
   call emit 'copy' reg(result) || ',' || reg(yes)
   call emit 'br' done
@@ -2333,6 +2349,21 @@ conditional: procedure = .string
     if left(no,1) = 'Q' then result = 'Q' || substr(result,2)
   end
   else call checktype no,t
+  if t = 'R' then do
+    /* NONE imposes no qualification. Otherwise walk the prefix chain
+       to find the most specific class shared by both alternatives. */
+    cls = refclass(yes)
+    othercls = refclass(no)
+    if cls = 'NONE' then cls = othercls
+    else if othercls <> 'NONE' then do
+      do while cls <> ''
+        if subtype(othercls,cls) then leave
+        cls = parentclass(cls)
+      end
+      if cls = '' then call fail 'Incompatible reference alternatives'
+    end
+    result = result || ':' || cls
+  end
   call emit 'copy' reg(result) || ',' || reg(no)
   call emit done || ':'
   return result
@@ -3112,12 +3143,15 @@ virtualcall: procedure expose names slots
   call emit 'attrgeti' tag || ',' || receiver || ',g5'
   do j = 1 to words(slots)
     candidate = word(slots,j)
-    if left(candidate,1) <> 'K' | wordpos(candidate,seen) > 0 then iterate
-    seen = seen candidate
+    if left(candidate,1) <> 'K' then iterate
+    key = classkey(candidate)
+    if wordpos(key,seen) > 0 then iterate
+    seen = seen key
     if subtype(candidate,cls) = 0 then iterate
     override = resolved(candidate,name)
     if override = spec then iterate
     if left(override,pos(':',override)) <> left(spec,pos(':',spec)) then call fail 'Incompatible virtual override'
+    if namemodes(entryof(override)) <> namemodes(entryof(spec)) then call fail 'Incompatible virtual parameter modes'
     skip = fresh('L')
     call emit 'ieq' flag || ',' || tag || ',' || substr(classkey(candidate),2)
     call emit 'brf' skip || ',' || flag
@@ -3489,9 +3523,12 @@ storeref: procedure
   else call emit 'attrseti' reg(target) || ',' || offset || ',' || reg(value)
   return
 
-thisobject: procedure = .string expose context
+thisobject: procedure = .string expose context names slots
   call scan
   cls = lookup()
+  call checktype cls,'K'
+  binding = wordpos('#this' || classkey(cls),names)
+  if binding > 0 then return word(slots,binding)
   if context = '' then call fail 'THIS outside class'
   if subtype(context,cls) = 0 then call fail 'Invalid THIS qualifier'
   return 'R2:' || cls
@@ -3571,6 +3608,11 @@ objectstmt: procedure expose tok system
       arr = fieldarray(owner,field)
       owner = subscript(arr)
       field = substr(arr,2)
+    end
+    if left(field,1) = 'P' & substr(field,2,1) = 'R' then do
+      obj = invoke(field,owner || '!' || cls || '!' || attr)
+      if tok = '.' | tok = 'QUA' then iterate
+      return
     end
     if left(field,1) = 'P' then call dispatch cls,attr,field,owner
     else if left(field,1) = 'R' then call storeref field,owner
@@ -4409,6 +4451,8 @@ connectfields: procedure expose names slots
   node = cls
   seen = ''
   do while node <> ''
+    names = '#this' || classkey(node) names
+    slots = 'R' || substr(receiver,2) || ':' || node slots
     prefix = classkey(node) || '.'
     do i = 1 to words(before)
       key = word(before,i)

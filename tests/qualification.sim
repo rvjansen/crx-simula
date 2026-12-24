@@ -1,0 +1,23 @@
+begin
+  class base(n); integer n;
+  virtual: procedure score is integer procedure score;;
+  begin
+    integer procedure total; total := score + n;
+  end;
+  base class child; begin integer procedure score; score := 10; end;
+  base class sibling; begin integer procedure score; score := 20; end;
+  ref(base) x,y;
+  x :- if true then new child(1) else new sibling(2);
+  y :- if false then none else new sibling(3);
+  outint(x.total,2); outint(y.total,2);
+  inspect x when child do begin
+    inspect y when sibling do begin
+      outint(this base.n,1);
+      outint(this child.n,1)
+    end;
+    outint(this base.n,1)
+  end;
+  x :- if false then x else none;
+  if x == none then outtext(" ok");
+  outimage
+end

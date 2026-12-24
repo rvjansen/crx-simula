@@ -33,6 +33,13 @@ test "$(tail -1 build/solve-ebcdic.actual)" = '168 SOLUTIONS FOUND'
 test "$(grep -c '=    24.0000$' build/solve-ebcdic.actual)" = 168
 test "$(wc -l <build/solve-ebcdic.actual | tr -d ' ')" = 170
 echo 'PASS 24-game solver with EBCDIC space'
+check tests/qualification.sim '1123311 ok'
+check tests/arrayfield.sim '77'
+# End the original comment before the second array copy loop.
+sed 's/reduce one index expression to a variable$/reduce one index expression to a variable;/' tests/compat/sources/array-concatenation.simula >build/concat-fixed.sim
+check build/concat-fixed.sim '   3.00  10.00  17.00   0.00   5.00  10.00  15.00
+   1.00   3.00   5.00
+   1.00   3.00   5.00  -1.00  -4.00  -7.00 -10.00'
 check tests/identity.sim '12345'
 check examples/array.sim ' 4 1 0 1 4'
 check tests/control.sim 'Hi "there"
@@ -55,6 +62,8 @@ reject 'begin procedure p(f); procedure f is procedure f(x); integer x;; begin e
 reject 'begin procedure p(f); integer procedure f; begin end; procedure q; begin end; p(q) end' 'Procedure result mismatch'
 reject 'begin procedure p(a); value a; text array a; begin end end' 'Invalid VALUE array type'
 reject 'begin procedure p(l); label l; goto l; p(missing) end' 'Undefined label'
+reject 'begin class a;; class b;; ref(a) x; x :- if true then new a else new b end' 'Incompatible reference alternatives'
+reject 'begin class a;; ref(a) x; x :- this a end' 'THIS outside class'
 reject 'begin if 1 =/= 2 then outimage end' 'Expected object references'
 reject 'begin if none = none then outimage end' 'Use == or =/='
 reject 'begin integer x=4; x:=5 end' 'Cannot assign to constant'

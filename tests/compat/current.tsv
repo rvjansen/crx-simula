@@ -15,7 +15,7 @@ ackermann-function.simula	passed	-
 anagrams-deranged-anagrams.simula	rejected	Line 7: Unknown identifier or unsupported construct near [CLASS]
 anagrams.simula	rejected	Line 2: Expected BEGIN near [CIM]
 apply-a-callback-to-an-array.simula	passed	-
-array-concatenation.simula	rejected	Line 31: Unknown identifier or unsupported construct near [LINEARFILLFR]
+array-concatenation.simula	passed	-
 array-length-1.simula	passed	-
 array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
 arrays-1.simula	passed	-
@@ -40,7 +40,7 @@ comments-2.simula	rejected	Line 2: Expected BEGIN near []
 comments-3.simula	rejected	Line 2: Expected BEGIN near []
 conditional-structures-1.simula	passed	-
 conditional-structures-2.simula	passed	-
-conways-game-of-life.simula	rejected	Line 28: Unsupported reference conditional near [ELSE]
+conways-game-of-life.simula	passed	-
 copy-a-string.simula	passed	-
 count-in-octal.simula	assembled	Prints through MAXINT; see bounded card test
 count-occurrences-of-a-substring.simula	passed	-
@@ -80,7 +80,7 @@ pi-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
 pi-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
 power-set.simula	passed	-
 prime-decomposition.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
-primes---allocate-descendants-to-their-ancestors.simula	rejected	Line 14: Unknown identifier or unsupported construct near [CLASS]
+primes---allocate-descendants-to-their-ancestors.simula	rejected	Line 161: Duplicate declaration near [LIST_OF_REAL]
 program-termination.simula	rejected	Line 1: Expected BEGIN near [IF]
 rain.simula	rejected	Line 2: Expected ; near [:]
 reverse-a-string.simula	passed	-
