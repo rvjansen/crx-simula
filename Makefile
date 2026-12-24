@@ -1,4 +1,4 @@
-.PHONY: all test conformance
+.PHONY: all test conformance differential jesimport ibmprobes
 all: build/simula.rxbin
 
 build/simula.rxbin: simula.crexx
@@ -16,8 +16,12 @@ build/%.rxbin: build/%.rxas
 test: build/simula.rxbin conformance
 	sh tests/run.sh
 
-conformance: build/simula.rxbin build/check.rxbin
-	sh tests/check conformance
+conformance differential ibmprobes: build/simula.rxbin build/check.rxbin
+	sh tests/check $@
+
+jesimport: build/check.rxbin
+	pdftotext -fixed 6.84 "$(PDF)" build/jes2.txt
+	sh tests/check jesimport
 
 build/check.rxbin: tests/check.crexx
 	mkdir -p build

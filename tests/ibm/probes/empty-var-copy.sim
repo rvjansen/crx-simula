@@ -1,0 +1,3 @@
+begin text t,u; t :- copy("A");
+  if u < t then outtext("Y") else outtext("N"); outimage
+end

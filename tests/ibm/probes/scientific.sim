@@ -1,0 +1,3 @@
+begin
+  outreal(12.5,4,14); outreal(-12.5,4,14); outreal(0,4,14); outimage
+end

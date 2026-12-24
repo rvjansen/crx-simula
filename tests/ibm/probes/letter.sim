@@ -1,0 +1,4 @@
+begin
+  outtext("aBc"); outint(rank('a'),4);
+  outchar(char(129)); outint(rank(char(129)),4); outimage
+end

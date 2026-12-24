@@ -1,0 +1,31 @@
+#!/bin/sh
+# Generate a deck only. Submission is a separate, explicit step.
+set -eu
+case ${1-} in ''|*[!A-Z0-9@#$]*|[0-9]*) echo "Supply an MVS job name" >&2; exit 1;; esac
+test "${#1}" -le 8
+printf "//%-8s JOB (SIMULA),'CRXCBL',CLASS=A,MSGCLASS=A,\n" "$1"
+echo '//             REGION=1M,MSGLEVEL=(1,1),TIME=3'
+root=tests/conformance
+tag=PDF
+if [ "${2-}" = probes ]; then root=tests/ibm/probes; tag=PROBE; fi
+n=0
+while read -r key page rest; do
+    n=$((n+1))
+    printf '//* %s %s %s\n//CBL%03d   EXEC SIMCG\n' "$key" "$tag" "$page" "$n"
+    # SIMCG appends to &&LOADSET. Isolate each program within the job.
+    printf '//SIM.SYSGO DD DSN=&&OBJ%03d\n//SIM.SYSIN DD *\n' "$n"
+    LC_ALL=C awk 'length>72 || /^\/[*\/]/ {exit 1} {print}' "$root/$key.sim"
+    printf '/*\n//GO.SYSLIN DD DSN=&&OBJ%03d\n//GO.SYSIN DD DUMMY\n' "$n"
+done < $root/manifest.txt
+if [ "$tag" = PROBE ]; then
+    cat <<'EOF'
+//RAWCASE  EXEC PGM=IEBGENER
+//SYSPRINT DD SYSOUT=A
+//SYSUT1   DD *
+CaseProbe aBc
+/*
+//SYSUT2   DD SYSOUT=A,DCB=(RECFM=F,LRECL=80,BLKSIZE=80)
+//SYSIN    DD DUMMY
+EOF
+fi
+echo '//'

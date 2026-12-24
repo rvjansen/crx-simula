@@ -1,0 +1,5 @@
+begin text t;
+  t :- copy("aBc");
+  outint(rank(t.getchar),3); outint(rank(t.getchar),3);
+  outint(rank(t.getchar),3); outimage
+end

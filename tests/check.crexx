@@ -18,7 +18,9 @@ dispatch: procedure expose testroot work htab nl label refdata
   if left(testroot,12) <> 'build/check.' then call fail 'Use the tests/check launcher'
   call safename substr(testroot,13)
   if suite = 'compat' then call corpus
-  else if suite = 'conformance' then call conformance
+  else if suite = 'conformance' | suite = 'differential' then call conformance suite
+  else if suite = 'jesimport' then call jesimport
+  else if suite = 'ibmprobes' then call ibmprobes
   else if suite = 'cases' then call probes
   else if suite = 'seven' then call seven
   else if suite = 'precision' | suite = 'hercules' then call measure (suite = 'hercules')
@@ -148,6 +150,10 @@ compilecase: procedure expose work
 
 /* The page number is the one-based PDF index, including front matter. */
 conformance: procedure expose work nl label
+  arg suite = .string
+  ibmfile = 'tests/ibm/release12.txt'
+  same = 0
+  differences = 0
   root = 'tests/conformance/'
   diagnostic = .string
   manifest = root || 'manifest.txt'
@@ -180,11 +186,41 @@ conformance: procedure expose work nl label
       end
       else call fail 'Unknown outcome' outcome
     end
-    say 'PASS' label outcome
+    if suite = 'differential' then do
+      record = linein(ibmfile)
+      if word(record,1) <> key then call fail 'IBM case mismatch'
+      go = word(record,3)
+      start = pos('|',record)+1
+      finish = pos('|',record,start)
+      if start < 2 | finish < start then call fail 'Invalid IBM reference'
+      result = substr(record,start,finish-start)
+      reason = ''
+      if go = '-' then do
+        if outcome <> 'reject' then reason = 'IBM rejected'
+      end
+      else if go <> '0000' then do
+        if outcome <> 'trap' then reason = 'IBM runtime error'
+      end
+      else if outcome <> 'run' then reason = 'IBM executed'
+      else if result \== expected then do
+        reason = 'output'
+        if result == upper(expected) then reason = 'case'
+      end
+      if reason = '' then same = same+1
+      else do
+        differences = differences+1
+        say 'DIFF' reason record 'local' outcome expected
+      end
+    end
+    else say 'PASS' label outcome
     total = total+1
   end
   if total = 0 then call fail 'Empty conformance manifest'
   say total 'Common Base Language checks passed'
+  if suite = 'differential' then do
+    if lines(ibmfile) > 0 then call fail 'Unused IBM reference'
+    say same 'matching outcomes,' differences 'differences against IBM Release 12.00'
+  end
   return
 
 probes: procedure expose testroot work nl label
@@ -641,4 +677,112 @@ hercules: procedure expose work nl
     call equal left(word(memory,3) || word(memory,4),digits+2),word(expected,row*2+2)
   end
   say 'Hercules verified 28 sums and both cancellations'
+  return
+/* v1403, pdftotext -fixed 6.84. Each test prints at most one line. */
+jesimport: procedure expose nl label
+  file = 'build/jes2.txt'
+  manifest = 'tests/conformance/manifest.txt'
+  sims = ''
+  runs = ''
+  keys = ''
+  objects = ''
+  listings = 0
+  executed = 0
+  signals = ''
+  diagnostics = ''
+  outputs = ''
+  do while lines(file) > 0
+    row = linein(file)
+    if left(row,1) == '0c'x then row = substr(row,2)
+    if word(row,1) = '***' & wordpos(word(row,3),'PDF PROBE') > 0 then do
+      if word(row,3) = 'PROBE' then manifest = 'tests/ibm/probes/manifest.txt'
+      keys = keys lower(word(row,2))
+    end
+    if word(row,2) = '//SIM.SYSGO' then objects = objects word(row,4)
+    if word(row,2) = 'JOB' & left(word(row,5),3) = 'CBL' & word(row,8) = 'RC=' then do
+      step = word(row,5)
+      if word(row,6) = 'SIM' then do
+        if step <> 'CBL' || right('000' || (words(sims)+1),3) then call fail 'Unexpected step' step
+        sims = sims word(row,9)
+      end
+      else if word(row,6) = 'GO' then runs = runs step word(row,9)
+    end
+    if pos('SIMULA 67 (VERS 12.00)',row) > 0 & word(row,wordpos('PAGE',row)+1) = '1' then do
+      listings = listings+1
+      diagnostics = diagnostics || nl || listings
+    end
+    if left(word(row,1),3) = 'SIM' & word(row,3) = 'LINE' then diagnostics = diagnostics word(row,1)
+    if left(word(row,1),3) = 'ZYQ' & pos('****',word(row,1)) = 7 then signals = signals || ' ' || listings left(word(row,1),6)
+    if pos('END OF SIMULA PROGRAM EXECUTION',row) > 0 then do
+      executed = executed+1
+      stop = pos('ZYQ994',row)
+      if stop < 14 then call fail 'Unexpected print columns'
+      outputs = outputs || substr(row,14,stop-14) || nl
+    end
+  end
+  if listings = 0 | listings <> words(keys) | listings <> words(sims) | executed*2 <> words(runs) then call fail 'Incomplete JES listing'
+  data = ''
+  do j = 1 to listings
+    key = word(keys,j)
+    label = key
+    suffix = right('000' || j,3)
+    if key <> word(linein(manifest),1) | word(objects,j) <> 'DSN=&&OBJ' || suffix then call fail 'Deck mismatch'
+    sim = word(sims,j)
+    k = wordpos('CBL' || suffix,runs)
+    go = '-'
+    value = ''
+    if k > 0 then do
+      go = word(runs,k+1)
+      value = substr(outputs,1,pos(nl,outputs)-1)
+      outputs = substr(outputs,pos(nl,outputs)+1)
+      if go <> 0 then do
+        sig = wordpos(j,signals)
+        if sig = 0 then call fail 'Missing runtime diagnostic'
+        value = word(signals,sig+1)
+      end
+    end
+    else if sim <= 4 then call fail 'Missing GO'
+    diagnostics = substr(diagnostics,2)
+    eol = pos(nl,diagnostics || nl)
+    codes = substr(diagnostics,length(j)+1,eol-length(j)-1)
+    diagnostics = substr(diagnostics,eol)
+    data = data || key sim go '|' || value || '|' || codes || nl
+  end
+  if lines(manifest) > 0 then call fail 'Missing cases'
+  call writefile 'build/ibm.txt',data
+  return
+
+ibmprobes: procedure expose nl work
+  root = 'tests/ibm/probes/'
+  manifest = root || 'manifest.txt'
+  records = root || 'release12.txt'
+  do while lines(manifest) > 0
+    key = linein(manifest)
+    row = linein(records)
+    if word(row,1) <> key then call fail 'Probe list mismatch' key
+    first = pos('|',row)+1
+    last = pos('|',row,first)
+    if first < 2 | last < first then call fail 'Invalid probe record'
+    expected = substr(row,first,last-first)
+    modes = 'native'
+    if wordpos(key,'loop cancel sum fixed scientific rounding loop-long sum-long above below literal half') > 0 then modes = 'native ibm370 decimal'
+    say 'IBM' row
+    do n = 1 to words(modes)
+      mode = word(modes,n)
+      call startcase key || '-' || mode
+      source = root || key || '.sim'
+      if key = 'recovery' then do
+        log = work || '/diagnostic'
+        status = shell('timeout 15 ./simc' source work || '/program.rxas >' || log '2>&1')
+        if status <> 1 | pos('Type mismatch',readfile(log)) = 0 then call fail 'Expected assignment diagnostic'
+        say 'DIFF local rejection'
+        iterate
+      end
+      call compilecase source,'--mode' mode
+      output = execute('',0)
+      if word(row,3) == '0000' & output == expected || nl then say 'MATCH' mode
+      else say 'DIFF' mode '|' || changestr(nl,output,'') || '|'
+    end
+  end
+  if lines(records) > 0 then call fail 'Unused probe records'
   return

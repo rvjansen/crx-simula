@@ -101,6 +101,12 @@ sequence numbers. Extract the Simula source from JCL first.
 
 ## Compatibility testing
 
+Run `make differential` to compare the 20 conformance cases with
+[Release 12.00 results from MVS](tests/ibm/README.md). The first run
+matched 13 outcomes and found seven differences, including four in letter case.
+Run `make ibmprobes` for the 23 follow-up cases, including comparisons
+of native, ibm370 and decimal output with the original runtime.
+
 Run `make conformance` for the [Common Base Language checks](tests/conformance/README.md).
 `make test` includes them. Both targets require GNU `timeout` or `gtimeout`
 (coreutils). Each case identifies its source page and checks the expected
@@ -172,7 +178,9 @@ archive and tests 20 programs using two class libraries. Try
 - [Classes](tests/prefix.sim) support inherited parameters and fields,
   operating rules with INNER, typed methods, reference fields and
   [array attributes](tests/arrayfield.sim). Base methods can call virtual
-  overrides declared later in the same block. [Reference expressions](tests/qualification.sim)
+  overrides declared later in the same block. IBM-style
+  [typed virtual procedures](tests/ibm/probes/typed.sim) check the result
+  type of the implementing method. [Reference expressions](tests/qualification.sim)
   support IF with NONE or a common prefix class, chained method calls,
   QUA, IS, IN and THIS in nested INSPECT statements.
 - [Procedure-local classes](tests/localclass.sim) capture the declaring
@@ -264,5 +272,4 @@ random draws and hardware printer channels are not emulated. Source
 input is decoded text. The scanner reads sources smaller than 16 MiB into memory.
 The [floating-point assessment](doc/floating-point.md) compares cREXX
 binary and decimal arithmetic with System/370 instructions under
-Hercules. Full program output from the IBM SIMULA compiler remains
-unverified.
+Hercules. The IBM comparison currently covers the conformance cases only.

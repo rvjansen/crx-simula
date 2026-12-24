@@ -1,0 +1,6 @@
+begin
+ real x; long real y; integer i,j;
+ i:=0; j:=0; for x := -3 step 0.2 until 2.4 do i:=i+1;
+ for y := -3 step 0.200000000000000 until 2.400000000000000 do j:=j+1;
+ outint(i,3); outint(j,3); outimage
+end

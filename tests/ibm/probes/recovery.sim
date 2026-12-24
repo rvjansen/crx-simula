@@ -1,0 +1,3 @@
+begin integer i;
+  i := 7; i := true; outint(i,3); outimage
+end

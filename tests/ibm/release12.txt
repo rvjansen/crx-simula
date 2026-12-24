@@ -1,0 +1,20 @@
+prefix-cycle 0008 - || SIM507 SIM30C
+inner 0000 0000 |ABC|
+virtual 0012 - || SIM306 SIM306 SIM31D
+membership 0000 0000 |123|
+text-order 0008 - || SIM309
+identity 0000 0000 |123|
+text-identity 0000 0000 |OK|
+object-equality 0012 - || SIM519 SIM527
+assignment 0004 0000 || SIM703
+inspect 0000 0000 |NA|
+name 0000 0000 |37|
+resume 0000 0000 |ABCD|
+jump 0000 0000 |21|
+empty 0000 0000 |OK|
+position 0000 0000 |2XB|
+negative-blanks 0000 0008 |ZYQ077|
+width 0000 0000 |[  7]|
+links 0000 0000 |OK|
+next 0000 0000 |OK|
+ordering 0000 0000 |312|

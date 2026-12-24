@@ -101,3 +101,32 @@ multiplication. The compiler does not model register scheduling, all
 instruction-specific intermediate precisions, condition codes, traps
 or the IBM mathematical and printing libraries. The decimal provider
 must support the working precision. Avoid the host `db` provider here.
+
+## Release 12.00 programs
+
+Run `make ibmprobes` for the [programs](../tests/ibm/probes) and
+[printer results](../tests/ibm/probes/release12.txt) from MVS job 535.
+Each pair below gives REAL followed by LONG REAL. The table omits field
+padding. The comparison checks it.
+
+| Probe | Release 12.00 | native | ibm370 | decimal |
+|---|---|---|---|---|
+| Cancellation at 2²⁰ | 0.00, 0.25 | 0.25, 0.25 | 0.00, 0.25 | 0.25, 0.25 |
+| Loop rows with decimal literals | 27, 27 | 27, 27 | 27, 27 | 28, 28 |
+| 27 additions from −3 | 2.4000053, 2.400000000000000 | 2.4000000, 2.400000000000001 | 2.4000053, 2.399999678134918 | 2.4000000, 2.400000000000000 |
+
+Release 12.00 rejected the double ampersand exponent with SIM103.
+The table uses loop-long and sum-long, which spell out decimal places.
+In ibm370 mode the local scanner treats a plain decimal literal as REAL,
+so assigning the result to LONG REAL can carry a short-precision error.
+Direct OUTFIX of 0.2 with ten fractional places printed 0.2000000000
+on IBM and 0.1999999881 in ibm370 mode.
+
+All three modes matched the fixed and scientific field examples and the
+values just above and below halfway. At one decimal place IBM printed
+1.2, −1.2 and 1.7 for 1.25, −1.25 and 1.75. All local modes printed
+1.3, −1.3 and 1.8. At zero decimal places both systems rounded 2.5 to 3.
+These observations do not establish a general IBM rounding rule.
+
+Use ibm370 for short REAL precision loss and cancellation. Check literal
+precision and formatting separately when reproducing printed results.

@@ -2516,12 +2516,22 @@ classdecl: procedure expose names slots tok kind current idx ln
     if tok = 'VIRTUAL' then do
       call scan
       call need ':'
-      do while tok = 'PROCEDURE'
-        call scan
+      do while wordpos(tok,'PROCEDURE INTEGER REAL BOOLEAN TEXT CHARACTER LONG') > 0
+        virtualtype = ''
+        if tok = 'LONG' then do
+          call scan
+          call need 'REAL'
+          virtualtype = longtype()
+        end
+        else if tok <> 'PROCEDURE' then do
+          virtualtype = substr('IFBSC',wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER'),1)
+          call scan
+        end
+        call need 'PROCEDURE'
         if kind <> 'ID' then call fail 'Expected virtual procedure name'
         virtualname = tok
         names = '!' || counter || '.' || tok names
-        slots = 'V' slots
+        slots = 'V' || virtualtype slots
         call scan
         if tok = 'IS' then call virtualspec counter,virtualname
         call need ';'
@@ -2570,6 +2580,18 @@ classdecl: procedure expose names slots tok kind current idx ln
     if tok = 'PROCEDURE' & inside = 1 then do
       call scan
       methodname = tok
+      ownerkey = counter
+      do while ownerkey <> ''
+        marker = wordpos('!' || ownerkey || '.' || methodname,names)
+        if marker > 0 then do
+          declared = substr(word(slots,marker),2)
+          if declared <> '' & declared <> fieldtype then call fail 'Virtual result type mismatch'
+          leave
+        end
+        parent = wordpos('@' || ownerkey,names)
+        if parent = 0 then leave
+        ownerkey = classkey(word(slots,parent))
+      end
       methods = methods routine(fieldtype,0)
       names = counter || '.' || methodname subword(names,2)
       if k = 6 then do

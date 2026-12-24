@@ -1,0 +1,3 @@
+begin
+  outfix(1.24,1,6); outfix(-1.24,1,6); outfix(1.74,1,6); outimage
+end

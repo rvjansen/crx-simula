@@ -1,0 +1,8 @@
+begin
+  class base;
+  virtual: integer procedure score;
+  begin integer procedure score; score := 1; end;
+  base class child; begin integer procedure score; score := 2; end;
+  ref(base) x;
+  x :- new child; outint(x.score,1); outimage
+end

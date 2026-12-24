@@ -1,0 +1,3 @@
+begin text t,u; t :- "A";
+  if notext < t then outtext("Y") else outtext("N"); outimage
+end
