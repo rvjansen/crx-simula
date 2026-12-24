@@ -100,10 +100,19 @@ sequence numbers. Extract the Simula source from JCL first.
 ## Compatibility testing
 
 Run `make compat` with Python 3.9 or later. The [compatibility suite](tests/compat/README.md)
-compiles all 110 supplied sources and separately exercises 19 variants
+compiles all 110 supplied sources and separately exercises 20 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
 include 65 exact output matches for originals, up from 11 initially.
 The complete report is regenerated as `build/compatibility.tsv`.
+
+The [Mandelbrot example](examples/mandelbrot.sim) renders 800 × 600 pixels
+with a recursive escape test. Run it in the build directory because it
+creates or overwrites `out.pgm` in the working directory.
+
+```sh
+make build/mandelbrot.rxbin
+(cd build && rxvm mandelbrot.rxbin)
+```
 
 The [Lamprecht compatibility review](doc/lamprecht-compatibility.md)
 covers the 1983 second edition, including the floating-point loop

@@ -442,7 +442,28 @@ def multiples(e):
 
 
 roman = {1990: "MCMXC", 2008: "MMVIII", 1666: "MDCLXVI"}
+def mandelbrot_image():
+    """Independent iterative reference for the recursive card program."""
+    width, height, limit = 32, 24, 100
+    step = 4 / width
+    image = ["P2", str(width), str(height), "255"]
+    for row in range(height):
+        for col in range(width):
+            c = complex(-0.5 + (col + 0.5 - width / 2) * step,
+                        (height / 2 - row - 0.5) * step)
+            z = 0j
+            for _ in range(limit):
+                z = z*z + c
+                if abs(z) >= 2:
+                    image.append("0")
+                    break
+            else:
+                image.append("255")
+    return "\n".join(image) + "\n"
+
+
 adapted = {
+    "mandelbrot-set": "OUTPUT WILL BE WRITTEN TO out.pgm\n",
     "rot-13": "Fvzhyn 67: NOP klm!\n",
     "count-in-octal": "".join(f"{i} => {i:o}\n" for i in range(65)),
     "program-termination": "",
@@ -503,6 +524,9 @@ def check(source, work, checks):
                             stdout=subprocess.PIPE, text=True).stdout
     if actual != checks[source.stem]:
         raise RuntimeError(f"{source.name}: unexpected output {actual[:150]!r}")
+    if source.stem == "mandelbrot-set":
+        if (work / "out.pgm").read_text() != mandelbrot_image():
+            raise RuntimeError("Mandelbrot PGM differs from the iterative reference")
     if source.stem == "string-length-2":
         return "limited", "Punctuation only. UTF-8 algorithm incompatible with EBCDIC RANK"
     return "passed", "-"

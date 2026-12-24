@@ -1,0 +1,40 @@
+begin
+    ! Full size version of the compatibility sample. Pass coordinates
+      as scalars so the VM retains no complex objects between pixels;
+    integer width, height, column, row;
+    real stepSize, x, y;
+    ref(outfile) picture;
+
+    boolean procedure inside(re, im, remaining);
+        value re, im, remaining;
+        real re, im;
+        integer remaining;
+    begin
+        real rr, ii;
+        rr := re * re;
+        ii := im * im;
+        inside := rr + ii < 4 and then
+            (remaining = 0 or else
+             inside(x + (rr - ii), y + (re * im + im * re),
+                    remaining - 1))
+    end;
+
+    width := 800;
+    height := 600;
+    stepSize := 4 / width;
+    picture :- new outfile("out.pgm");
+    picture.open(blanks(132));
+    picture.outtext("P2"); picture.outimage;
+    picture.outint(width,0); picture.outimage;
+    picture.outint(height,0); picture.outimage;
+    picture.outint(255,0); picture.outimage;
+    for row := 1 step 1 until height do begin
+        y := 0.5 * stepSize * (height + 1) - stepSize * row;
+        for column := 1 step 1 until width do begin
+            x := -0.5 - 0.5 * stepSize * (width + 1) + stepSize * column;
+            picture.outint(if inside(0,0,100) then 255 else 0,0);
+            picture.outimage
+        end
+    end;
+    picture.close
+end

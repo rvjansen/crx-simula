@@ -36,8 +36,8 @@ with IBM floating point.
 
 - `ordered-words` runs twice over a four-word test dictionary and prints
   both longest ordered words.
-- `mandelbrot-set` assembles. A reduced run wrote the PGM header and failed
-  in the recursive pixel calculation. Image generation remains unverified.
+- The unmodified `mandelbrot-set` assembles. Its escape condition can
+  recurse indefinitely. Run the corrected card program described below.
 - `15-puzzle-game` assembles. Its interactive move sequence is untested.
 - `average-loop-length` assembles. The full run requests 20 million trials
   and is excluded from the timed output checks.
@@ -59,9 +59,18 @@ is a local choice. The report does not establish identical IBM behavior.
 
 The [adapted directory](adapted/) contains separate runnable versions.
 The suite checks a 72-byte limit and pads each line to 72 columns.
-All 19 variants have expected outputs. Three also pass as original
+All 20 variants have expected outputs. Three also pass as original
 programs, so these counts overlap.
 
+- [Mandelbrot](adapted/mandelbrot-set.simula) groups the stopping test
+  and recursive call inside the radius check. Under the
+  [Simula precedence rules](https://portablesimula.github.io/github.io/doc/SimulaStandard86/chap_3.htm),
+  AND THEN binds more tightly than OR ELSE. In the original expression
+  an escaped point therefore takes the recursive branch even at zero
+  remaining iterations. The corrected test keeps the original depth of
+  100 and compares the entire 32 × 24 PGM with an iterative reference.
+  The [800 × 600 example](../../examples/mandelbrot.sim) uses scalar
+  coordinates to avoid allocating complex objects at each iteration.
 - `dogs` terminates two comments which otherwise hide the VIRTUAL clause.
   Both the original base method and the corrected override are tested.
 - `binary-search` shortens an identifier to avoid a 12-character collision.
