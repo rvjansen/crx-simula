@@ -50,7 +50,8 @@ The runtime does not parse JCL or SIMULA runtime control options.
 - The other environmental enquiry routines need a defined storage
   model. SHORT INTEGER and LONG REAL still use the VM numeric types.
 - FILENAME, LINECNT, MAXLOC, binary GET/PUT, READINTO, WRITEOUT and
-  general file arguments to GETID require file and record handling.
+  general file arguments to GETID require more than the current sequential
+  character and byte streams.
 - COPYTEXT is a register-level helper for assembler callers. CODE,
   HEXDUMP and DEBUG depend on mainframe machine state or memory layouts.
 - EXTERNAL CLASS is a separate compilation facility. The corpus imports

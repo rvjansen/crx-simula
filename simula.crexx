@@ -16,7 +16,7 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
   ln = 1
   code = ''
   count = 1
-  globals = 33
+  globals = 46
   libraryused = ''
   innerchain = ''
   finishedidx = 0
@@ -65,6 +65,7 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
     if system = 'SIMULATION' then do
       /* Process 1 represents the main block during HOLD. */
       call emit 'load g4,1'
+      call emit 'load g34,0'
       call emit 'load g18,1'
       do jmain = 5 to 21
         if wordpos(jmain,'5 9 10 11 12 13 15 16 19 21') > 0 then call emit 'minattrs g' || jmain || ',1'
@@ -75,6 +76,8 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
     end
     call scan
   end
+  names = 'INFILE OUTFILE INBYTEFILE OUTBYTEFILE' names
+  slots = 'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40' slots
   call block
   if tok = ';' then call scan
   if kind <> 'EOF' then call fail 'Unexpected trailing input'
@@ -138,6 +141,13 @@ scan: procedure expose src idx tok kind ln tokenstart
       alias = wordpos(tok,'EQ NE GT LT GE LE')
       if alias > 0 then tok = word('= <> > < >= <=',alias)
       kind = 'ID'
+    end
+    /* CIM examples use percent comments. Keep the IBM library card. */
+    if ch = '%' & upper(substr(src,idx,13)) <> 'COPY OSSIMULA' then do
+      do while idx <= length(src) & substr(src,idx,1) <> '0a'x
+        idx = idx+1
+      end
+      iterate
     end
     if tok = '$' then tok = ';'
     if tok = '!' | tok = 'COMMENT' then do
@@ -368,12 +378,15 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose names slots tok kind
+block: procedure expose names slots tok kind idx ln tokenstart
   call need 'BEGIN'
   outer = names
   saved = slots
   localnames = ''
   pending = ''
+  processes = ''
+  forwardrefs = ''
+  cls = ''
   types = 'INTEGER REAL BOOLEAN TEXT CHARACTER'
   typ = ''
   do while tok = 'EXTERNAL' | tok = '%' | wordpos(tok,types) > 0 | tok = 'SHORT' | tok = 'LONG' | tok = 'PROCEDURE' | tok = 'CLASS' | tok = 'REF' | tok = 'SWITCH' | isclass(tok)
@@ -382,11 +395,26 @@ block: procedure expose names slots tok kind
       iterate
     end
     if isclass(tok) then do
+      /* A class name can also start the first executable prefix block. */
+      oldidx = idx
+      oldln = ln
+      oldstart = tokenstart
+      prefixname = tok
       base = lookup()
-      call need 'CLASS'
+      if tok <> 'CLASS' then do
+        idx = oldidx
+        ln = oldln
+        tokenstart = oldstart
+        tok = prefixname
+        kind = 'ID'
+        leave
+      end
+      call scan
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
+      processname = tok
       call classdecl base
+      if subtype(base,'Kg24:0') then processes = processes processname
       iterate
     end
     if tok = 'SWITCH' then do
@@ -417,8 +445,15 @@ block: procedure expose names slots tok kind
     if tok = 'REF' then do
       call scan
       call need '('
-      cls = lookup()
-      call checktype cls,'K'
+      if wordpos(tok,names) = 0 then do
+        forwardrefs = forwardrefs tok
+        cls = '~' || tok
+        call scan
+      end
+      else do
+        cls = lookup()
+        call checktype cls,'K'
+      end
       call need ')'
       if tok = 'PROCEDURE' then do
         call scan
@@ -538,6 +573,10 @@ block: procedure expose names slots tok kind
     end
     call need ';'
   end
+  do f = 1 to words(forwardrefs)
+    if isclass(word(forwardrefs,f)) = 0 then call fail 'Unknown reference class' word(forwardrefs,f)
+  end
+  if processes <> '' then call processbodies processes
   if pending <> '' then call compilepending pending
   do while tok <> 'END'
     if tok <> ';' then call statement
@@ -607,6 +646,16 @@ expression: procedure = .string expose tok kind
   else if tok = 'IF' then lhs = conditional()
   else if tok = 'LOWERBOUND' | tok = 'UPPERBOUND' then lhs = arraybound()
   else if tok = 'SYSIN' then lhs = sysimage()
+  else if tok = 'INCHAR' then lhs = inputchar()
+  else if tok = 'ENTIER' then lhs = entier()
+  else if tok = 'CLOCKTIME' then do
+    call scan
+    lhs = fresh('F')
+    micros = reg(fresh('I'))
+    call emit 'mtime' micros
+    call emit 'itof' reg(lhs) || ',' || micros
+    call emit 'fdiv' reg(lhs) || ',' || reg(lhs) || ',1000000.0'
+  end
   else if tok = 'ININT' | tok = 'LASTITEM' then lhs = readitem()
   else if tok = 'MAX' | tok = 'MIN' then lhs = extremum()
   else if libraryentry(tok) then lhs = libraryvalue()
@@ -616,6 +665,7 @@ expression: procedure = .string expose tok kind
     call scan
   end
   else if tok = 'CHAR' | tok = 'RANK' then lhs = characterfn()
+  else if tok = 'NEGEXP' | tok = 'DRAW' then lhs = distribution()
   else if tok = 'NORMAL' then lhs = drawnormal()
   else if tok = 'RANDINT' then lhs = drawint()
   else if wordpos(tok,'BLANKS COPY UPCASE LOWCASE') > 0 then lhs = newtext()
@@ -804,6 +854,16 @@ statement: procedure expose tok current retval kind names slots defined used idx
     call simstatement
     return
   end
+  if isclass(cmd) then do
+    obj = newobject()
+    before = names
+    previous = slots
+    call connectfields refclass(obj),reg(obj)
+    call block
+    names = before
+    slots = previous
+    return
+  end
   if cmd = 'BEGIN' then call block
   else if cmd = 'IF' | cmd = 'WHILE' then do
     call scan
@@ -851,6 +911,7 @@ statement: procedure expose tok current retval kind names slots defined used idx
     call need '('
     value = expression(1)
     if cmd = 'OUTINT' then do
+      if left(value,1) = 'F' then value = rounded(value)
       call checktype value,'I'
       call need ','
       width = expression(1)
@@ -924,6 +985,7 @@ statement: procedure expose tok current retval kind names slots defined used idx
     if tok = ':=' then do
       call scan
       chained = expression(1)
+      if left(value,1) = 'F' then chained = promote(chained)
       call checktype chained,left(value,1)
       call emit 'copy' reg(value) || ',' || reg(chained)
     end
@@ -964,6 +1026,12 @@ integerout: procedure
 forloop: procedure expose tok
   call need 'FOR'
   v = lookup()
+  if left(v,1) = 'Z' then do
+    owner = substr(v,2,pos('#',v)-2)
+    field = substr(v,pos('#',v)+1)
+    v = fresh(left(field,1))
+    call emit 'attrlink' reg(v) || ',' || reg(field) || ',' || owner
+  end
   if left(v,1) = 'N' then v = evaluateactual(v,1)
   t = left(v,1)
   if wordpos(t,'I F B C S') = 0 then call fail 'Expected scalar loop variable'
@@ -1431,6 +1499,9 @@ classdecl: procedure expose names slots tok kind current bodies context idx ln
   cname = tok
   call scan
   counter = reg(storage('I'))
+  /* The tag is already known when a method names its own class. */
+  names = cname names
+  slots = 'K' || counter || ':0' slots
   if base <> '' then do
 
     names = '@' || counter names
@@ -1540,7 +1611,7 @@ classdecl: procedure expose names slots tok kind current bodies context idx ln
     do forever
       if kind <> 'ID' | wordpos(tok,fields) > 0 then call fail 'Invalid field'
       if inside = 0 then do
-        if tok <> word(params,words(fields)+1) then call fail 'Specify class parameters in order'
+        if wordpos(tok,params) = 0 then call fail 'Unknown class parameter'
       end
       fields = fields tok
       vector = storage(substr('IFBSCR',k,1))
@@ -1560,7 +1631,11 @@ classdecl: procedure expose names slots tok kind current bodies context idx ln
     inheritedargs = word(parts,2)+0
     inherited = subword(parts,3)
   end
-  allfields = subword(inherited,1,inheritedargs) subword(vectors,1,words(params)) subword(inherited,inheritedargs+1) subword(vectors,words(params)+1)
+  constructor = ''
+  do pi = 1 to words(params)
+    constructor = constructor word(vectors,wordpos(word(params,pi),fields))
+  end
+  allfields = subword(inherited,1,inheritedargs) constructor subword(inherited,inheritedargs+1) subword(vectors,words(params)+1)
   spec = 'K' || counter || ':' || (words(params)+inheritedargs)
   do i = 1 to words(allfields)
     spec = spec || ':' || word(allfields,i)
@@ -1571,13 +1646,29 @@ classdecl: procedure expose names slots tok kind current bodies context idx ln
   end
   names = cname names
   slots = spec slots
-  if methods <> '' then call compilemethods spec,methods
+  deferred = subtype(spec,'Kg24:0')
+  if methods <> '' then do
+    if deferred then do
+      names = '#methods' || counter names
+      slots = translate(strip(methods),'/',' ') slots
+    end
+    else call compilemethods spec,methods
+  end
   hasbase = 0
   if base <> '' then hasbase = wordpos(substr(classkey(base),2),bodies)
   if (inside = 1 & tok <> 'END') | arrays <> '' | hasbase > 0 then do
     names = '#rule' || counter names
     slots = idx || '/' || ln || '/' || tok || arrays slots
-    call operating spec
+    if deferred then do
+      depth = 0
+      do while tok <> 'END' | depth > 0
+        if kind = 'EOF' then call fail 'Unterminated process'
+        if tok = 'BEGIN' then depth = depth+1
+        if tok = 'END' then depth = depth-1
+        call scan
+      end
+    end
+    else call operating spec
   end
   if inside = 1 then do
     call need 'END'
@@ -1589,8 +1680,30 @@ classdecl: procedure expose names slots tok kind current bodies context idx ln
   call need ';'
   return
 
+/* Resolve mutually referring processes against the complete block. */
+processbodies: procedure expose names slots idx ln tok kind tokenstart
+  arg processes = .string
+  savedidx = idx
+  savedln = ln
+  savedtok = tok
+  savedkind = kind
+  savedstart = tokenstart
+  do j = 1 to words(processes)
+    cls = metadata(word(processes,j))
+    key = classkey(cls)
+    n = wordpos('#methods' || key,names)
+    if n > 0 then call compilemethods cls,translate(word(slots,n),' ','/')
+    if wordpos('#rule' || key,names) > 0 then call operating cls
+  end
+  idx = savedidx
+  ln = savedln
+  tok = savedtok
+  kind = savedkind
+  tokenstart = savedstart
+  return
+
 newobject: procedure = .string expose tok system bodies
-  call need 'NEW'
+  if tok = 'NEW' then call scan
   cls = lookup()
   call checktype cls,'K'
   desc = translate(substr(cls,2),' ',':')
@@ -1620,6 +1733,12 @@ newobject: procedure = .string expose tok system bodies
     call emit 'minattrs g15,g4'
     call emit 'minattrs g16,g4'
     call emit 'minattrs g21,g4'
+  end
+  if filetype(cls) > 0 then do
+    do f = 41 to 45
+      call emit 'minattrs g' || f || ',g4'
+    end
+    call emit 'attrseti g41,g4,0'
   end
   if arity > 0 then call need '('
   do i = 1 to words(desc)-2
@@ -1827,26 +1946,7 @@ textquery: procedure = .string expose tok
   n = fresh('I')
   call emit 'strlen' reg(n) || ',' || r
   if fn = 'LENGTH' then return n
-  if fn = 'STRIP' then do
-    top = fresh('L')
-    finish = fresh('L')
-    ix = reg(fresh('I'))
-    flag = reg(fresh('B'))
-    stripped = fresh('S')
-    call emit top || ':'
-    call emit 'ieq' flag || ',' || reg(n) || ',0'
-    call emit 'brt' finish || ',' || flag
-    call emit 'isub' ix || ',' || reg(n) || ',1'
-    call emit 'strchar' flag || ',' || r || ',' || ix
-    call emit 'ine' flag || ',' || flag || ',32'
-    call emit 'brt' finish || ',' || flag
-    call emit 'copy' reg(n) || ',' || ix
-    call emit 'br' top
-    call emit finish || ':'
-    call emit 'trunc' reg(stripped) || ',' || r || ',' || reg(n)
-    call textframe stripped
-    return stripped
-  end
+  if fn = 'STRIP' then return striptext(r,n)
   if fn = 'START' then do
     call emit 'load' reg(n) || ',1'
     return n
@@ -1889,10 +1989,39 @@ textquery: procedure = .string expose tok
   call emit 'attrseti' r || ',1,' || cursor
   return ch
 
+striptext: procedure = .string
+  arg r = .string, n = .string
+  top = fresh('L')
+  finish = fresh('L')
+  ix = reg(fresh('I'))
+  flag = reg(fresh('B'))
+  stripped = fresh('S')
+  call emit top || ':'
+  call emit 'ieq' flag || ',' || reg(n) || ',0'
+  call emit 'brt' finish || ',' || flag
+  call emit 'isub' ix || ',' || reg(n) || ',1'
+  call emit 'strchar' flag || ',' || r || ',' || ix
+  call emit 'ine' flag || ',' || flag || ',32'
+  call emit 'brt' finish || ',' || flag
+  call emit 'copy' reg(n) || ',' || ix
+  call emit 'br' top
+  call emit finish || ':'
+  call emit 'trunc' reg(stripped) || ',' || r || ',' || reg(n)
+  call textframe stripped
+  return stripped
+
 textedit: procedure expose tok
   arg item = .string
   r = reg(item)
   call need '.'
+  if tok = 'STRIP' then do
+    call scan
+    trimlen = fresh('I')
+    call emit 'strlen' reg(trimlen) || ',' || r
+    shortened = striptext(r,trimlen)
+    call emit 'copy' r || ',' || reg(shortened)
+    return
+  end
   fn = tok
   if fn = 'SUB' then do
     call editsub item
@@ -1992,10 +2121,49 @@ inimage: procedure expose inputused
   call emit 'call nextimage()'
   return
 
-sysimage: procedure = .string expose inputused
+entier: procedure = .string
+  call scan
+  call need '('
+  x = expression(1)
+  call need ')'
+  if left(x,1) = 'I' then return x
+  call checktype x,'F'
+  result = fresh('I')
+  r = reg(result)
+  check = reg(fresh('F'))
+  call emit 'fidiv' r || ',' || reg(x) || ',1.0'
+  call emit 'ftoi' r
+  call emit 'itof' check || ',' || r
+  call emit 'fgt' check || ',' || check || ',' || reg(x)
+  call emit 'isub' r || ',' || r || ',' || check
+  return result
+
+inputchar: procedure = .string expose inputused
+  inputused = 1
+  call scan
+  c = fresh('C')
+  ok = fresh('L')
+  flag = reg(fresh('I'))
+  call emit 'ilt' flag || ',g7,g8'
+  call emit 'brt' ok || ',' || flag
+  call emit 'call nextimage()'
+  call emit ok || ':'
+  call emit 'load' flag || ',1'
+  call emit 'ichkrng' flag || ',1,g8'
+  call emit 'substring' reg(c) || ',g6,g7,' || flag
+  call emit 'iadd g7,g7,1'
+  return c
+
+sysimage: procedure = .string expose inputused tok
   inputused = 1
   call need 'SYSIN'
   call need '.'
+  if tok = 'MORE' then do
+    call scan
+    more = fresh('B')
+    call emit 'ilt' reg(more) || ',g7,g8'
+    return more
+  end
   call need 'IMAGE'
   item = fresh('S')
   call emit 'copy' reg(item) || ',g6'
@@ -2090,6 +2258,13 @@ drawint: procedure = .string
   b = expression(1)
   call need ','
   seed = lookup()
+  if left(seed,1) = 'Z' then do
+    owner = substr(seed,2,pos('#',seed)-2)
+    field = substr(seed,pos('#',seed)+1)
+    call checktype field,'I'
+    seed = fresh('I')
+    call emit 'attrlink' reg(seed) || ',' || reg(field) || ',' || owner
+  end
   call need ')'
   call checktype a,'I'
   call checktype b,'I'
@@ -2135,6 +2310,9 @@ subtype: procedure = .int
   node = actual
   do while left(node,1) = 'K'
     if node = base then return 1
+    if left(base,1) = 'K' then do
+      if classkey(node) = classkey(base) then return 1
+    end
     node = parentclass(node)
   end
   return 0
@@ -2487,6 +2665,7 @@ entryof: procedure = .string
 
 refclass: procedure = .string
   arg obj = .string
+  if pos(':~',obj) > 0 then return metadata(substr(obj,pos(':~',obj)+2))
   if pos('~',obj) > 0 & pos(':',obj) = 0 then return metadata(substr(obj,pos('~',obj)+1))
   return substr(obj,pos(':',obj)+1)
 
@@ -2592,6 +2771,7 @@ refattribute: procedure = .string expose system
   r = reg(obj)
   cls = refclass(obj)
   call emit 'ichkrng' r || ',1,g4'
+  if filetype(cls) > 0 then return filevalue(r,filetype(cls),attr)
   if system <> '' & wordpos(attr,'FIRST LAST SUC PRED EMPTY CARDINAL') > 0 then return setquery(obj,attr)
   if system = 'SIMULATION' & wordpos(attr,'IDLE TERMINATED EVTIME NEXTEV') > 0 then return processquery(obj,attr)
   field = resolved(cls,attr)
@@ -2623,6 +2803,10 @@ objectstmt: procedure expose tok system
     cls = refclass(obj)
     owner = reg(obj)
     call emit 'ichkrng' owner || ',1,g4'
+    if filetype(cls) > 0 then do
+      call filestatement owner,filetype(cls),attr
+      return
+    end
     if system <> '' & wordpos(attr,'OUT INTO FOLLOW PRECEDE CLEAR') > 0 then do
       call setoperation obj,attr
       return
@@ -2946,7 +3130,7 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
     call qualify val,'Kg24:0'
     cancelled = fresh('L')
     call emit 'brf' cancelled || ',' || reg(val)
-    call emit 'attrseti g16,' || reg(val) || ',0'
+    call emit 'call1' sink || ',dequeue(),' || reg(val)
     call emit 'ine' sink || ',' || reg(val) || ',g18'
     call emit 'brt' cancelled || ',' || sink
     call yieldprocess
@@ -3105,6 +3289,30 @@ processquery: procedure = .string
   return value
 
 eventruntime: procedure
+  /* The dense list g33 contains only scheduled processes. g35 maps
+     process IDs to positions so cancellation can move the tail into
+     the vacated slot without changing the event ordering keys. */
+  say 'enqueue() .locals=3'
+  say ' attrgeti r1,a1,g16'
+  say ' brt enqueued,r1'
+  say ' iadd g34,g34,1'
+  say ' minattrs g33,g34'
+  say ' minattrs g35,a1'
+  say ' attrseti g33,g34,a1'
+  say ' attrseti g35,a1,g34'
+  say 'enqueued:'
+  say ' ret'
+  say 'dequeue() .locals=4'
+  say ' attrgeti r1,a1,g16'
+  say ' brf dequeued,r1'
+  say ' attrgeti r2,a1,g35'
+  say ' attrgeti r3,g34,g33'
+  say ' attrseti g33,r2,r3'
+  say ' attrseti g35,r3,r2'
+  say ' isub g34,g34,1'
+  say ' attrseti g16,a1,0'
+  say 'dequeued:'
+  say ' ret'
   say 'schedule() .locals=6'
   say ' attrgeti r1,a1,g10'
   say ' ieq r1,r1,-1'
@@ -3121,6 +3329,7 @@ eventruntime: procedure
   say ' isub g28,g28,1'
   say ' copy r3,g28'
   say 'normalorder:'
+  say ' call1 r4,enqueue(),a1'
   say ' attrseti g16,a1,r3'
   say 'scheduleend:'
   say ' ret'
@@ -3159,11 +3368,12 @@ eventruntime: procedure
   say ' iadd r2,r2,1'
   say 'openposition:'
   say ' iadd g17,g17,1'
-  say ' load r4,0'
+  say ' load r7,0'
   say 'shiftkeys:'
-  say ' iadd r4,r4,1'
-  say ' igt r5,r4,g4'
+  say ' iadd r7,r7,1'
+  say ' igt r5,r7,g34'
   say ' brt insertkey,r5'
+  say ' attrgeti r4,r7,g33'
   say ' attrgeti r6,r4,g16'
   say ' ilt r5,r6,r2'
   say ' brt shiftkeys,r5'
@@ -3172,15 +3382,17 @@ eventruntime: procedure
   say ' br shiftkeys'
   say 'insertkey:'
   say ' attrsetf g15,a1,r3'
+  say ' call1 r4,enqueue(),a1'
   say ' attrseti g16,a1,r2'
   say ' ret 0'
   say 'idleanchor:'
-  say ' attrseti g16,a1,0'
+  say ' call1 r4,dequeue(),a1'
   say 'unchanged:'
   say ' ret 0'
   /* Find the least (time, sequence) after the requested process.
      A zero argument selects the first pending event. */
   say 'successor() .locals=12'
+  say ' load r10,0'
   say ' load r1,0'
   say ' load r2,0'
   say ' load r3,0'
@@ -3195,9 +3407,10 @@ eventruntime: procedure
   say ' brt nextdone,r6'
   say ' attrgetf r4,a1,g15'
   say 'nextscan:'
-  say ' iadd r2,r2,1'
-  say ' igt r6,r2,g4'
+  say ' iadd r10,r10,1'
+  say ' igt r6,r10,g34'
   say ' brt nextdone,r6'
+  say ' attrgeti r2,r10,g33'
   say ' attrgeti r7,r2,g16'
   say ' ieq r6,r7,0'
   say ' brt nextscan,r6'
@@ -3237,7 +3450,7 @@ eventruntime: procedure
   say ' call1 r4,successor(),r2'
   say ' ichkrng r4,1,g4'
   say ' attrgetf g14,r4,g15'
-  say ' attrseti g16,r4,0'
+  say ' call1 r3,dequeue(),r4'
   say ' copy g18,r4'
   say ' ieq r5,r4,1'
   say ' brt advancereturn,r5'
@@ -3279,6 +3492,27 @@ methodframe: procedure expose code count methodstates
   call emit normal || ':'
   code = code || aliases || body
   return
+
+distribution: procedure = .string expose tok normalused
+  fn = tok
+  normalused = 1
+  call scan
+  call need '('
+  param = promote(expression(1))
+  call need ','
+  seed = lookup()
+  call checktype seed,'I'
+  call need ')'
+  u = fresh('F')
+  call emit 'call1' reg(u) || ',uniformdraw(),' || reg(seed)
+  if fn = 'DRAW' then do
+    result = fresh('B')
+    call emit 'flt' reg(result) || ',' || reg(u) || ',' || reg(param)
+    return result
+  end
+  call emit 'call1' reg(u) || ',neglog(),' || reg(u)
+  call emit 'fdiv' reg(u) || ',' || reg(u) || ',' || reg(param)
+  return u
 
 drawnormal: procedure = .string expose normalused
   normalused = 1
@@ -3323,6 +3557,16 @@ normalruntime: procedure
   say ' fgt r5,r3,1.0'
   say ' brt normtrial,r5'
   say ' call1 r6,uniformdraw(),r1'
+  say ' call1 r7,neglog(),r6'
+  say ' fmult r7,r7,2.0'
+  say ' fdiv r7,r7,r3'
+  say ' fpow r7,r7,0.5'
+  say ' fmult r7,r7,r2'
+  say ' fmult r7,r7,a2'
+  say ' fadd r7,r7,a1'
+  say ' ret r7'
+  say 'neglog() .locals=12'
+  say ' copy r6,a1'
   say ' load r7,0.0'
   say 'logrange:'
   say ' fgte r5,r6,0.5'
@@ -3344,12 +3588,7 @@ normalruntime: procedure
   say ' fadd r10,r10,2.0'
   say ' flt r5,r10,35.0'
   say ' brt logterm,r5'
-  say ' fmult r7,r7,-2.0'
-  say ' fdiv r7,r7,r3'
-  say ' fpow r7,r7,0.5'
-  say ' fmult r7,r7,r2'
-  say ' fmult r7,r7,a2'
-  say ' fadd r7,r7,a1'
+  say ' fsub r7,0.0,r7'
   say ' ret r7'
   return
 
@@ -3708,4 +3947,157 @@ libraryruntime: procedure expose libraryused
     say 'toddone:'
     say ' ret r2'
   end
+  return
+
+/* Sequential files. g40 stores the name, g41 the VM handle, g42 one
+   lookahead character or byte, g43 EOF, g44 the image and g45 its cursor. */
+filetype: procedure = .int
+  arg cls = .string
+  return wordpos(cls,'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40')
+
+filehandle: procedure = .string
+  arg obj = .string, opening = .int
+  h = reg(fresh('I'))
+  flag = reg(fresh('I'))
+  call emit 'attrgeti' h || ',' || obj || ',g41'
+  call emit 'ieq' flag || ',' || h || ',0'
+  call emit 'ichkrng' flag || ',' || opening || ',' || opening
+  return h
+
+lookahead: procedure
+  arg obj = .string, ft = .int, h = .string
+  ch = reg(fresh('I'))
+  eof = reg(fresh('B'))
+  if ft = 3 then do
+    buf = reg(fresh('I'))
+    ix = reg(fresh('I'))
+    done = fresh('L')
+    call emit 'load' ix || ',1'
+    call emit 'freadb' buf || ',' || h || ',' || ix
+    call emit 'blen' eof || ',' || buf
+    call emit 'ieq' eof || ',' || eof || ',0'
+    call emit 'brt' done || ',' || eof
+    call emit 'load' ix || ',0'
+    call emit 'bgetu8' ch || ',' || buf || ',' || ix
+    call emit done || ':'
+  end
+  else do
+    call emit 'freadcdpt' ch || ',' || h
+    call emit 'feof' eof || ',' || h
+  end
+  call emit 'attrseti g42,' || obj || ',' || ch
+  call emit 'attrseti g43,' || obj || ',' || eof
+  return
+
+filevalue: procedure = .string
+  arg obj = .string, ft = .int, attr = .string
+  h = filehandle(obj,0)
+  x = fresh('B')
+  r = reg(x)
+  if attr = 'ENDFILE' & (ft = 1 | ft = 3) then do
+    call emit 'attrgeti' r || ',' || obj || ',g43'
+    return x
+  end
+  if attr = 'INBYTE' & ft = 3 then do
+    call emit 'attrgeti' r || ',' || obj || ',g43'
+    call emit 'ichkrng' r || ',0,0'
+    call emit 'attrgeti' r || ',' || obj || ',g42'
+    call lookahead obj,ft,h
+    return 'I' || substr(x,2)
+  end
+  if ft <> 1 then call fail 'Unsupported file attribute' attr
+  image = reg(fresh('S'))
+  cursor = reg(fresh('I'))
+  call emit 'attrlink' image || ',g44,' || obj
+  call emit 'attrlink' cursor || ',g45,' || obj
+  call emit 'strlen' r || ',' || image
+  if attr = 'MORE' then do
+    call emit 'ilt' r || ',' || cursor || ',' || r
+    return x
+  end
+  if attr <> 'INCHAR' then call fail 'Unsupported file attribute' attr
+  call emit 'isub' r || ',' || r || ',1'
+  call emit 'ichkrng' cursor || ',0,' || r
+  one = reg(fresh('I'))
+  call emit 'load' one || ',1'
+  call emit 'substring' r || ',' || image || ',' || cursor || ',' || one
+  call emit 'iadd' cursor || ',' || cursor || ',1'
+  return 'C' || substr(x,2)
+
+filestatement: procedure
+  arg obj = .string, ft = .int, attr = .string
+  h = filehandle(obj,attr = 'OPEN')
+  tmp = reg(fresh('I'))
+  if attr = 'OPEN' then do
+    if ft <= 2 then do
+      call need '('
+      buffer = expression(1)
+      call checktype buffer,'S'
+      call need ')'
+    end
+    path = reg(fresh('S'))
+    call emit 'attrgets' path || ',' || obj || ',g40'
+    call emit 'load' tmp || ',"' || word('r w rb wb',ft) || '"'
+    call emit 'fopen' h || ',' || path || ',' || tmp
+    call emit 'ine' tmp || ',' || h || ',0'
+    call emit 'ichkrng' tmp || ',1,1'
+    call emit 'attrseti g41,' || obj || ',' || h
+    if ft = 1 | ft = 3 then call lookahead obj,ft,h
+    return
+  end
+  if attr = 'CLOSE' then do
+    call emit 'fclose' tmp || ',' || h
+    call emit 'attrseti g41,' || obj || ',0'
+    return
+  end
+  if attr = 'INIMAGE' & ft = 1 then do
+    line = reg(fresh('S'))
+    ch = reg(fresh('I'))
+    top = fresh('L')
+    finish = fresh('L')
+    call emit 'load' line || ',""'
+    call emit top || ':'
+    call emit 'attrgeti' tmp || ',' || obj || ',g43'
+    call emit 'brt' finish || ',' || tmp
+    call emit 'attrgeti' ch || ',' || obj || ',g42'
+    call lookahead obj,ft,h
+    call emit 'ieq' tmp || ',' || ch || ',10'
+    call emit 'brt' finish || ',' || tmp
+    call emit 'ieq' tmp || ',' || ch || ',13'
+    call emit 'brt' top || ',' || tmp
+    call emit 'appendchar' line || ',' || ch
+    call emit 'br' top
+    call emit finish || ':'
+    call emit 'attrsets g44,' || obj || ',' || line
+    call emit 'attrseti g45,' || obj || ',0'
+    return
+  end
+  if attr = 'OUTIMAGE' & ft = 2 then do
+    call emit 'load' tmp || ',10'
+    call emit 'fwritecdpt' h || ',' || tmp
+    return
+  end
+  if (attr = 'OUTBYTE' & ft = 4) | (attr = 'OUTCHAR' & ft = 2) then do
+    call need '('
+    val = expression(1)
+    call need ')'
+    if ft = 4 then do
+      call checktype val,'I'
+      bytes = reg(fresh('I'))
+      call emit 'load' tmp || ',1'
+      call emit 'bresize' bytes || ',' || tmp
+      call emit 'load' tmp || ',0'
+      call emit 'bsetu8' bytes || ',' || tmp || ',' || reg(val)
+      call emit 'fwriteb' h || ',' || bytes
+    end
+    else do
+      call checktype val,'C'
+      zero = reg(fresh('I'))
+      call emit 'load' zero || ',0'
+      call emit 'strchar' tmp || ',' || reg(val) || ',' || zero
+      call emit 'fwritecdpt' h || ',' || tmp
+    end
+    return
+  end
+  call fail 'Unsupported file operation' attr
   return

@@ -1,0 +1,18 @@
+% Forward process reference and non-positional type declarations
+simulation begin
+    ref(job) array tasks(1:1);
+    integer seed;
+    process class source;
+    begin
+        tasks(1) :- new job(7,draw(1,seed));
+        activate tasks(1)
+    end;
+    process class job(number,ready); boolean ready; integer number;
+    begin
+        if ready and negexp(2,seed) > 0 then outint(number,1)
+    end;
+    class point(x); integer x; ;
+    point(entier(-1.25)) begin outint(x,3) end;
+    activate new source;
+    hold(1); outimage
+end

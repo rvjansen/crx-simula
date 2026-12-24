@@ -90,3 +90,4 @@ forced_error() {
 forced_error 'error' 'FORCED ERROR'
 forced_error 'error("1234567890123456789")' '1234567890123456789'
 echo 'PASS assembly ERROR diagnostics and return code'
+check tests/bookfeatures.sim ' -27'

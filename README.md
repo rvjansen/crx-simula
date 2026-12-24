@@ -67,6 +67,8 @@ sequence numbers. Extract the Simula source from JCL first.
   character literals retain case. Double quotes inside text are doubled.
 - Both semicolon and dollar sign terminate statements. COMMENT and !
   comments run to a separator. END can carry a trailing comment.
+  CIM-style percent comments run to the end of the line. The
+  `%COPY OSSIMULA` card retains its library meaning.
 - EQ, NE, LT, LE, GT and GE are accepted alongside symbolic comparisons.
   Array bounds and subscripts use parentheses.
 
@@ -77,6 +79,11 @@ compiles all 110 supplied sources and separately exercises 19 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
 include 62 exact output matches for originals, up from 11 initially.
 The complete report is regenerated as `build/compatibility.tsv`.
+
+Run `make seven` for the [Simula chapter of Seven Obscure Languages
+in Seven Weeks](tests/seven/README.md). It verifies the publisher's
+archive and tests 20 programs using two class libraries. Try
+`rxvm build/seven/nim/nim.rxbin` after the build.
 
 ## Implemented subset
 
@@ -117,7 +124,12 @@ The complete report is regenerated as `build/compatibility.tsv`.
   write immediately and OUTIMAGE writes a newline.
 - CHARACTER comparisons, CHAR and RANK use IBM code page 037 for
   Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
-  modulus 2**32. A zero seed starts at one.
+  modulus 2**32. A zero seed starts at one. DRAW and NEGEXP use the
+  same generator. CLOCKTIME returns seconds since local midnight.
+- Sequential INFILE and OUTFILE support OPEN, CLOSE, character I/O
+  and line images. INBYTEFILE and OUTBYTEFILE support byte copying.
+  Programs open host paths relative to their working directory.
+  Output OPEN truncates an existing file.
 
 ## External procedures
 
@@ -132,8 +144,9 @@ NAME in method declarations and formal procedure parameters remain
 unsupported. Virtual dispatch requires overrides visible when compiling
 the call. Suspended activations use VM storage and resume through their
 original call sites. Full IBM coroutine sequencing and nonlocal jumps
-across suspended frames remain unverified. External files and full IBM
-numeric formatting remain open. Labels are resolved at procedure scope.
+across suspended frames remain unverified. Sequential text files use
+host lines and ignore fixed image widths. Direct access files, full IBM
+record handling and numeric formatting remain open. Labels are resolved at procedure scope.
 Text descriptors do not fully share mutations through aliases or SUB
 views. Text ordering follows the VM. Allocated instances persist to exit.
 

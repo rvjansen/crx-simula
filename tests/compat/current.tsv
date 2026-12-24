@@ -15,7 +15,7 @@ ackermann-function.simula	passed	-
 anagrams-deranged-anagrams.simula	rejected	Line 7: Unknown identifier or unsupported construct near [CLASS]
 anagrams.simula	rejected	Line 2: Expected BEGIN near [CIM]
 apply-a-callback-to-an-array.simula	rejected	Line 6: Expected parameter type near [PROCEDURE]
-array-concatenation.simula	rejected	Line 11: Unknown identifier or unsupported construct near [REAL_ARRAY]
+array-concatenation.simula	rejected	Line 35: Unknown identifier or unsupported construct near [PRINTFILE]
 array-length-1.simula	passed	-
 array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
 arrays-1.simula	passed	-
@@ -73,7 +73,7 @@ loops-while.simula	passed	-
 mandelbrot-set.simula	rejected	Line 30: Unknown identifier or unsupported construct near [SQRT]
 multiplication-tables.simula	passed	-
 nested-function.simula	passed	-
-ordered-words.simula	rejected	Line 22: Unknown identifier or unsupported construct near [INFILE]
+ordered-words.simula	rejected	Line 29: Unsupported file attribute LASTITEM near [DO]
 palindrome-detection.simula	passed	-
 perfect-numbers.simula	rejected	Line 1: Expected BEGIN near [BOOLEAN]
 pi-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
