@@ -38,11 +38,12 @@ jobs:
       - name: Fetch and verify cREXX
         shell: bash
         env:
-          PLATFORM: ${{ matrix.platform }}
+          CREXX_TARGET: ${{ matrix.platform }}
           SHA256: ${{ matrix.sha256 }}
           VERSION: v1.0.0-beta.3
         run: |
-          asset="CREXX-$VERSION-$PLATFORM"
+          set -u
+          asset="CREXX-$VERSION-$CREXX_TARGET"
           if [[ "$RUNNER_OS" == Windows ]]; then asset="$asset-signed"; fi
           curl -fsSL --retry 3 -o sdk.zip \
             "https://github.com/adesutherland/CREXX/releases/download/$VERSION/$asset.zip"
