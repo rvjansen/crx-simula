@@ -102,7 +102,7 @@ sequence numbers. Extract the Simula source from JCL first.
 Run `make compat` with Python 3.9 or later. The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 19 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 64 exact output matches for originals, up from 11 initially.
+include 65 exact output matches for originals, up from 11 initially.
 The complete report is regenerated as `build/compatibility.tsv`.
 
 The [Lamprecht compatibility review](doc/lamprecht-compatibility.md)
@@ -149,19 +149,17 @@ archive and tests 20 programs using two class libraries. Try
   [Immediate activation](tests/preempt.sim) keeps the interrupted process
   on the event list. The [village example](tests/compat/sources/village.simula)
   uses NORMAL and a FIFO queue to share one fishing rod.
-- Text operations include BLANKS, COPY, SUB, STRIP, LENGTH, SETPOS,
-  GETCHAR, GETINT, GETREAL, PUTCHAR and PUTINT. Input includes ININT,
-  INREAL, LASTITEM, SYSIN.IMAGE
-  and INIMAGE. Output includes OUTINT, OUTFIX and OUTREAL. OUTTEXT and OUTCHAR
-  write immediately and OUTIMAGE writes a newline.
+- [Image and record I/O](doc/io.md) includes buffered SYSOUT, SYSIN,
+  image positioning and numeric editing on text and SUB fields. OUTIMAGE
+  transmits the pending record. BREAKOUT writes a prompt without a newline.
 - CHARACTER comparisons, CHAR and RANK use IBM code page 037 for
   Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
   modulus 2**32. A zero seed starts at one. DRAW, UNIFORM and NEGEXP use the
   same generator. CLOCKTIME returns seconds since local midnight.
-- Sequential INFILE and OUTFILE support OPEN, CLOSE, character I/O
-  and line images. INBYTEFILE and OUTBYTEFILE support byte copying.
-  Programs open host paths relative to their working directory.
-  Output OPEN truncates an existing file.
+- Sequential, printer, byte and direct files use host paths. Output OPEN
+  truncates existing files. Modified direct files are rewritten on CLOSE.
+  SETACCESS selects fixed or variable records, CP037 and ASA controls.
+  File objects require a newer assembler than the pinned beta.3 SDK.
 
 ## External procedures
 
@@ -176,15 +174,15 @@ NAME in method declarations and formal procedure parameters remain
 unsupported. Virtual dispatch requires overrides visible when compiling
 the call. Suspended activations use VM storage and resume through their
 original call sites. Full IBM coroutine sequencing and nonlocal jumps
-across suspended frames remain unverified. Sequential text files use
-host lines and ignore fixed image widths. Direct access files, full IBM
-record handling and numeric formatting remain open. Labels are resolved at procedure scope.
+across suspended frames remain unverified. Direct files are memory-backed.
+Blocked IBM data sets and full printer behavior remain open.
+Labels are resolved at procedure scope.
 Text descriptors do not fully share mutations through aliases or SUB
 views. Text ordering follows the VM. Allocated instances persist to exit.
 
 SHORT INTEGER uses VM integers. IBM exception handling, antithetic
-random draws and printer image semantics are not emulated. Input is
-decoded text. The scanner reads sources smaller than 16 MiB into memory.
+random draws and hardware printer channels are not emulated. Source
+input is decoded text. The scanner reads sources smaller than 16 MiB into memory.
 The [floating-point assessment](doc/floating-point.md) compares cREXX
 binary and decimal arithmetic with System/370 instructions under
 Hercules. Full program output from the IBM SIMULA compiler remains

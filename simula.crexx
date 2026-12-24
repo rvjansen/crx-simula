@@ -48,7 +48,7 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
   ln = 1
   code = ''
   count = 1
-  globals = 52
+  globals = 73
   libraryused = ''
   innerchain = ''
   finishedidx = 0
@@ -79,6 +79,9 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
   thunks = ''
   lastfield = ''
   call emit 'load g0,0'
+  call emit 'load g70,0'
+  call emit 'load g71,"E"'
+  call emit 'load g72,69'
   serial = 0
   defined = ''
   used = ''
@@ -108,14 +111,47 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
     end
     call scan
   end
-  names = 'INFILE OUTFILE INBYTEFILE OUTBYTEFILE' names
-  slots = 'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40' slots
+  startup = code
+  code = ''
+  /* Source identifiers have twelve significant characters. */
+  names = 'INFILE OUTFILE INBYTEFILE OUTBYTEFILE PRINTFILE DIRECTFILE DIRECTBYTEFI' names
+  slots = 'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40 Kg63:1:Sg40 Kg64:1:Sg40 Kg65:1:Sg40' slots
   call block
   if tok = ';' then call scan
   if kind <> 'EOF' then call fail 'Unexpected trailing input'
   do j = 1 to words(used)
     if wordpos(word(used,j),defined) = 0 then call fail 'Undefined label' word(used,j)
   end
+  statements = code
+  code = startup
+  if wordpos('#FILES',libraryused) > 0 then do
+    /* g52 holds SYSOUT. File attributes indexed by object number:
+       g44 image, g45 zero-based position, g53 capacity, g54..57 printer
+       counters, g58 record format, g59 location, g60 direct data,
+       g61 kind, g62 EOF marker, g66 CP037, g67 ASA, g68 dirty, g69 lastloc.
+       g70 is edit overflow status, g71/g72 the LOWTEN symbol/code point. */
+    call emit 'iadd g4,g4,1'
+    call emit 'copy g52,g4'
+    call emit 'minattrs g5,g4'
+    call emit 'attrseti g5,g52,63'
+    call fileattrs
+    call emit 'minattrs g40,g52'
+    call emit 'attrsets g40,g52,"SYSOUT"'
+    call emit 'attrseti g41,g52,-1'
+    if backend = 'ibm370' then call emit 'attrseti g53,g52,132'
+    else call emit 'attrseti g53,g52,32767'
+    call emit 'attrseti g61,g52,5'
+  end
+  else do
+    /* Scalar SYSOUT for programs that never reference a file object.
+       This path also runs with the beta.3 SDK assembler. */
+    call emit 'load g52,0'
+    call emit 'load g44,""'
+    call emit 'load g45,0'
+    if backend = 'ibm370' then call emit 'load g53,132'
+    else call emit 'load g53,32767'
+  end
+  code = code || statements
   if globals > 0 then say '.globals=' || globals
   say 'main() .locals=' || (count+1)
   if backend <> 'native' then say ' setnumdgts' workingdigits
@@ -137,7 +173,9 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
     say ' load g7,0'
     say ' load g8,0'
   end
-  say code || ' exit 0' || '0a'x || funcs
+  call emit 'call finishout()'
+  say code || ' exit g70' || '0a'x || funcs
+  call ioruntime
   if templates <> '' then call nameruntime
   call libraryruntime
   if inputused then call inputruntime
@@ -419,7 +457,10 @@ librarystmt: procedure expose tok
   if fn = 'SETCC' then do
     if left(x,1) = 'I' then do
       call emit 'ichkrng' reg(x) || ',0,4095'
-      call emit 'exit' reg(x)
+      call emit 'call finishout()'
+      status = reg(fresh('I'))
+      call emit 'iadd' status || ',' || reg(x) || ',g70'
+      call emit 'exit' status
     end
     return
   end
@@ -708,8 +749,17 @@ expression: procedure = .string expose tok kind
   end
   else if tok = 'IF' then lhs = conditional()
   else if tok = 'LOWERBOUND' | tok = 'UPPERBOUND' then lhs = arraybound()
+  else if tok = 'SYSOUT' then do
+    call usefiles
+    call scan
+    lhs = 'Rg52:Kg63:1:Sg40'
+  end
   else if tok = 'SYSIN' then lhs = sysimage()
   else if tok = 'INCHAR' then lhs = inputchar()
+  else if tok = 'INTEXT' then do
+    call scan
+    lhs = readtext('')
+  end
   else if tok = 'ENTIER' then lhs = entier()
   else if mathfn(tok) then lhs = mathvalue()
   else if tok = 'CLOCKTIME' then do
@@ -720,7 +770,7 @@ expression: procedure = .string expose tok kind
     call emit 'itof' reg(lhs) || ',' || micros
     call emit 'fdiv' reg(lhs) || ',' || reg(lhs) || ',1000000.0'
   end
-  else if tok = 'INREAL' | tok = 'ININT' | tok = 'LASTITEM' then lhs = readitem()
+  else if tok = 'INREAL' | tok = 'ININT' | tok = 'INFRAC' | tok = 'LASTITEM' then lhs = readitem()
   else if tok = 'MAX' | tok = 'MIN' then lhs = extremum()
   else if libraryentry(tok) then lhs = libraryvalue()
   else if tok = 'MAXINT' then do
@@ -908,6 +958,34 @@ statement: procedure expose tok current retval kind names slots defined used idx
     tok = cmd
     kind = 'ID'
   end
+  if cmd = 'LOWTEN' then do
+    call scan
+    call need '('
+    symbol = expression(1)
+    call checktype symbol,'C'
+    call need ')'
+    ix = reg(fresh('I'))
+    call emit 'load' ix || ',0'
+    call emit 'copy g71,' || reg(symbol)
+    call emit 'strchar g72,g71,' || ix
+    return
+  end
+  if cmd = 'SYSOUT' then do
+    call usefiles
+    call scan
+    call objectstmt 'Rg52:Kg63:1:Sg40'
+    return
+  end
+  if cmd = 'SYSIN' then do
+    call scan
+    call need '.'
+    if tok = 'INIMAGE' then call inimage
+    else do
+      call need 'SETPOS'
+      call setcursor 'g7','g8'
+    end
+    return
+  end
   if libraryentry(cmd) then do
     call librarystmt
     return
@@ -966,7 +1044,8 @@ statement: procedure expose tok current retval kind names slots defined used idx
   else if cmd = 'INIMAGE' then call inimage
   else if cmd = 'TERMINATE_PR' then do
     call scan
-    call emit 'exit 0'
+    call emit 'call finishout()'
+    call emit 'exit g70'
   end
   else if cmd = 'ERROR' then do
     call scan
@@ -977,29 +1056,9 @@ statement: procedure expose tok current retval kind names slots defined used idx
     call emit 'say' reg(msg)
     call emit 'exit 1'
   end
-  else if cmd = 'OUTREAL' | cmd = 'OUTFIX' then call realout
-  else if cmd = 'OUTIMAGE' then do
+  else if wordpos(cmd,'OUTIMAGE OUTINT OUTTEXT OUTCHAR OUTFIX OUTREAL OUTFRAC SETPOS BREAKOUT OUTRECORD') > 0 then do
     call scan
-    call emit 'say ""'
-  end
-  else if wordpos(cmd,'OUTINT OUTTEXT OUTCHAR') > 0 then do
-    call scan
-    call need '('
-    value = expression(1)
-    if cmd = 'OUTINT' then do
-      if realtype(left(value,1)) then value = rounded(value)
-      call checktype value,'I'
-      call need ','
-      width = expression(1)
-      call checktype width,'I'
-      call integerout value,width
-    end
-    else do
-      if cmd = 'OUTCHAR' then call checktype value,'C'
-      else call checktype value,'S'
-      call emit 'sayx' reg(value)
-    end
-    call need ')'
+    call fileoutput 'g52',cmd
   end
   else do
     target = lookup()
@@ -1077,25 +1136,125 @@ statement: procedure expose tok current retval kind names slots defined used idx
   end
   return
 
-integerout: procedure
-  arg value = .string, width = .string
-  buf = reg(fresh('S'))
-  lenreg = reg(fresh('I'))
-  flag = reg(fresh('B'))
-  padloop = fresh('L')
-  ready = fresh('L')
-  call emit 'copy' buf || ',' || reg(value)
-  call emit 'itos' buf
-  call emit 'strlen' lenreg || ',' || buf
-  call emit padloop || ':'
-  call emit 'ilt' flag || ',' || lenreg || ',' || reg(width)
-  call emit 'brf' ready || ',' || flag
-  call emit 'sayx " "'
-  call emit 'iadd' lenreg || ',' || lenreg || ',1'
-  call emit 'br' padloop
-  call emit ready || ':'
-  call emit 'sayx' buf
+fileattrs: procedure
+  do f = 41 to 69
+    if f <= 45 | (f >= 53 & f <= 62) | f >= 66 then call emit 'minattrs g' || f || ',g4'
+  end
+  call emit 'attrseti g41,g4,0'
+  call emit 'attrsets g44,g4,""'
+  call emit 'attrseti g45,g4,0'
+  call emit 'attrseti g58,g4,0'
+  call emit 'attrseti g66,g4,0'
+  call emit 'attrseti g67,g4,0'
+  call emit 'attrseti g54,g4,1'
+  call emit 'attrseti g55,g4,1'
+  call emit 'attrseti g56,g4,1'
+  call emit 'attrseti g57,g4,32767'
   return
+
+setcursor: procedure
+  arg cursor = .string, size = .string
+  call need '('
+  n = expression(1)
+  call need ')'
+  call checktype n,'I'
+  call emit 'isub' cursor || ',' || reg(n) || ',1'
+  call emit 'ichkrng' cursor || ',0,' || size
+  return
+
+imagequery: procedure = .string
+  arg obj = .string, attr = .string
+  x = fresh('I')
+  r = reg(x)
+  if attr = 'IMAGE' then do
+    call emit 'call1' r || ',ioimage(),' || obj
+    call textframe 'S' || substr(x,2)
+    imagepos = reg(fresh('I'))
+    call emit 'attrgeti' imagepos || ',' || obj || ',g45'
+    call emit 'attrseti' r || ',1,' || imagepos
+    return 'S' || substr(x,2)
+  end
+  call emit 'attrgeti' r || ',' || obj || ',g53'
+  if attr = 'LENGTH' then return x
+  cur = reg(fresh('I'))
+  call emit 'attrgeti' cur || ',' || obj || ',g45'
+  if attr = 'POS' then do
+    call emit 'iadd' r || ',' || cur || ',1'
+    return x
+  end
+  call emit 'call1' r || ',imagelength(),' || obj
+  call emit 'ilt' r || ',' || cur || ',' || r
+  return 'B' || substr(x,2)
+
+fileoutput: procedure
+  arg obj = .string, fn = .string
+  tmp = reg(fresh('I'))
+  if fn = 'SETPOS' then do
+    call usefiles
+    cur = reg(fresh('I'))
+    call emit 'attrgeti' tmp || ',' || obj || ',g53'
+    call setcursor cur,tmp
+    call emit 'attrseti g45,' || obj || ',' || cur
+    return
+  end
+  if fn = 'OUTIMAGE' | fn = 'OUTRECORD' | fn = 'BREAKOUT' then do
+    call emit 'load' tmp || ',' || (fn <> 'BREAKOUT')
+    call emit 'call2' tmp || ',sendimage(),' || obj || ',' || tmp
+    return
+  end
+  if wordpos(fn,'OUTTEXT OUTCHAR OUTINT OUTFIX OUTREAL OUTFRAC') = 0 then call fail 'Unsupported file operation' fn
+  call need '('
+  buf = ''
+  x = expression(1)
+  if fn = 'OUTTEXT' | fn = 'OUTCHAR' then do
+    if fn = 'OUTTEXT' then call checktype x,'S'
+    else call checktype x,'C'
+    buf = reg(x)
+  end
+  else buf = formatfield(fn,x,'')
+  call need ')'
+  if fn <> 'OUTTEXT' & fn <> 'OUTCHAR' then call emit 'call2' tmp || ',fitfield(),' || obj || ',' || buf
+  call emit 'call2' tmp || ',putimage(),' || obj || ',' || buf
+  return
+
+formatfield: procedure = .string expose realused backend
+  arg fn = .string, x = .string, target = .string
+  buf = reg(fresh('S'))
+  width = ''
+  precision = ''
+  if fn <> 'OUTINT' then do
+    call need ','
+    precision = expression(1)
+    call checktype precision,'I'
+  end
+  if target = '' then do
+    call need ','
+    w = expression(1)
+    call checktype w,'I'
+    width = reg(w)
+  end
+  else do
+    width = reg(fresh('I'))
+    call emit 'strlen' width || ',' || target
+  end
+  if fn = 'OUTINT' | fn = 'OUTFRAC' then do
+    if realtype(left(x,1)) then x = rounded(x)
+    call checktype x,'I'
+    call emit 'copy' buf || ',' || reg(x)
+    call emit 'itos' buf
+    if fn = 'OUTFRAC' then call emit 'call2' buf || ',fraction(),' || buf || ',' || reg(precision)
+  end
+  else do
+    realused = 1
+    x = promote(x)
+    mode = reg(fresh('I'))
+    call emit 'load' mode || ',' || (fn = 'OUTREAL')
+    call emit 'call4' buf || ',editreal(),' || reg(x) || ',' || reg(precision) || ',' || width || ',' || mode
+  end
+  strict = reg(fresh('I'))
+  call emit 'load' strict || ',' || (target <> '' | backend = 'ibm370')
+  call emit 'call3' buf || ',fieldwidth(),' || buf || ',' || width || ',' || strict
+  return buf
 
 /* Each list element branches to one shared body. The selector sends
    control back to the right increment, retest or next list element. */
@@ -1825,10 +1984,10 @@ newobject: procedure = .string expose tok system bodies
     call emit 'minattrs g21,g4'
   end
   if filetype(cls) > 0 then do
-    do f = 41 to 45
-      call emit 'minattrs g' || f || ',g4'
-    end
-    call emit 'attrseti g41,g4,0'
+    call usefiles
+    call fileattrs
+    call emit 'attrseti g61,g4,' || filetype(cls)
+    if filetype(cls) = 5 then call emit 'attrseti g57,g4,66'
   end
   if arity > 0 then call need '('
   do i = 1 to words(desc)-2
@@ -2065,12 +2224,12 @@ textquery: procedure = .string expose tok inputused
   r = reg(item)
   call need '.'
   fn = tok
-  if wordpos(fn,'LENGTH SUB GETCHAR MORE POS START STRIP GETINT GETREAL') = 0 then call fail 'Unknown text attribute'
+  if wordpos(fn,'LENGTH SUB GETCHAR MORE POS START STRIP GETINT GETREAL GETFRAC') = 0 then call fail 'Unknown text attribute'
   call scan
   n = fresh('I')
   call emit 'strlen' reg(n) || ',' || r
   if fn = 'LENGTH' then return n
-  if fn = 'GETINT' | fn = 'GETREAL' then do
+  if fn = 'GETINT' | fn = 'GETREAL' | fn = 'GETFRAC' then do
     inputused = 1
     posreg = reg(fresh('I'))
     call emit 'attrlink' posreg || ',' || r || ',1'
@@ -2161,26 +2320,18 @@ textedit: procedure expose tok
     call editsub item
     return
   end
-  if fn = 'PUTINT' then do
+  if wordpos(fn,'PUTINT PUTFRAC PUTFIX PUTREAL') > 0 then do
     call scan
     call need '('
     number = expression(1)
+    repr = formatfield('OUT' || substr(fn,4),number,r)
     call need ')'
-    call checktype number,'I'
-    repr = reg(fresh('S'))
     width = reg(fresh('I'))
     digits = reg(fresh('I'))
-    space = reg(fresh('I'))
-    call emit 'copy' repr || ',' || reg(number)
-    call emit 'itos' repr
     call emit 'strlen' width || ',' || r
     call emit 'strlen' digits || ',' || repr
-    call emit 'isub' width || ',' || width || ',' || digits
-    call emit 'ichkrng' width || ',0,32747'
-    call emit 'load' space || ',32'
-    call emit 'load' r || ',""'
-    call emit 'padstr' r || ',' || space || ',' || width
-    call emit 'append' r || ',' || repr
+    call emit 'ichkrng' digits || ',0,' || width
+    call emit 'concat' r || ',' || repr || ',""'
     call emit 'attrseti' r || ',1,' || digits
     return
   end
@@ -2251,7 +2402,7 @@ readitem: procedure = .string expose tok inputused
     return realresult(realitem)
   end
   item = fresh('I')
-  call emit 'call2' reg(item) || ',inint(),g6,g7'
+  call emit 'call2' reg(item) || ',' || lower(fn) || '(),g6,g7'
   return item
 
 inimage: procedure expose inputused
@@ -2281,22 +2432,60 @@ inputchar: procedure = .string expose inputused
   inputused = 1
   call scan
   c = fresh('C')
-  ok = fresh('L')
-  flag = reg(fresh('I'))
-  call emit 'ilt' flag || ',g7,g8'
-  call emit 'brt' ok || ',' || flag
-  call emit 'call nextimage()'
-  call emit ok || ':'
-  call emit 'load' flag || ',1'
-  call emit 'ichkrng' flag || ',1,g8'
-  call emit 'substring' reg(c) || ',g6,g7,' || flag
-  call emit 'iadd g7,g7,1'
+  call emit 'call' reg(c) || ',syschar()'
   return c
+
+/* INTEXT consumes exactly n characters, using the same record transitions
+   as successive INCHAR calls. A zero-length request consumes nothing. */
+readtext: procedure = .string expose inputused
+  arg obj = .string
+  call need '('
+  n = expression(1)
+  call checktype n,'I'
+  call need ')'
+  item = fresh('S')
+  leftcount = reg(fresh('I'))
+  ch = reg(fresh('C'))
+  done = fresh('L')
+  top = fresh('L')
+  call emit 'copy' leftcount || ',' || reg(n)
+  call emit 'ichkrng' leftcount || ',0,32747'
+  call emit 'load' reg(item) || ',""'
+  call emit top || ':'
+  call emit 'brf' done || ',' || leftcount
+  if obj = '' then do
+    inputused = 1
+    call emit 'call' ch || ',syschar()'
+  end
+  else call emit 'call1' ch || ',filechar(),' || obj
+  call emit 'append' reg(item) || ',' || ch
+  call emit 'isub' leftcount || ',' || leftcount || ',1'
+  call emit 'br' top
+  call emit done || ':'
+  call textframe item
+  return item
 
 sysimage: procedure = .string expose inputused tok
   inputused = 1
   call need 'SYSIN'
   call need '.'
+  if tok = 'INCHAR' then return inputchar()
+  if tok = 'INTEXT' then do
+    call scan
+    return readtext('')
+  end
+  if wordpos(tok,'LASTITEM INREAL ININT INFRAC') > 0 then return readitem()
+  if tok = 'ENDFILE' then do
+    call scan
+    return 'Bg3'
+  end
+  if tok = 'POS' | tok = 'LENGTH' then do
+    n = fresh('I')
+    if tok = 'POS' then call emit 'iadd' reg(n) || ',g7,1'
+    else call emit 'copy' reg(n) || ',g8'
+    call scan
+    return n
+  end
   if tok = 'MORE' then do
     call scan
     more = fresh('B')
@@ -2307,11 +2496,24 @@ sysimage: procedure = .string expose inputused tok
   item = fresh('S')
   call emit 'copy' reg(item) || ',g6'
   call textframe item
+  call emit 'attrseti' reg(item) || ',1,g7'
   return item
 
 /* g6 retains the whole input image while g7 advances through it.
    A final unterminated record remains available until consumed. */
 inputruntime: procedure
+  say 'syschar() .locals=4'
+  say 'syscharline:'
+  say ' ilt r1,g7,g8'
+  say ' brt syscharpoint,r1'
+  say ' ichkrng g3,0,0'
+  say ' call nextimage()'
+  say ' br syscharline'
+  say 'syscharpoint:'
+  say ' load r1,1'
+  say ' substring r2,g6,g7,r1'
+  say ' iadd g7,g7,1'
+  say ' ret r2'
   say 'nextimage() .locals=5'
   say ' ieq r1,g1,0'
   say ' brf readrecord,r1'
@@ -2396,6 +2598,10 @@ inputruntime: procedure
   say ' load r2,0'
   say ' br realappend'
   say 'realexponent:'
+  say ' ieq r5,r8,g72'
+  say ' brt realpower,r5'
+  say ' ine r5,g72,69'
+  say ' brt realend,r5'
   say ' ieq r5,r8,38'
   say ' brt realpower,r5'
   say ' ieq r5,r8,69'
@@ -2430,7 +2636,12 @@ inputruntime: procedure
   say 'badreal:'
   say ' say "Invalid real input"'
   say ' exit 1'
-  say 'inint() .locals=10'
+  say 'infrac() .locals=11'
+  say ' load r10,1'
+  say ' br parseinteger'
+  say 'inint() .locals=11'
+  say ' load r10,0'
+  say 'parseinteger:'
   say ' strlen r7,a1'
   say 'inintspace:'
   say ' igte r9,a2,r7'
@@ -2460,6 +2671,26 @@ inputruntime: procedure
   say ' igte r4,a2,r7'
   say ' brt intdone,r4'
   say ' strchar r8,a1,a2'
+  say 'fraccheck:'
+  say ' brf inttest,r10'
+  say ' ieq r3,r8,46'
+  say ' ieq r4,r8,32'
+  say ' or r3,r3,r4'
+  say ' ieq r4,r8,44'
+  say ' or r3,r3,r4'
+  say ' brf inttest,r3'
+  say ' ine r4,r8,46'
+  say ' brt fracskip,r4'
+  say ' ieq r4,r10,2'
+  say ' brt intdone,r4'
+  say ' load r10,2'
+  say 'fracskip:'
+  say ' iadd a2,a2,1'
+  say ' igte r4,a2,r7'
+  say ' brt intdone,r4'
+  say ' strchar r8,a1,a2'
+  say ' br fraccheck'
+  say 'inttest:'
   say ' ilt r3,r8,48'
   say ' brt intdone,r3'
   say ' ilte r3,r8,57'
@@ -2645,7 +2876,7 @@ characterfn: procedure = .string expose tok
   call emit 'appendchar' reg(item) || ',' || cp
   return item
 
-editsub: procedure
+editsub: procedure expose tok
   arg item = .string
   r = reg(item)
   call need 'SUB'
@@ -2654,11 +2885,8 @@ editsub: procedure
   call need ','
   size = expression(1)
   call need ')'
-  call need ':='
-  value = expression(1)
   call checktype start,'I'
   call checktype size,'I'
-  call checktype value,'S'
   offset = reg(fresh('I'))
   n = reg(fresh('I'))
   prefix = reg(fresh('S'))
@@ -2671,7 +2899,16 @@ editsub: procedure
   call emit 'ichkrng' reg(size) || ',0,' || n
   call emit 'trunc' prefix || ',' || r || ',' || offset
   call emit 'substring' reg(part) || ',' || r || ',' || offset || ',' || reg(size)
-  call textassign part,value
+  if tok = '.' then do
+    call textframe part
+    call textedit part
+  end
+  else do
+    call need ':='
+    value = expression(1)
+    call checktype value,'S'
+    call textassign part,value
+  end
   call emit 'iadd' offset || ',' || offset || ',' || reg(size)
   call emit 'isub' n || ',' || n || ',' || reg(size)
   call emit 'substring' suffix || ',' || r || ',' || offset || ',' || n
@@ -2783,25 +3020,6 @@ evaluateactual: procedure = .string
   end
   return x
 
-realout: procedure expose tok realused
-  realused = 1
-  fn = tok
-  call scan
-  call need '('
-  x = promote(expression(1))
-  call need ','
-  precision = expression(1)
-  call checktype precision,'I'
-  call need ','
-  width = expression(1)
-  call checktype width,'I'
-  call need ')'
-  mode = reg(fresh('I'))
-  if fn = 'OUTREAL' then call emit 'load' mode || ',1'
-  else call emit 'load' mode || ',0'
-  call emit 'call4' reg(fresh('I')) || ',editreal(),' || reg(x) || ',' || reg(precision) || ',' || reg(width) || ',' || mode
-  return
-
 realruntime: procedure
   say 'editreal() .locals=20'
   say ' copy r1,a1'
@@ -2864,11 +3082,13 @@ outputtail: procedure
   say ' brf align,a4'
   say ' ilt r5,r4,0'
   say ' brf plus,r5'
-  say ' concat r8,r8,"E-"'
+  say ' append r8,g71'
+  say ' concat r8,r8,"-"'
   say ' isub r4,0,r4'
   say ' br expdigits'
   say 'plus:'
-  say ' concat r8,r8,"E+"'
+  say ' append r8,g71'
+  say ' concat r8,r8,"+"'
   say 'expdigits:'
   say ' ilt r5,r4,10'
   say ' brf expappend,r5'
@@ -2877,16 +3097,7 @@ outputtail: procedure
   say ' itos r4'
   say ' append r8,r4'
   say 'align:'
-  say ' strlen r12,r8'
-  say 'realpad:'
-  say ' ilt r5,r12,a3'
-  say ' brf realprint,r5'
-  say ' sayx " "'
-  say ' iadd r12,r12,1'
-  say ' br realpad'
-  say 'realprint:'
-  say ' sayx r8'
-  say ' ret'
+  say ' ret r8'
   return
 
 metadata: procedure = .string expose names slots
@@ -3040,7 +3251,7 @@ objectstmt: procedure expose tok system
     owner = reg(obj)
     call emit 'ichkrng' owner || ',1,g4'
     if filetype(cls) > 0 then do
-      call filestatement owner,filetype(cls),attr
+      call filestatement owner,filetype(cls),attr,''
       return
     end
     if system <> '' & wordpos(attr,'OUT INTO FOLLOW PRECEDE CLEAR') > 0 then do
@@ -4208,10 +4419,15 @@ libraryruntime: procedure expose libraryused
    lookahead character or byte, g43 EOF, g44 the image and g45 its cursor. */
 filetype: procedure = .int
   arg cls = .string
-  return wordpos(cls,'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40')
+  return wordpos(cls,'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40 Kg63:1:Sg40 Kg64:1:Sg40 Kg65:1:Sg40')
+
+usefiles: procedure expose libraryused
+  if wordpos('#FILES',libraryused) = 0 then libraryused = libraryused '#FILES'
+  return
 
 filehandle: procedure = .string
   arg obj = .string, opening = .int
+  call usefiles
   h = reg(fresh('I'))
   flag = reg(fresh('I'))
   call emit 'attrgeti' h || ',' || obj || ',g41'
@@ -4237,21 +4453,64 @@ lookahead: procedure
     call emit done || ':'
   end
   else do
-    call emit 'freadcdpt' ch || ',' || h
+    call emit 'call2' ch || ',firstpoint(),' || obj || ',' || h
     call emit 'feof' eof || ',' || h
   end
   call emit 'attrseti g42,' || obj || ',' || ch
   call emit 'attrseti g43,' || obj || ',' || eof
   return
 
-filevalue: procedure = .string
+filevalue: procedure = .string expose inputused
   arg obj = .string, ft = .int, attr = .string
-  h = filehandle(obj,0)
   x = fresh('B')
   r = reg(x)
-  if attr = 'ENDFILE' & (ft = 1 | ft = 3) then do
+  if attr = 'OPEN' | attr = 'CLOSE' then do
+    call filestatement obj,ft,attr,r
+    return x
+  end
+  if attr = 'ISOPEN' then do
+    call emit 'attrgeti' r || ',' || obj || ',g41'
+    call emit 'ine' r || ',' || r || ',0'
+    return x
+  end
+  if attr = 'NAME' then do
+    call emit 'attrgets' r || ',' || obj || ',g40'
+    call textframe 'S' || substr(x,2)
+    return 'S' || substr(x,2)
+  end
+  if attr = 'SETACCESS' then do
+    call accessoption obj,r
+    return x
+  end
+  h = filehandle(obj,0)
+  if ft = 5 & (attr = 'LINE' | attr = 'PAGE') then do
+    call emit 'attrgeti' r || ',' || obj || ',g' || (53+wordpos(attr,'LINE PAGE'))
+    return 'I' || substr(x,2)
+  end
+  if attr = 'ENDFILE' then do
     call emit 'attrgeti' r || ',' || obj || ',g43'
     return x
+  end
+  if attr = 'INTEXT' & (ft = 1 | ft = 6) then return readtext(obj)
+  if ft >= 6 then do
+    if attr = 'LOCATION' | attr = 'LASTLOC' then do
+      if attr = 'LOCATION' then call emit 'attrgeti' r || ',' || obj || ',g59'
+      else call emit 'attrgeti' r || ',' || obj || ',g69'
+      return 'I' || substr(x,2)
+    end
+    if attr = 'MAXLOC' then do
+      call emit 'attrgeti' r || ',' || obj || ',g53'
+      call emit 'idiv' r || ',16777216,' || r
+      return 'I' || substr(x,2)
+    end
+    if ft = 7 & attr = 'INBYTE' then do
+      call emit 'call1' r || ',directbyte(),' || obj
+      return 'I' || substr(x,2)
+    end
+    if attr = 'INCHAR' & ft = 6 then do
+      call emit 'call1' r || ',filechar(),' || obj
+      return 'C' || substr(x,2)
+    end
   end
   if attr = 'INBYTE' & ft = 3 then do
     call emit 'attrgeti' r || ',' || obj || ',g43'
@@ -4260,98 +4519,178 @@ filevalue: procedure = .string
     call lookahead obj,ft,h
     return 'I' || substr(x,2)
   end
+  if ft = 3 | ft = 4 then call fail 'Unsupported byte file attribute' attr
+  if wordpos(attr,'IMAGE POS LENGTH MORE') > 0 then return imagequery(obj,attr)
   if ft <> 1 then call fail 'Unsupported file attribute' attr
+  if attr = 'INCHAR' then do
+    call emit 'call1' r || ',filechar(),' || obj
+    return 'C' || substr(x,2)
+  end
+  if wordpos(attr,'LASTITEM ININT INREAL INFRAC') = 0 then call fail 'Unsupported file attribute' attr
+  call emit 'call1' r || ',filelast(),' || obj
+  if attr = 'LASTITEM' then return x
+  inputused = 1
   image = reg(fresh('S'))
   cursor = reg(fresh('I'))
-  call emit 'attrlink' image || ',g44,' || obj
+  call emit 'attrgets' image || ',' || obj || ',g44'
   call emit 'attrlink' cursor || ',g45,' || obj
-  call emit 'strlen' r || ',' || image
-  if attr = 'MORE' then do
-    call emit 'ilt' r || ',' || cursor || ',' || r
-    return x
-  end
-  if attr <> 'INCHAR' then call fail 'Unsupported file attribute' attr
-  call emit 'isub' r || ',' || r || ',1'
-  call emit 'ichkrng' cursor || ',0,' || r
-  one = reg(fresh('I'))
-  call emit 'load' one || ',1'
-  call emit 'substring' r || ',' || image || ',' || cursor || ',' || one
-  call emit 'iadd' cursor || ',' || cursor || ',1'
-  return 'C' || substr(x,2)
+  call emit 'call2' r || ',' || lower(attr) || '(),' || image || ',' || cursor
+  if attr = 'INREAL' then return realresult('F' || substr(x,2))
+  return 'I' || substr(x,2)
 
-filestatement: procedure
-  arg obj = .string, ft = .int, attr = .string
-  h = filehandle(obj,attr = 'OPEN')
+accessoption: procedure
+  arg obj = .string, r = .string
+  call usefiles
+  call need '('
+  option = expression(1)
+  call checktype option,'S'
+  call need ')'
+  call emit 'call2' r || ',accessmode(),' || obj || ',' || reg(option)
+  return
+
+filestatement: procedure expose tok
+  arg obj = .string, ft = .int, attr = .string, success = .string
   tmp = reg(fresh('I'))
+  if attr = 'SETACCESS' then do
+    call accessoption obj,tmp
+    call emit 'ichkrng' tmp || ',1,1'
+    return
+  end
+  h = filehandle(obj,attr = 'OPEN')
   if attr = 'OPEN' then do
-    if ft <= 2 then do
+    if ft <= 2 | ft = 5 | ft = 6 then do
       call need '('
       buffer = expression(1)
       call checktype buffer,'S'
       call need ')'
+      call emit 'strlen' tmp || ',' || reg(buffer)
+      call emit 'ichkrng' tmp || ',1,32767'
+      call emit 'attrseti g53,' || obj || ',' || tmp
+      call emit 'attrsets g44,' || obj || ',""'
+      call emit 'attrseti g45,' || obj || ',0'
+    end
+    if ft >= 6 then do
+      if ft = 7 then call emit 'attrseti g53,' || obj || ',1'
+      call emit 'call1' tmp || ',directopen(),' || obj
+      if success <> '' then call emit 'copy' success || ',' || tmp
+      else call emit 'ichkrng' tmp || ',1,1'
+      return
     end
     path = reg(fresh('S'))
     call emit 'attrgets' path || ',' || obj || ',g40'
-    call emit 'load' tmp || ',"' || word('r w rb wb',ft) || '"'
+    call emit 'load' tmp || ',"' || word('rb wb rb wb wb',ft) || '"'
     call emit 'fopen' h || ',' || path || ',' || tmp
     call emit 'ine' tmp || ',' || h || ',0'
-    call emit 'ichkrng' tmp || ',1,1'
+    opened = fresh('L')
+    if success <> '' then do
+      call emit 'copy' success || ',' || tmp
+      call emit 'brf' opened || ',' || tmp
+    end
+    else call emit 'ichkrng' tmp || ',1,1'
     call emit 'attrseti g41,' || obj || ',' || h
+    call emit 'attrseti g54,' || obj || ',1'
+    call emit 'attrseti g55,' || obj || ',1'
+    call emit 'attrseti g62,' || obj || ',0'
     if ft = 1 | ft = 3 then call lookahead obj,ft,h
+    call emit opened || ':'
+    return
+  end
+  if ft >= 6 & attr = 'LOCATE' then do
+    call need '('
+    loc = expression(1)
+    call checktype loc,'I'
+    call need ')'
+    call emit 'ichkrng' reg(loc) || ',1,16777216'
+    call emit 'attrseti g59,' || obj || ',' || reg(loc)
+    if ft = 7 then do
+      call emit 'attrgeti' tmp || ',' || obj || ',g69'
+      call emit 'igt' tmp || ',' || reg(loc) || ',' || tmp
+      call emit 'attrseti g43,' || obj || ',' || tmp
+    end
+    return
+  end
+  if ft >= 6 & attr = 'CLOSE' then do
+    call emit 'call1' tmp || ',directclose(),' || obj
+    if success <> '' then call emit 'load' success || ',1'
+    return
+  end
+  if ft = 6 & attr = 'INIMAGE' then do
+    call emit 'call1' tmp || ',directget(),' || obj
+    return
+  end
+  if ft = 6 & attr = 'DELETEIMAGE' then do
+    call emit 'attrsets g44,' || obj || ',""'
+    call fileoutput obj,'OUTIMAGE'
+    return
+  end
+  if ft = 5 & wordpos(attr,'LINESPERPAGE SPACING EJECT') > 0 then do
+    call need '('
+    setting = expression(1)
+    call checktype setting,'I'
+    call need ')'
+    if attr = 'SPACING' then do
+      call emit 'ichkrng' reg(setting) || ',0,3'
+      call emit 'attrseti g56,' || obj || ',' || reg(setting)
+    end
+    else if attr = 'LINESPERPAGE' then do
+      call emit 'ichkrng' reg(setting) || ',1,32767'
+      call emit 'attrseti g57,' || obj || ',' || reg(setting)
+    end
+    else call emit 'call2' tmp || ',ejectline(),' || obj || ',' || reg(setting)
     return
   end
   if attr = 'CLOSE' then do
+    if ft = 5 then do
+      call emit 'ine' tmp || ',' || obj || ',g52'
+      call emit 'ichkrng' tmp || ',1,1'
+    end
+    if ft = 2 | ft = 5 then call emit 'call1' tmp || ',closeimage(),' || obj
     call emit 'fclose' tmp || ',' || h
+    if success <> '' then call emit 'ieq' success || ',' || tmp || ',0'
+    else call emit 'ichkrng' tmp || ',0,0'
     call emit 'attrseti g41,' || obj || ',0'
     return
   end
   if attr = 'INIMAGE' & ft = 1 then do
-    line = reg(fresh('S'))
-    ch = reg(fresh('I'))
-    top = fresh('L')
-    finish = fresh('L')
-    call emit 'load' line || ',""'
-    call emit top || ':'
-    call emit 'attrgeti' tmp || ',' || obj || ',g43'
-    call emit 'brt' finish || ',' || tmp
-    call emit 'attrgeti' ch || ',' || obj || ',g42'
-    call lookahead obj,ft,h
-    call emit 'ieq' tmp || ',' || ch || ',10'
-    call emit 'brt' finish || ',' || tmp
-    call emit 'ieq' tmp || ',' || ch || ',13'
-    call emit 'brt' top || ',' || tmp
-    call emit 'appendchar' line || ',' || ch
-    call emit 'br' top
-    call emit finish || ':'
-    call emit 'attrsets g44,' || obj || ',' || line
-    call emit 'attrseti g45,' || obj || ',0'
+    call emit 'call1' tmp || ',fileread(),' || obj
     return
   end
-  if attr = 'OUTIMAGE' & ft = 2 then do
-    call emit 'load' tmp || ',10'
-    call emit 'fwritecdpt' h || ',' || tmp
+  if attr = 'IMAGE' & (ft <= 2 | ft = 5 | ft = 6) then do
+    item = imagequery(obj,'IMAGE')
+    if tok = '.' then do
+      call textedit item
+      call emit 'attrgeti' tmp || ',1,' || reg(item)
+      call emit 'attrseti g45,' || obj || ',' || tmp
+    end
+    else do
+      call need ':='
+      value = expression(1)
+      call checktype value,'S'
+      call textassign item,value
+    end
+    if ft = 5 | ft = 2 then do
+      actual = fresh('I')
+      call emit 'strlen' reg(actual) || ',' || reg(item)
+      item = striptext(reg(item),actual)
+    end
+    call emit 'attrsets g44,' || obj || ',' || reg(item)
     return
   end
-  if (attr = 'OUTBYTE' & ft = 4) | (attr = 'OUTCHAR' & ft = 2) then do
+  if ft = 2 | ft = 5 | ft = 6 | (ft = 1 & attr = 'SETPOS') then do
+    call fileoutput obj,attr
+    return
+  end
+  if attr = 'OUTBYTE' & (ft = 4 | ft = 7) then do
     call need '('
     val = expression(1)
     call need ')'
-    if ft = 4 then do
-      call checktype val,'I'
-      bytes = reg(fresh('I'))
-      call emit 'load' tmp || ',1'
-      call emit 'bresize' bytes || ',' || tmp
-      call emit 'load' tmp || ',0'
-      call emit 'bsetu8' bytes || ',' || tmp || ',' || reg(val)
-      call emit 'fwriteb' h || ',' || bytes
+    call checktype val,'I'
+    call emit 'ichkrng' reg(val) || ',0,255'
+    if ft = 7 then do
+      call emit 'call2' tmp || ',storebyte(),' || obj || ',' || reg(val)
+      return
     end
-    else do
-      call checktype val,'C'
-      zero = reg(fresh('I'))
-      call emit 'load' zero || ',0'
-      call emit 'strchar' tmp || ',' || reg(val) || ',' || zero
-      call emit 'fwritecdpt' h || ',' || tmp
-    end
+    call emit 'call2' tmp || ',writeoctet(),' || h || ',' || reg(val)
     return
   end
   call fail 'Unsupported file operation' attr
@@ -4840,4 +5179,784 @@ decimaloutput: procedure
   say ' concat r8,r8,"."'
   say ' br dwrite'
   call outputtail
+  return
+
+ioruntime: procedure expose libraryused
+  files = wordpos('#FILES',libraryused) > 0
+  if files then do
+    say 'ioimage() .locals=6'
+    say ' attrgets r1,a1,g44'
+    say ' attrgeti r2,a1,g53'
+    say ' strlen r3,r1'
+    say ' isub r2,r2,r3'
+    say ' load r4,32'
+    say ' padstr r1,r4,r2'
+    say ' ret r1'
+  end
+  say 'finishout() .locals=2'
+  if files then do
+    say ' attrgets r1,g52,g44'
+    say ' sayx r1'
+  end
+  else say ' sayx g44'
+  say ' brf nooverflow,g70'
+  say ' say "SIMULA edit overflow"'
+  say 'nooverflow:'
+  say ' ret'
+  if files then do
+    say 'closeimage() .locals=5'
+    say ' attrgets r1,a1,g44'
+    say ' strlen r2,r1'
+    say ' ieq r2,r2,0'
+    say ' brt closedone,r2'
+    say ' load r3,1'
+    say ' call2 r2,sendimage(),a1,r3'
+    say 'closedone:'
+    say ' ret r2'
+    say 'sendimage() .locals=9'
+    say ' attrgets r1,a1,g44'
+    say ' attrgeti r2,a1,g61'
+    say ' ieq r2,r2,6'
+    say ' brf outputrecord,r2'
+    say ' call1 r1,ioimage(),a1'
+    say ' call2 r2,directput(),a1,r1'
+    say ' br sentline'
+    say 'outputrecord:'
+    say ' attrgeti r2,a1,g58'
+    say ' attrgeti r3,a1,g67'
+    say ' or r2,r2,r3'
+    say ' brf hostrecord,r2'
+    say ' call1 r2,ibmwrite(),a1'
+    say ' br advanceprint'
+  end
+  else do
+    say 'sendimage() .locals=3'
+    say ' sayx g44'
+    say ' brf partialline,a2'
+    say ' say ""'
+    say 'partialline:'
+    say ' load g44,""'
+    say ' load g45,0'
+    say ' ret g45'
+  end
+  if files then do
+    say 'hostrecord:'
+    say ' call2 r2,recordtext(),a1,r1'
+    say ' brf sentline,a2'
+    say 'advanceprint:'
+    say ' attrgeti r3,a1,g61'
+    say ' ine r3,r3,5'
+    say ' brf printerstep,r3'
+    say ' attrgeti r3,a1,g58'
+    say ' brt sentline,r3'
+    say ' load r3,1'
+    say ' br nextspace'
+    say 'printerstep:'
+    say ' attrgeti r3,a1,g56'
+    say ' attrgeti r4,a1,g54'
+    say ' iadd r4,r4,r3'
+    say ' attrgeti r5,a1,g57'
+    say ' igt r6,r4,r5'
+    say ' brf printspace,r6'
+    say ' call1 r2,newpage(),a1'
+    say ' br sentline'
+    say 'printspace:'
+    say ' attrseti g54,a1,r4'
+    say ' attrgeti r5,a1,g58'
+    say ' attrgeti r6,a1,g67'
+    say ' or r6,r6,r5'
+    say ' brt sentline,r6'
+    say ' ieq r6,r3,0'
+    say ' brf nextspace,r6'
+    say ' load r7,""'
+    say ' load r0,13'
+    say ' appendchar r7,r0'
+    say ' call2 r2,recordtext(),a1,r7'
+    say ' br sentline'
+    say 'nextspace:'
+    say ' load r7,""'
+    say ' load r0,10'
+    say ' appendchar r7,r0'
+    say ' call2 r2,recordtext(),a1,r7'
+    say ' isub r3,r3,1'
+    say ' igt r6,r3,0'
+    say ' brt nextspace,r6'
+    say 'sentline:'
+    say ' attrsets g44,a1,""'
+    say ' attrseti g45,a1,0'
+    say ' ret r2'
+  end
+  /* A numeric field must fit one record. OUTTEXT can span records. */
+  say 'fitfield() .locals=7'
+  say ' strlen r1,a2'
+  if files then say ' attrgeti r2,a1,g53'
+  else say ' copy r2,g53'
+  say ' ichkrng r1,0,r2'
+  if files then say ' attrgeti r3,a1,g45'
+  else say ' copy r3,g45'
+  say ' iadd r3,r3,r1'
+  say ' ilte r4,r3,r2'
+  say ' brt fieldready,r4'
+  say ' load r5,1'
+  say ' call2 r4,sendimage(),a1,r5'
+  say 'fieldready:'
+  say ' ret r4'
+  say 'putimage() .locals=16'
+  if files then say ' attrgeti r1,a1,g53'
+  else say ' copy r1,g53'
+  if files then say ' attrgeti r2,a1,g45'
+  else say ' copy r2,g45'
+  if files then say ' attrgets r3,a1,g44'
+  else say ' copy r3,g44'
+  say ' strlen r4,a2'
+  say ' load r5,0'
+  say ' load r6,32'
+  say ' load r7,1'
+  say 'putnext:'
+  say ' igte r8,r5,r4'
+  say ' brt putdone,r8'
+  say ' ilt r8,r2,r1'
+  say ' brt putfits,r8'
+  say ' call2 r9,sendimage(),a1,r7'
+  say ' load r2,0'
+  say ' load r3,""'
+  say 'putfits:'
+  say ' strlen r9,r3'
+  say ' isub r10,r2,r9'
+  say ' igt r8,r10,0'
+  say ' brf putcopy,r8'
+  say ' padstr r3,r6,r10'
+  say 'putcopy:'
+  say ' isub r10,r1,r2'
+  say ' isub r11,r4,r5'
+  say ' ilt r8,r11,r10'
+  say ' brf putchunk,r8'
+  say ' copy r10,r11'
+  say 'putchunk:'
+  say ' substring r11,a2,r5,r10'
+  say ' trunc r12,r3,r2'
+  say ' append r12,r11'
+  say ' iadd r2,r2,r10'
+  say ' iadd r5,r5,r10'
+  say ' isub r9,r9,r2'
+  say ' igt r8,r9,0'
+  say ' brf putstore,r8'
+  say ' substring r11,r3,r2,r9'
+  say ' append r12,r11'
+  say 'putstore:'
+  say ' copy r3,r12'
+  if files then say ' attrsets g44,a1,r3'
+  else say ' copy g44,r3'
+  if files then say ' attrseti g45,a1,r2'
+  else say ' copy g45,r2'
+  say ' br putnext'
+  say 'putdone:'
+  say ' ret r2'
+  say 'fieldwidth() .locals=8'
+  say ' strlen r1,a1'
+  say ' isub r2,a2,r1'
+  say ' ilt r3,r2,0'
+  say ' brf positivewidth,r3'
+  say ' brf ioformatunchanged,a3'
+  say ' ilte r3,a2,0'
+  say ' brt ioformatunchanged,r3'
+  say ' load r4,""'
+  say ' load r5,42'
+  say ' padstr r4,r5,a2'
+  say ' load g70,4'
+  say ' ret r4'
+  say 'positivewidth:'
+  say ' load r4,""'
+  say ' load r5,32'
+  say ' padstr r4,r5,r2'
+  say ' append r4,a1'
+  say ' ret r4'
+  say 'ioformatunchanged:'
+  say ' ret a1'
+  say 'fraction() .locals=12'
+  say ' ichkrng a2,0,12'
+  say ' ieq r1,a2,0'
+  say ' brt groupinteger,r1'
+  say ' load r1,0'
+  say ' strchar r2,a1,r1'
+  say ' ieq r2,r2,45'
+  say ' trunc r3,a1,r2'
+  say ' strlen r4,a1'
+  say ' isub r4,r4,r2'
+  say ' substring r5,a1,r2,r4'
+  say ' isub r6,r4,a2'
+  say ' igt r7,r6,0'
+  say ' brt fracpoint,r7'
+  say ' isub r6,1,r6'
+  say ' load r7,48'
+  say ' load r8,""'
+  say ' padstr r8,r7,r6'
+  say ' append r8,r5'
+  say ' copy r5,r8'
+  say ' load r6,1'
+  say ' br fracpoint'
+  say 'groupinteger:'
+  say ' load r1,0'
+  say ' strchar r2,a1,r1'
+  say ' ieq r2,r2,45'
+  say ' trunc r3,a1,r2'
+  say ' strlen r6,a1'
+  say ' isub r6,r6,r2'
+  say ' substring r5,a1,r2,r6'
+  say 'fracpoint:'
+  say ' load r7,0'
+  say ' iadd r8,r6,a2'
+  say 'fracgroup:'
+  say ' igte r9,r7,r8'
+  say ' brt fracdone,r9'
+  say ' isub r9,r7,r6'
+  say ' ieq r10,r9,0'
+  say ' brf fracspace,r10'
+  say ' concat r3,r3,"."'
+  say ' br fracdigit'
+  say 'fracspace:'
+  say ' ieq r10,r7,0'
+  say ' brt fracdigit,r10'
+  say ' imod r9,r9,3'
+  say ' ine r10,r9,0'
+  say ' brt fracdigit,r10'
+  say ' concat r3,r3," "'
+  say 'fracdigit:'
+  say ' strchar r10,r5,r7'
+  say ' appendchar r3,r10'
+  say ' iadd r7,r7,1'
+  say ' br fracgroup'
+  say 'fracdone:'
+  say ' ret r3'
+  /* A physical EOF after the last record does not consume that
+     record. g62 distinguishes an explicitly requested EOF image. */
+  if files then do
+    say 'fileread() .locals=11'
+    say ' attrgeti r1,a1,g41'
+    say ' attrgeti r2,a1,g43'
+    say ' attrgeti r3,a1,g42'
+    say ' load r4,""'
+    say ' load r6,0'
+    say ' attrgeti r7,a1,g53'
+    say ' brt filemarker,r2'
+    say ' attrgeti r8,a1,g58'
+    say ' brf filereadnext,r8'
+    say ' call1 r8,ibmread(),a1'
+    say ' ret r8'
+    say 'filemarker:'
+    say ' attrseti g62,a1,1'
+    say ' load r4,"/*"'
+    say ' igt r8,r7,1'
+    say ' brt filereadend,r8'
+    say ' load r4,"/"'
+    say ' br filereadend'
+    say 'filereadnext:'
+    say ' copy r5,r3'
+    say ' freadcdpt r3,r1'
+    say ' feof r2,r1'
+    say ' ieq r8,r5,10'
+    say ' brt filereadend,r8'
+    say ' ieq r8,r5,13'
+    say ' brt filereadskip,r8'
+    say ' iadd r6,r6,1'
+    say ' ichkrng r6,1,r7'
+    say ' appendchar r4,r5'
+    say 'filereadskip:'
+    say ' brf filereadnext,r2'
+    say 'filereadend:'
+    say ' attrseti g42,a1,r3'
+    say ' attrseti g43,a1,r2'
+    say ' attrsets g44,a1,r4'
+    say ' attrseti g45,a1,0'
+    say ' ret r2'
+    say 'filelast() .locals=8'
+    say 'filelastline:'
+    say ' attrgeti r4,a1,g62'
+    say ' brt filelastreturn,r4'
+    say ' attrgets r1,a1,g44'
+    say ' attrgeti r2,a1,g45'
+    say ' strlen r3,r1'
+    say 'filelastscan:'
+    say ' ilt r4,r2,r3'
+    say ' brt filelastpoint,r4'
+    say ' attrgeti r4,a1,g43'
+    say ' brt filelastend,r4'
+    say ' call1 r5,fileread(),a1'
+    say ' br filelastline'
+    say 'filelastpoint:'
+    say ' strchar r5,r1,r2'
+    say ' ilte r4,r5,32'
+    say ' brf filelastend,r4'
+    say ' iadd r2,r2,1'
+    say ' br filelastscan'
+    say 'filelastend:'
+    say ' attrseti g45,a1,r2'
+    say 'filelastreturn:'
+    say ' ret r4'
+    say 'filechar() .locals=8'
+    say 'filecharline:'
+    say ' attrgets r1,a1,g44'
+    say ' attrgeti r2,a1,g45'
+    say ' strlen r3,r1'
+    say ' ilt r4,r2,r3'
+    say ' brt filecharpoint,r4'
+    say ' attrgeti r4,a1,g43'
+    say ' ichkrng r4,0,0'
+    say 'filecharread:'
+    say ' attrgeti r5,a1,g61'
+    say ' ieq r5,r5,6'
+    say ' brf filecharseq,r5'
+    say ' call1 r5,directget(),a1'
+    say ' br filecharline'
+    say 'filecharseq:'
+    say ' call1 r5,fileread(),a1'
+    say ' br filecharline'
+    say 'filecharpoint:'
+    say ' load r4,1'
+    say ' substring r5,r1,r2,r4'
+    say ' iadd r2,r2,1'
+    say ' attrseti g45,a1,r2'
+    say ' ret r5'
+    say 'imagelength() .locals=4'
+    say ' attrgeti r1,a1,g61'
+    say ' ieq r1,r1,1'
+    say ' brf fullwidth,r1'
+    say ' attrgets r2,a1,g44'
+    say ' strlen r1,r2'
+    say ' ret r1'
+    say 'fullwidth:'
+    say ' attrgeti r1,a1,g53'
+    say ' ret r1'
+    say 'writeoctet() .locals=4'
+    say ' load r1,1'
+    say ' bresize r2,r1'
+    say ' load r1,0'
+    say ' bsetu8 r2,r1,a2'
+    say ' fwriteb a1,r2'
+    say ' ret r1'
+  end
+  if files = 0 then return
+  say 'recordtext() .locals=4'
+  say ' ieq r1,a1,g52'
+  say ' brf writestream,r1'
+  say ' sayx a2'
+  say ' ret r1'
+  say 'writestream:'
+  say ' attrgeti r2,a1,g41'
+  say ' fwrite r2,a2'
+  say ' ret r1'
+  say 'newpage() .locals=5'
+  say ' attrgeti r2,a1,g67'
+  say ' brt countpage,r2'
+  say ' attrgeti r2,a1,g58'
+  say ' brt countpage,r2'
+  say ' load r1,""'
+  say ' load r0,12'
+  say ' appendchar r1,r0'
+  say ' call2 r2,recordtext(),a1,r1'
+  say 'countpage:'
+  say ' attrgeti r3,a1,g55'
+  say ' iadd r3,r3,1'
+  say ' attrseti g55,a1,r3'
+  say ' attrseti g54,a1,1'
+  say ' ret r3'
+  say 'ejectline() .locals=7'
+  say ' attrgeti r1,a1,g57'
+  say ' ichkrng a2,1,r1'
+  say ' attrgeti r2,a1,g54'
+  say ' igt r3,a2,r2'
+  say ' brt ejectskip,r3'
+  say ' call1 r3,newpage(),a1'
+  say ' load r2,1'
+  say 'ejectskip:'
+  say ' attrgeti r3,a1,g67'
+  say ' brt ejectdone,r3'
+  say ' attrgeti r3,a1,g58'
+  say ' brt ejectdone,r3'
+  say ' igte r3,r2,a2'
+  say ' brt ejectdone,r3'
+  say ' load r4,""'
+  say ' load r0,10'
+  say ' appendchar r4,r0'
+  say ' call2 r5,recordtext(),a1,r4'
+  say ' iadd r2,r2,1'
+  say ' br ejectskip'
+  say 'ejectdone:'
+  say ' attrseti g54,a1,r2'
+  say ' ret r2'
+  /* The VM has no seek opcode. Keep direct text in a string and
+     direct bytes in a binary register. Rewrite only on a dirty CLOSE. */
+  say 'directbyte() .locals=6'
+  say ' attrlink r1,g60,a1'
+  say ' attrgeti r2,a1,g59'
+  say ' attrgeti r3,a1,g69'
+  say ' ichkrng r2,1,r3'
+  say ' isub r4,r2,1'
+  say ' bgetu8 r5,r1,r4'
+  say ' iadd r2,r2,1'
+  say ' attrseti g59,a1,r2'
+  say ' igt r4,r2,r3'
+  say ' attrseti g43,a1,r4'
+  say ' ret r5'
+  say 'storebyte() .locals=6'
+  say ' attrlink r1,g60,a1'
+  say ' attrgeti r2,a1,g59'
+  say ' attrgeti r3,a1,g69'
+  say ' ichkrng r2,1,16777216'
+  say ' ilte r4,r2,r3'
+  say ' brt byteinrange,r4'
+  say ' bresize r1,r2'
+  say ' attrseti g69,a1,r2'
+  say 'byteinrange:'
+  say ' isub r4,r2,1'
+  say ' bsetu8 r1,r4,a2'
+  say ' attrseti g68,a1,1'
+  say ' iadd r2,r2,1'
+  say ' attrseti g59,a1,r2'
+  say ' attrseti g43,a1,0'
+  say ' ret r2'
+  say 'directopen() .locals=15'
+  say ' attrgets r1,a1,g40'
+  say ' load r2,"rb"'
+  say ' fopen r3,r1,r2'
+  say ' load r4,""'
+  say ' ieq r5,r3,0'
+  say ' brf directload,r5'
+  say ' load r2,"ab"'
+  say ' fopen r3,r1,r2'
+  say ' ine r5,r3,0'
+  say ' brf directfailed,r5'
+  say ' fclose r5,r3'
+  say ' load r2,"rb"'
+  say ' fopen r3,r1,r2'
+  say ' ine r5,r3,0'
+  say ' brt directload,r5'
+  say 'directfailed:'
+  say ' ret r5'
+  say 'directload:'
+  say ' attrgeti r6,a1,g61'
+  say ' ine r6,r6,7'
+  say ' brt directread,r6'
+  say ' attrlink r4,g60,a1'
+  say ' load r6,16777217'
+  say ' freadb r4,r3,r6'
+  say ' blen r7,r4'
+  say ' ichkrng r7,0,16777216'
+  say ' ferror r5,r3'
+  say ' ichkrng r5,0,0'
+  say ' fclose r5,r3'
+  say ' br directready'
+  say 'directread:'
+  say ' call2 r7,readpointio(),a1,r3'
+  say ' feof r8,r3'
+  say ' brt directloaded,r8'
+  say ' ferror r8,r3'
+  say ' ichkrng r8,0,0'
+  say ' strlen r9,r4'
+  say ' ichkrng r9,0,16777215'
+  say ' appendchar r4,r7'
+  say ' br directread'
+  say 'directloaded:'
+  say ' ferror r5,r3'
+  say ' ichkrng r5,0,0'
+  say ' fclose r5,r3'
+  say ' strlen r5,r4'
+  say ' attrgeti r6,a1,g53'
+  say ' imod r7,r5,r6'
+  say ' ichkrng r7,0,0'
+  say ' idiv r7,r5,r6'
+  say ' attrsets g60,a1,r4'
+  say 'directready:'
+  say ' attrseti g69,a1,r7'
+  say ' attrseti g41,a1,-2'
+  say ' ieq r5,r7,0'
+  say ' attrseti g43,a1,r5'
+  say ' attrseti g59,a1,1'
+  say ' attrseti g68,a1,0'
+  say ' load r7,1'
+  say ' ret r7'
+  say 'directclose() .locals=12'
+  say ' attrgeti r1,a1,g68'
+  say ' brf directclean,r1'
+  say ' attrgets r1,a1,g40'
+  say ' load r2,"wb"'
+  say ' fopen r3,r1,r2'
+  say ' ine r5,r3,0'
+  say ' ichkrng r5,1,1'
+  say ' attrlink r4,g60,a1'
+  say ' attrgeti r5,a1,g61'
+  say ' ieq r5,r5,7'
+  say ' brt savebytes,r5'
+  say ' call3 r6,writepoints(),a1,r3,r4'
+  say ' br directsaved'
+  say 'savebytes:'
+  say ' fwriteb r3,r4'
+  say 'directsaved:'
+  say ' ferror r5,r3'
+  say ' ichkrng r5,0,0'
+  say ' fclose r5,r3'
+  say ' ichkrng r5,0,0'
+  say 'directclean:'
+  say ' attrseti g41,a1,0'
+  say ' attrsets g60,a1,""'
+  say ' ret r1'
+  say 'directget() .locals=12'
+  say ' attrgeti r1,a1,g59'
+  say ' attrgeti r2,a1,g69'
+  say ' attrgeti r3,a1,g53'
+  say ' attrgets r4,a1,g60'
+  say ' igt r5,r1,r2'
+  say ' attrseti g43,a1,r5'
+  say ' brt directpast,r5'
+  say ' isub r6,r1,1'
+  say ' imult r6,r6,r3'
+  say ' substring r7,r4,r6,r3'
+  say ' iadd r1,r1,1'
+  say ' attrseti g59,a1,r1'
+  say ' br directgot'
+  say 'directpast:'
+  say ' load r7,"/*"'
+  say ' igt r8,r3,1'
+  say ' brt directgot,r8'
+  say ' load r7,"/"'
+  say 'directgot:'
+  say ' attrseti g45,a1,0'
+  say ' attrsets g44,a1,r7'
+  say ' ret r7'
+  say 'directput() .locals=17'
+  say ' attrgeti r1,a1,g59'
+  say ' attrgeti r3,a1,g53'
+  say ' attrgets r4,a1,g60'
+  say ' load r5,16777216'
+  say ' idiv r5,r5,r3'
+  say ' ichkrng r1,1,r5'
+  say ' isub r6,r1,1'
+  say ' imult r6,r6,r3'
+  say ' strlen r7,r4'
+  say ' isub r8,r6,r7'
+  say ' igt r9,r8,0'
+  say ' brf directprefix,r9'
+  say ' load r11,32'
+  say ' padstr r4,r11,r8'
+  say 'directprefix:'
+  say ' trunc r10,r4,r6'
+  say ' append r10,a2'
+  say ' iadd r6,r6,r3'
+  say ' isub r8,r7,r6'
+  say ' igt r9,r8,0'
+  say ' brf directextend,r9'
+  say ' substring r11,r4,r6,r8'
+  say ' append r10,r11'
+  say ' br directstore'
+  say 'directextend:'
+  say ' attrseti g69,a1,r1'
+  say 'directstore:'
+  say ' attrsets g60,a1,r10'
+  say ' attrseti g68,a1,1'
+  say ' attrseti g43,a1,0'
+  say ' iadd r1,r1,1'
+  say ' attrseti g59,a1,r1'
+  say ' ret r1'
+  say 'readoctet() .locals=6'
+  say ' load r1,1'
+  say ' freadb r2,a1,r1'
+  say ' blen r3,r2'
+  say ' ieq r4,r3,0'
+  say ' brt octetend,r4'
+  say ' load r1,0'
+  say ' bgetu8 r3,r2,r1'
+  say 'octetend:'
+  say ' ret r3'
+  say 'firstpoint() .locals=4'
+  say ' attrgeti r1,a1,g58'
+  say ' brf firsthost,r1'
+  say ' call1 r2,readoctet(),a2'
+  say ' ret r2'
+  say 'firsthost:'
+  say ' freadcdpt r2,a2'
+  say ' ret r2'
+  say 'accessmode() .locals=6'
+  say ' strupper r1,a2'
+  say ' load r2,1'
+  say ' attrgeti r4,a1,g41'
+  say ' ine r4,r4,0'
+  say ' brt badaccess,r4'
+  say ' attrgeti r4,a1,g61'
+  say ' ieq r3,r4,3'
+  say ' brt badaccess,r3'
+  say ' ieq r3,r4,4'
+  say ' brt badaccess,r3'
+  say ' ieq r3,r4,7'
+  say ' brt badaccess,r3'
+  say ' seq r3,r1,"EBCDIC"'
+  say ' brt access037,r3'
+  say ' seq r3,r1,"CP037"'
+  say ' brt access037,r3'
+  say ' seq r3,r1,"ASCII"'
+  say ' brt accessascii,r3'
+  say ' igte r3,r4,6'
+  say ' brt badaccess,r3'
+  say ' seq r3,r1,"RECFM=F"'
+  say ' brt accessfixed,r3'
+  say ' seq r3,r1,"FIXED"'
+  say ' brt accessfixed,r3'
+  say ' seq r3,r1,"RECFM=V"'
+  say ' brt accessvar,r3'
+  say ' seq r3,r1,"VARIABLE"'
+  say ' brt accessvar,r3'
+  say ' seq r3,r1,"ASA"'
+  say ' brt accessasa,r3'
+  say 'badaccess:'
+  say ' load r2,0'
+  say ' ret r2'
+  say 'access037:'
+  say ' attrseti g66,a1,1'
+  say ' attrgeti r3,a1,g58'
+  say ' brt accessdone,r3'
+  say ' attrseti g58,a1,1'
+  say 'accessdone:'
+  say ' ret r2'
+  say 'accessascii:'
+  say ' attrseti g66,a1,0'
+  say ' ret r2'
+  say 'accessfixed:'
+  say ' attrseti g58,a1,1'
+  say ' ret r2'
+  say 'accessvar:'
+  say ' attrseti g58,a1,2'
+  say ' ret r2'
+  say 'accessasa:'
+  say ' ine r3,r4,5'
+  say ' brt badaccess,r3'
+  say ' attrseti g67,a1,1'
+  say ' ret r2'
+  say 'readpointio() .locals=6'
+  say ' attrgeti r1,a1,g58'
+  say ' brt rawpoint,r1'
+  say ' freadcdpt r1,a2'
+  say ' ret r1'
+  say 'rawpoint:'
+  say ' call1 r1,readoctet(),a2'
+  say ' attrgeti r2,a1,g66'
+  say ' brf plainpoint,r2'
+  say ' bgetu8 r3,0x000102039c09867f978d8e0b0c0d0e0f101112139d8508871819928f1c1d1e1f80818283840a171b88898a8b8c050607909116939495960498999a9b14159e1a20a0e2e4e0e1e3e5e7f1a22e3c282b7c26e9eaebe8edeeefecdf21242a293bac2d2fc2c4c0c1c3c5c7d1a62c255f3e3ff8c9cacbc8cdcecfcc603a2340273d22d8616263646566676869abbbf0fdfeb1b06a6b6c6d6e6f707172aabae6b8c6a4b57e737475767778797aa1bfd0dddeae5ea3a5b7a9a7b6bcbdbe5b5dafa8b4d77b414243444546474849adf4f6f2f3f57d4a4b4c4d4e4f505152b9fbfcf9faff5cf7535455565758595ab2d4d6d2d3d530313233343536373839b3dbdcd9da9f,r1'
+  say ' ret r3'
+  say 'plainpoint:'
+  say ' ret r1'
+  say 'writepoints() .locals=10'
+  say ' attrgeti r1,a1,g58'
+  say ' brt rawpoints,r1'
+  say ' fwrite a2,a3'
+  say ' ret a1'
+  say 'rawpoints:'
+  say ' attrgeti r2,a1,g66'
+  say ' strlen r3,a3'
+  say ' load r4,0'
+  say 'writepoint:'
+  say ' igte r5,r4,r3'
+  say ' brt pointsdone,r5'
+  say ' strchar r6,a3,r4'
+  say ' ichkrng r6,0,255'
+  say ' brf rawbyte,r2'
+  say ' bgetu8 r7,0x00010203372d2e2f1605250b0c0d0e0f101112133c3d322618193f271c1d1e1f405a7f7b5b6c507d4d5d5c4e6b604b61f0f1f2f3f4f5f6f7f8f97a5e4c7e6e6f7cc1c2c3c4c5c6c7c8c9d1d2d3d4d5d6d7d8d9e2e3e4e5e6e7e8e9bae0bbb06d79818283848586878889919293949596979899a2a3a4a5a6a7a8a9c04fd0a107202122232415061728292a2b2c090a1b30311a333435360838393a3b04143eff41aa4ab19fb26ab5bdb49a8a5fcaafbc908feafabea0b6b39dda9b8bb7b8b9ab6465626663679e687471727378757677ac69edeeebefecbf80fdfefbfcadae594445424643479c4854515253585556578c49cdcecbcfcce170dddedbdc8d8edf,r6'
+  say ' copy r6,r7'
+  say 'rawbyte:'
+  say ' call2 r7,writeoctet(),a2,r6'
+  say ' iadd r4,r4,1'
+  say ' br writepoint'
+  say 'pointsdone:'
+  say ' ret a1'
+  /* RECFM=F consumes exactly the image width. V records start with
+     a big-endian length including the four-byte descriptor itself.
+     Lookahead must retain the first raw byte of the next header. */
+  say 'ibmread() .locals=15'
+  say ' attrgeti r1,a1,g41'
+  say ' attrgeti r2,a1,g53'
+  say ' attrgeti r3,a1,g58'
+  say ' attrgeti r4,a1,g42'
+  say ' load r5,""'
+  say ' ieq r6,r3,1'
+  say ' brt fixedfirst,r6'
+  say ' call1 r7,readoctet(),r1'
+  say ' imult r4,r4,256'
+  say ' iadd r4,r4,r7'
+  say ' isub r4,r4,4'
+  say ' ichkrng r4,0,r2'
+  say ' copy r2,r4'
+  say ' call1 r7,readoctet(),r1'
+  say ' ichkrng r7,0,0'
+  say ' call1 r7,readoctet(),r1'
+  say ' ichkrng r7,0,0'
+  say ' feof r7,r1'
+  say ' ichkrng r7,0,0'
+  say ' br recordbody'
+  say 'fixedfirst:'
+  say ' attrgeti r6,a1,g66'
+  say ' brf fixedplain,r6'
+  say ' bgetu8 r7,0x000102039c09867f978d8e0b0c0d0e0f101112139d8508871819928f1c1d1e1f80818283840a171b88898a8b8c050607909116939495960498999a9b14159e1a20a0e2e4e0e1e3e5e7f1a22e3c282b7c26e9eaebe8edeeefecdf21242a293bac2d2fc2c4c0c1c3c5c7d1a62c255f3e3ff8c9cacbc8cdcecfcc603a2340273d22d8616263646566676869abbbf0fdfeb1b06a6b6c6d6e6f707172aabae6b8c6a4b57e737475767778797aa1bfd0dddeae5ea3a5b7a9a7b6bcbdbe5b5dafa8b4d77b414243444546474849adf4f6f2f3f57d4a4b4c4d4e4f505152b9fbfcf9faff5cf7535455565758595ab2d4d6d2d3d530313233343536373839b3dbdcd9da9f,r4'
+  say ' copy r4,r7'
+  say 'fixedplain:'
+  say ' appendchar r5,r4'
+  say ' isub r2,r2,1'
+  say 'recordbody:'
+  say ' ieq r6,r2,0'
+  say ' brt recordnext,r6'
+  say ' call2 r7,readpointio(),a1,r1'
+  say ' feof r8,r1'
+  say ' ichkrng r8,0,0'
+  say ' appendchar r5,r7'
+  say ' isub r2,r2,1'
+  say ' br recordbody'
+  say 'recordnext:'
+  say ' call1 r4,readoctet(),r1'
+  say ' feof r6,r1'
+  say ' attrseti g42,a1,r4'
+  say ' attrseti g43,a1,r6'
+  say ' attrsets g44,a1,r5'
+  say ' attrseti g45,a1,0'
+  say ' ret r6'
+  say 'ibmwrite() .locals=16'
+  say ' attrgeti r1,a1,g41'
+  say ' attrgeti r2,a1,g58'
+  say ' attrgeti r3,a1,g67'
+  say ' attrgets r4,a1,g44'
+  say ' ieq r5,r2,1'
+  say ' brf asacontrol,r5'
+  say ' call1 r4,ioimage(),a1'
+  say 'asacontrol:'
+  say ' brf lengthword,r3'
+  say ' attrgeti r6,a1,g56'
+  say ' attrgeti r7,a1,g54'
+  say ' attrgeti r8,a1,g55'
+  say ' ieq r9,r7,1'
+  say ' igt r10,r8,1'
+  say ' and r9,r9,r10'
+  say ' brf asaspacing,r9'
+  say ' concat r4,"1",r4'
+  say ' br lengthword'
+  say 'asaspacing:'
+  say ' load r10,"+ 0-"'
+  say ' load r11,1'
+  say ' substring r10,r10,r6,r11'
+  say ' concat r4,r10,r4'
+  say 'lengthword:'
+  say ' ine r5,r2,2'
+  say ' brt payload,r5'
+  say ' strlen r6,r4'
+  say ' iadd r6,r6,4'
+  say ' idiv r7,r6,256'
+  say ' call2 r8,writeoctet(),r1,r7'
+  say ' imod r7,r6,256'
+  say ' call2 r8,writeoctet(),r1,r7'
+  say ' load r7,0'
+  say ' call2 r8,writeoctet(),r1,r7'
+  say ' call2 r8,writeoctet(),r1,r7'
+  say 'payload:'
+  say ' call3 r8,writepoints(),a1,r1,r4'
+  say ' brf recordwritten,r3'
+  say ' brt recordwritten,r2'
+  say ' load r7,10'
+  say ' call2 r8,writeoctet(),r1,r7'
+  say 'recordwritten:'
+  say ' ret r8'
   return

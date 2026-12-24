@@ -20,6 +20,7 @@ test: build/simula.rxbin
 compat: build/simula.rxbin
 	python3 tests/numeric.py
 	python3 -B tests/modes.py
+	python3 tests/file_io.py
 	python3 tests/compat/run.py
 
 .PHONY: seven

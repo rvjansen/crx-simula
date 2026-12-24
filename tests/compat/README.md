@@ -28,12 +28,16 @@ the output checks. Keep the initial baseline for historical comparison.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 64 originals match the expected output, 41 are rejected,
-and five have narrower checks. Independent Python models check the full
+local cREXX VM, 65 originals match the expected output, 39 are rejected,
+and six have narrower checks. Independent Python models check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
 with IBM floating point.
 
+- `ordered-words` runs twice over a four-word test dictionary and prints
+  both longest ordered words.
+- `mandelbrot-set` assembles. A reduced run wrote the PGM header and failed
+  in the recursive pixel calculation. Image generation remains unverified.
 - `15-puzzle-game` assembles. Its interactive move sequence is untested.
 - `average-loop-length` assembles. The full run requests 20 million trials
   and is excluded from the timed output checks.

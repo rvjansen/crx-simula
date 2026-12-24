@@ -322,6 +322,7 @@ inputs = {
 }
 
 expected = {
+    "ordered-words": "abcdef\naabbcc\n",
     "abc-problem": "".join(f"{word} => {answer} OK\n" for word, answer in zip(
         ("A", "BARK", "BOOK", "TREAT", "COMMON", "SQUAD", "CONFUSE"), "TTFTFTT")),
     "determinant-and-permanent": (
@@ -495,6 +496,8 @@ def check(source, work, checks):
         return "assembled", "20 million trials exceed the normal test budget"
     if source.stem not in checks:
         return "assembled", "Needs an output check"
+    if source.stem == "ordered-words":
+        (work / "unixdict.txt").write_bytes(b"abcdef\naabbcc\nabc\ndefba\n")
     actual = subprocess.run(["rxvm", "program.rxbin"], cwd=work, timeout=10,
                             check=True, input=inputs.get(source.stem, ""),
                             stdout=subprocess.PIPE, text=True).stdout
