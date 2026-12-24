@@ -1,0 +1,14 @@
+begin
+  class task;
+  begin
+    detach; outtext("A"); detach; outtext("B")
+  end;
+  ref(task) a;
+  procedure start(x); ref(task) x;
+  begin
+    call(x); outtext("C"); call(x)
+  end;
+  class parent; begin detach; start(a); outtext("D") end;
+  ref(parent) b;
+  a :- new task; b :- new parent; resume(b); outimage
+end

@@ -31,7 +31,11 @@ SYSOUT is a PRINTFILE reference. Its capacity is 132 characters in
 SYSIN reads decoded host lines. `SYSIN.IMAGE`, `POS`, `MORE`, `LENGTH`,
 `SETPOS`, `INIMAGE` and item reads refer to the current input record.
 INTEXT(n) reads n characters across host lines in the same way as
-successive INCHAR calls. File IMAGE queries return a text snapshot. Edits made directly through
+successive INCHAR calls. Inside `INSPECT SYSIN DO`, unqualified
+`IMAGE` exposes an 80-character card buffer. Saved SUB views follow each
+INIMAGE, so the same fields can read successive cards, including numeric
+fields read with GETINT. See [cards.sim](../tests/ibm/control/cards.sim).
+Other file IMAGE queries return a text snapshot. Edits made directly through
 `file.image` are written back. An independently saved text descriptor or
 the argument supplied to OPEN does not track later changes automatically.
 

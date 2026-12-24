@@ -1,10 +1,10 @@
 # crx-simula
 
-A partial Simula 67 compiler targeting the source dialect of Simula for
+A Simula 67 compiler in cREXX targeting source compatibility with Simula for
 IBM System/360 and System/370. The scanner, recursive descent parser,
 type checks and RXAS generator live in [simula.crexx](simula.crexx)
 and compile with `options levell`. The shell driver handles files and
-optional card columns. Generated programs run directly on the cREXX VM.
+optional card columns. See the [compatibility limits](#compatibility-limits) for known differences. Generated programs run directly on the cREXX VM.
 
 ## Build and run
 
@@ -121,7 +121,11 @@ of native, ibm370 and decimal output with the original runtime.
 `make ibmformat` checks the 16 numeric results from the IBM compiler
 in ibm370 mode. This check is also part of `make test`.
 
-Run `make conformance` for the [Common Base Language checks](tests/conformance/README.md).
+Run `make control` to replay 27 additional IBM cases. The compiler matches
+26 outcomes with `--ibm-scope`. Passing a switch element as a LABEL argument
+prints `Y` here and `XY` on IBM. This group also runs in `make differential`.
+
+Run `make conformance` for 33 checks in the [Common Base Language checks](tests/conformance/README.md).
 `make test` includes them. Both targets require GNU `timeout` or `gtimeout`
 (coreutils). Each case identifies its source page and checks the expected
 output, compile-time rejection or runtime error.
@@ -153,12 +157,14 @@ in Seven Weeks](tests/seven/README.md). It verifies the publisher's
 archive and tests 20 programs using two class libraries. Try
 `rxvm build/seven/nim/nim.rxbin` after the build.
 
-## Implemented subset
+## Implemented features
 
 - BEGIN/END blocks, shadowing, initialized constants, IF expressions and
   statements, WHILE, FOR lists, STEP/UNTIL, FOR/WHILE and labels.
   GOTO can reach an enclosing label through [recursive calls](tests/nonlocal.sim)
-  or [after RESUME](tests/jumpresume.sim). The target identifies the specific
+  or [through CALL](tests/ibm/control/calljump.sim). A transfer back to the
+  [suspended resumer](tests/jumpresume.sim) raises a runtime error.
+  The target identifies the specific
   invocation that declared the label. [LABEL and SWITCH parameters](tests/jumps.sim)
   and [indexed switch entries](tests/switchscope.sim) preserve that identity.
 - Local class objects can [share captured variables](tests/escape.sim) after
@@ -259,8 +265,8 @@ The generated program automatically reuses unreachable object slots and
 TEXT backing frames at main-program statement boundaries. A non-moving
 mark-and-sweep collector preserves object identity and shared SUB views.
 It releases captured procedure frames together when no reachable object
-can still use them. Reachable suspended or captured state can defer the
-entire collection. File objects keep dedicated slots.
+can still use them. A process suspended at a direct HOLD can be traced through
+its fields. Other saved continuations and captured frames can defer collection. File objects keep dedicated slots.
 
 Run `make storage` for the [100,000-customer simulation](tests/gcload.sim)
 and tests of cycles, SIMSET and captured state. Set `SIMULA_GC_STATS=1`
@@ -271,13 +277,13 @@ See [storage management](doc/storage.md) for measurements and limits.
 
 | Priority | Work |
 |---|---|
-| 1 | PROCEDURE, LABEL, SWITCH and VALUE array parameters |
-| 2 | Shared TEXT frames and correct SUB semantics |
-| 3 | Local classes, virtual dispatch and reference semantics |
-| 4 | Nonlocal jumps and activation lifetimes |
-| 5 | Separate compilation and external classes |
-| 6 | Specification-based conformance suite |
-| 7 | Differential testing against the surviving IBM compiler |
+| 1 | Check nonlocal jumps across additional nested activations and coroutine transfers |
+| 2 | Extend local class, virtual procedure and parameter lifetime tests |
+| 3 | Map remaining Common Base Language rules to positive and negative tests |
+| 4 | Compare more historical applications alongside the [Appendix I index builder](tests/ibm/README.md#appendix-i) |
+| 5 | Verify standard file operations and exceptions against IBM |
+| 6 | Trace more suspended execution states during storage collection |
+| 7 | Evaluate optional IBM device and data set support |
 
 ## Compatibility limits
 
@@ -285,10 +291,13 @@ For callbacks without an IS profile the compiler infers scalar argument
 types at each call and checks the signature at runtime. Use an IS profile
 for array or NAME arguments. Label actuals accept identifiers and indexed
 switch entries. Switch actuals require a named switch. Virtual dispatch
-uses the classes visible in the declaration block. Prefixed classes nested
-directly inside another class remain unsupported. Captured NAME, array and
-callback arguments may still depend on caller storage. Jump lifetime checks
-distinguish procedure calls but do not track each entry into a nested block.
+uses the classes visible in the declaration block. A nested class can
+use a sibling prefix declared earlier in the enclosing class.
+`--ibm-scope` enables two Release 12 restrictions on user prefixes declared
+at another block level (SIM505) and remote access to objects with local
+classes (SIM531). The default accepts these extensions.
+Captured NAME, array and callback arguments may still depend on caller
+storage. Tests cover label expiration on normal block exit and re-entry.
 Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.

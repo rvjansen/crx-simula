@@ -144,3 +144,31 @@ The catalogued SIMCG procedure appends to a passed temporary LOADSET.
 Each step overrides both SYSGO and SYSLIN with a unique object dataset.
 Without these overrides the loader can execute the first program repeatedly,
 as observed in discarded job 531.
+
+## Control transfers, classes and card input
+
+`make control` replays [job 549](control/release12.txt) locally. For the six
+IBM compile failures it checks the first diagnostic code under
+`--ibm-scope`, then tests the extension with that option off. Runtime
+failures compare the failure stage and check the local message. Successful
+programs compare the output including spaces. The cards case uses three
+records from [cards.in](control/cards.in).
+
+26 of 27 outcomes match. Both systems print Y for a direct switch jump
+and for a simple label passed to a procedure. With
+[leavehere(s(2))](control/switch.sim), IBM prints XY and cREXX prints Y.
+The runner reports this difference and checks the local result.
+
+Generate the deck with `sh tests/ibm/deck.sh "$JOBNAME" control >build/control.jcl`.
+After submitting it and receiving the printer listing, run
+`make jesimport PDF="$PDF"` and compare build/ibm.txt with control/release12.txt.
+
+## Appendix I
+
+`make appendix` extracts the index builder and 18 input cards from the
+separately supplied Programmer's Guide deck. Override the default with
+`make appendix INDEX_DECK=/path/to/appendix-i.jcl`. The test compiles
+the original source in card mode with IBM scope checks and ibm370
+arithmetic. It compares all 14 output lines against the [report](appendix-i.txt)
+from archived job 529, preserving spacing. The deck is outside the repository,
+so this target runs separately from the standard suite.

@@ -1,0 +1,12 @@
+begin
+  class task(i); integer i;
+  begin
+    ref(task) other;
+    detach;
+    outint(i,1); resume(other); outint(i+2,1)
+  end;
+  ref(task) a,b;
+  a :- new task(1); b :- new task(2);
+  a.other :- b; b.other :- a;
+  resume(a); outtext("M"); resume(b); outimage
+end

@@ -2,10 +2,11 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 usage() {
-    echo "usage: simc [--cards] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim [output]" >&2
+    echo "usage: simc [--cards] [--ibm-scope] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim [output]" >&2
     exit 2
 }
 cards=no
+scope=no
 module=no
 relink=no
 libdir=.
@@ -17,6 +18,7 @@ while [ "$#" -gt 0 ]; do
         --module) module=yes; shift ;;
         --lib) [ "$#" -ge 2 ] || usage; libdir=$2; shift 2 ;;
         --cards) cards=yes; shift ;;
+        --ibm-scope) scope=yes; shift ;;
         --mode) [ "$#" -ge 2 ] || usage; mode=$2; shift 2 ;;
         --digits) [ "$#" -ge 2 ] && [ -n "$2" ] || usage; digits=$2; shift 2 ;;
         --) shift; break ;;
@@ -43,6 +45,7 @@ if [ "$cards" = yes ]; then
     src=$tmp/cards
 fi
 set -- --mode "$mode" --lib "$libdir"
+if [ "$scope" = yes ]; then set -- "$@" --ibm-scope; fi
 if [ "$module" = yes ]; then set -- "$@" --module; fi
 if [ "$relink" = yes ]; then set -- "$@" --relink; fi
 if [ -n "$digits" ]; then set -- "$@" --digits "$digits"; fi

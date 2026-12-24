@@ -1,0 +1,11 @@
+begin
+  class owner(n); integer n;
+  begin
+    class base; begin n:=n+1; inner; n:=n+2 end;
+    base class child; begin n:=n*2 end;
+    new child; outint(n,2)
+  end;
+  ref(owner) a,b;
+  a :- new owner(2); b :- new owner(4);
+  outimage
+end

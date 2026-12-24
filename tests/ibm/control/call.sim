@@ -1,0 +1,8 @@
+begin
+  class task; begin detach; outtext("A"); detach; outtext("C") end;
+  ref(task) a;
+  class parent;
+  begin detach; call(a); outtext("B"); call(a); outtext("D") end;
+  ref(parent) b;
+  a :- new task; b :- new parent; resume(b); outimage
+end

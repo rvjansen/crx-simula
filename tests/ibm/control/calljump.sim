@@ -1,0 +1,18 @@
+begin
+  procedure run(n); integer n;
+  begin
+    class worker;
+    begin
+      procedure leavehere; goto finished;
+      detach;
+      leavehere;
+      outtext("bad")
+    end;
+    ref(worker) w;
+    w :- new worker;
+    call(w);
+    outtext("bad");
+    finished: outint(n,1)
+  end;
+  run(7); outimage
+end

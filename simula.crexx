@@ -4,6 +4,7 @@ import rxfnsb
 arg argv = .string[]
 sourcefile = ''
 moduleflag = 0
+scopeflag = 0
 relinkflag = 0
 librarypath = '.'
 arithmetic = 'native'
@@ -12,6 +13,7 @@ i = 1
 do while i <= argv[0]
   option = argv[i]
   if option = '--module' then moduleflag = 1
+  else if option = '--ibm-scope' then scopeflag = 1
   else if option = '--relink' then relinkflag = 1
   else if option = '--mode' | option = '--digits' | option = '--lib' then do
     i = i+1
@@ -38,14 +40,15 @@ if relinkflag then do
   if moduleflag then call usage
   call relink sourcefile,librarypath
 end
-else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath
+else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag
 return
 usage: procedure
-say 'usage: simc [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc [--ibm-scope] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
-  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string
+compile: procedure expose ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int
+  ibmscope = scopearg
   objectname = ''
   linked = ''
   objects = ''
@@ -67,7 +70,9 @@ compile: procedure expose gcroots gcclasses retained objectname objects linked o
   ln = 1
   code = ''
   count = 1
-  globals = 101
+  globals = 108
+  safepoints = ''
+  cardimage = 0
   gcroots = ''
   gcclasses = ''
   retained = 1
@@ -91,6 +96,9 @@ compile: procedure expose gcroots gcclasses retained objectname objects linked o
     call emit 'load g73,0'
     call emit 'load g75,0'
     call emit 'load g76,0'
+    /* g101 identifies the current quasi-parallel system, g102 the
+       destination system. g104 records the birth epoch of objects. */
+    call emit 'load g101,0'
   end
   resumable = pos('DETACH',sourcecase) > 0 | pos('RESUME',sourcecase) > 0 | pos('SIMULATION',sourcecase) > 0
   call emit 'load g25,0'
@@ -165,7 +173,7 @@ compile: procedure expose gcroots gcclasses retained objectname objects linked o
     if exports = '' then call fail 'No module exports'
     if objectname <> '' then do
       if words(exports) <> 1 | linked <> '' then call fail 'Compile one external procedure at a time'
-      if globals <> 101 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if globals <> 108 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
       if inputused then objectoptions = objectoptions 'INPUT'
       if realused then objectoptions = objectoptions 'REAL'
       if normalused then objectoptions = objectoptions 'NORMAL'
@@ -206,6 +214,12 @@ compile: procedure expose gcroots gcclasses retained objectname objects linked o
     call emit 'load g45,0'
     if backend = 'ibm370' then call emit 'load g53,132'
     else call emit 'load g53,32767'
+  end
+  if cardimage then do
+    gcroots = gcroots 'Sg105'
+    call emit 'load g105,"' || copies(' ',80) || '"'
+    call emit 'call1 r1,txnew(),g105'
+    call emit 'load g106,0'
   end
   code = code || statements
   call emit 'call finishout()'
@@ -795,7 +809,7 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose names slots tok kind idx ln tokenstart unit exports objectname objects
+block: procedure expose names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope
   topunit = unit & tokenstart = 1
   call need 'BEGIN'
   outer = names
@@ -837,6 +851,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
         kind = 'ID'
         leave
       end
+      if ibmscope & wordpos(prefixname,classes) = 0 & wordpos(prefixname,'LINK HEAD PROCESS') = 0 & filetype(base) = 0 then call fail 'SIM505 Prefix declared at another block level'
       call scan
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
@@ -1033,7 +1048,9 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       else call fail 'Expected external class or procedure' exported
     end
   end
+  priorlabels = words(slots)
   call blocklabels
+  here = subword(slots,1,words(slots)-priorlabels)
   do s = 1 to words(switches)
     call initswitch word(switches,s)
   end
@@ -1041,6 +1058,9 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
   do while tok <> 'END'
     if tok <> ';' then call statement
     if tok <> 'END' then call need ';'
+  end
+  do jlabel = 1 to words(here)
+    call emit 'attrseti' reg(word(here,jlabel)) || ',4,0'
   end
   /* IBM end comments stop before the next separator or enclosing END. */
   call scan
@@ -1117,6 +1137,11 @@ expression: procedure = .string expose tok kind backend
     lhs = 'Rg52:Kg63:1:Sg40'
   end
   else if tok = 'SYSIN' then lhs = sysimage()
+  else if tok = 'ENDFILE' & wordpos(tok,names) = 0 then do
+    call scan
+    call useinput
+    lhs = 'Bg3'
+  end
   else if tok = 'INCHAR' then lhs = inputchar()
   else if tok = 'INTEXT' then do
     call scan
@@ -1280,7 +1305,7 @@ expression: procedure = .string expose tok kind backend
   end
   return lhs
 
-statement: procedure expose tok current retval kind names slots defined idx ln
+statement: procedure expose tok current retval kind names slots defined idx ln transfers
   /* No live expression temporaries or active procedure calls here.
      INSPECT and prefixed blocks can retain an anonymous receiver. */
   if current = '' & pos('#this',names) = 0 then do
@@ -1374,7 +1399,15 @@ statement: procedure expose tok current retval kind names slots defined idx ln
     before = names
     previous = slots
     call connectfields refclass(obj),reg(obj)
+    previoussystem = .string
+    if transfers then do
+      previoussystem = reg(fresh('I'))
+      call emit 'copy' previoussystem || ',g101'
+      call emit 'iadd g75,g75,1'
+      call emit 'copy g101,g75'
+    end
     call block
+    if transfers then call emit 'copy g101,' || previoussystem
     names = before
     slots = previous
     return
@@ -1948,7 +1981,10 @@ blocklabels: procedure expose transfers names slots tok idx kind tokenstart ln d
       descriptor = storage('J','')
       names = '#label' || previous names
       slots = descriptor || '~' || lab slots
-      call emit 'setattrs' reg(descriptor) || ',2'
+      call emit 'setattrs' reg(descriptor) || ',4'
+      call emit 'iadd g75,g75,1'
+      call emit 'attrseti' reg(descriptor) || ',3,g101'
+      call emit 'attrseti' reg(descriptor) || ',4,g75'
       call emit 'attrseti' reg(descriptor) || ',1,' || jumpowner
       call emit 'attrseti' reg(descriptor) || ',2,' || words(destinations)
     end
@@ -2040,10 +2076,28 @@ gototarget: procedure expose tok names slots destinations
     call scan
     local = word(translate(binding,' ','~'),2)
     if local <> '' & wordpos(local,destinations) > 0 then do
+      call emit 'attrgeti g101,3,' || reg(binding)
       call emit 'br' local
       return
     end
   end
+  /* A class may survive the lexical block in which it was declared.
+     The main block's static descriptor can even name a later entry. */
+  if left(binding,2) = 'Jg' then do
+    active = fresh('L')
+    dead = fresh('L')
+    call emit 'attrgeti g103,4,' || reg(binding)
+    call emit 'brf' dead || ',g103'
+    call emit 'brf' active || ',g25'
+    call emit 'attrgeti g77,g25,g104'
+    call emit 'ilte g77,g103,g77'
+    call emit 'brt' active || ',g77'
+    call emit dead || ':'
+    call emit 'say "Inactive label activation"'
+    call emit 'exit 1'
+    call emit active || ':'
+  end
+  call emit 'attrgeti g102,3,' || reg(binding)
   call emit 'attrgeti g74,1,' || reg(binding)
   call emit 'attrgeti g73,2,' || reg(binding)
   call emit 'br' jumplabel('_transfer')
@@ -2055,6 +2109,7 @@ jumpdispatch: procedure expose jumpowner destinations current
   flag = 'g77'
   call emit 'ieq' flag || ',g74,' || jumpowner
   call emit 'brf' jumplabel('_unwind') || ',' || flag
+  call emit 'copy g101,g102'
   call emit 'copy g74,g73'
   call emit 'load g73,0'
   do j = 1 to words(destinations)
@@ -2538,12 +2593,16 @@ classdecl: procedure expose names slots tok kind current idx ln
     call need ')'
   end
   call need ';'
-  i = 0
+  i = .int
+  privateparams = ''
   if tok = 'VALUE' then do
     call scan
-    do i = 1 to words(params)
-      if i > 1 then call need ','
-      call need word(params,i)
+    do forever
+      if wordpos(tok,params) = 0 | wordpos(tok,privateparams) > 0 then call fail 'Invalid class VALUE parameter'
+      privateparams = privateparams tok
+      call scan
+      if tok <> ',' then leave
+      call scan
     end
     call need ';'
   end
@@ -2589,6 +2648,23 @@ classdecl: procedure expose names slots tok kind current idx ln
       call scan
     end
     if tok = 'END' then leave
+    if inside = 1 & wordpos(tok,children) > 0 then do
+      oldidx = idx
+      oldline = ln
+      childname = tok
+      parentcls = lookup()
+      if tok = 'CLASS' then do
+        call scan
+        if wordpos(tok,children) > 0 then call fail 'Duplicate nested class'
+        children = children tok
+        call classdecl parentcls
+        iterate
+      end
+      idx = oldidx
+      ln = oldline
+      tok = childname
+      kind = 'ID'
+    end
     if tok = 'CLASS' & inside = 1 then do
       call scan
       if wordpos(tok,children) > 0 then call fail 'Duplicate nested class'
@@ -2668,6 +2744,10 @@ classdecl: procedure expose names slots tok kind current idx ln
       end
       fields = fields tok
       vector = classstorage(fieldtype)
+      if fieldtype = 'S' & wordpos(tok,privateparams) > 0 then do
+        names = '#value' || reg(vector) names
+        slots = 'V' slots
+      end
       if reftype <> '' then vector = vector || '~' || reftype
       vectors = vectors vector
       call scan
@@ -2835,7 +2915,7 @@ classlinks: procedure = .string expose context
   end
   return links
 
-newobject: procedure = .string expose tok system names gcclasses
+newobject: procedure = .string expose tok system names gcclasses transfers
   if tok = 'NEW' then call scan
   cls = lookup()
   call checktype cls,'K'
@@ -2851,6 +2931,12 @@ newobject: procedure = .string expose tok system names gcclasses
     call emit 'copy' counter || ',g4'
   end
   else call emit 'call' counter || ',gcobject()'
+  if transfers then do
+    call emit 'minattrs g107,' || counter
+    call emit 'attrseti g107,' || counter || ',g101'
+    call emit 'minattrs g104,' || counter
+    call emit 'attrseti g104,' || counter || ',g75'
+  end
   call emit 'minattrs g5,' || counter
   call emit 'attrseti g5,' || counter || ',' || tag
   enclosing = outerclass(cls)
@@ -2914,6 +3000,7 @@ newobject: procedure = .string expose tok system names gcclasses
         cell = reg(fresh('S'))
         call emit 'attrlink' cell || ',' || reg(field) || ',' || counter
         call emit 'copy' cell || ',' || reg(value)
+        if wordpos('#value' || reg(field),names) > 0 then call textframe 'S' || substr(cell,2)
       end
       else call emit 'attrset' || component(field) reg(field) || ',' || counter || ',' || reg(value)
     end
@@ -3092,7 +3179,7 @@ textrefresh: procedure expose textused
   call emit 'call1 r1,txread(),' || reg(item)
   return
 
-textruntime: procedure
+textruntime: procedure expose cardimage
   say 'txnew() .locals=3'
   say ' setattrs a1,3'
   say ' attrseti a1,1,0'
@@ -3119,6 +3206,18 @@ textruntime: procedure
   say 'txread() .locals=5'
   say ' attrgeti r1,2,a1'
   say ' brf txreadend,r1'
+  if cardimage then do
+    say ' attrgeti r2,2,g105'
+    say ' ine r2,r2,r1'
+    say ' brt txordinary,r2'
+    say ' minattrs a1,4'
+    say ' attrgeti r2,4,a1'
+    say ' ieq r2,r2,g106'
+    say ' brt txordinary,r2'
+    say ' attrseti a1,1,0'
+    say ' attrseti a1,4,g106'
+    say 'txordinary:'
+  end
   say ' attrgets r2,r1,g78'
   say ' attrgeti r3,3,a1'
   say ' strlen r4,a1'
@@ -3513,7 +3612,11 @@ sysimage: procedure = .string expose inputused tok
 
 /* g6 retains the whole input image while g7 advances through it.
    A final unterminated record remains available until consumed. */
-inputruntime: procedure
+useinput: procedure expose inputused
+  inputused = 1
+  return
+
+inputruntime: procedure expose cardimage
   say 'syschar() .locals=4'
   say 'syscharline:'
   say ' ilt r1,g7,g8'
@@ -3550,6 +3653,15 @@ inputruntime: procedure
   say 'endinput:'
   say ' ieq g3,g8,0'
   say 'recorddone:'
+  if cardimage then do
+    say ' attrgeti r1,2,g105'
+    say ' load r2,32'
+    say ' load r3,80'
+    say ' padstr r4,r2,r3'
+    say ' concat r4,g6,r4'
+    say ' attrsets g78,r1,r4'
+    say ' iadd g106,g106,1'
+  end
   say ' ret'
   say 'lastitem() .locals=4'
   say 'scanblank:'
@@ -4235,10 +4347,16 @@ refpath: procedure = .string expose tok
   end
   return x
 
+checkremote: procedure expose ibmscope names
+  arg cls = .string
+  if ibmscope & wordpos('#children' || classkey(cls),names) > 0 then call fail 'SIM531 Remote access to class with local classes'
+  return
+
 refattribute: procedure = .string expose system
   arg obj = .string, attr = .string
   r = reg(obj)
   cls = refclass(obj)
+  call checkremote cls
   call emit 'ichkrng' r || ',1,g4'
   if filetype(cls) > 0 then return filevalue(r,filetype(cls),attr)
   if system <> '' & wordpos(attr,'FIRST LAST SUC PRED EMPTY CARDINAL') > 0 then return setquery(obj,attr)
@@ -4270,6 +4388,7 @@ objectstmt: procedure expose tok system
     attr = tok
     call scan
     cls = refclass(obj)
+    call checkremote cls
     owner = reg(obj)
     call emit 'ichkrng' owner || ',1,g4'
     if filetype(cls) > 0 then do
@@ -4559,6 +4678,7 @@ suspend: procedure expose states context withinmethod methodstates
 
 driveruntime: procedure expose bodies transfers
   say 'drive() .locals=9'
+  if transfers then say ' copy r7,g101'
   say ' copy r5,g25'
   say ' copy r6,g26'
   say ' load g26,0'
@@ -4566,13 +4686,17 @@ driveruntime: procedure expose bodies transfers
   say 'dispatchnext:'
   say ' copy g25,r1'
   say ' ichkrng r1,1,g4'
+  if transfers then say ' attrgeti g101,r1,g107'
   say ' attrgeti r2,r1,g5'
   do j = 1 to words(bodies)
     tag = word(bodies,j)
     say ' ieq r3,r2,' || tag
     say ' brf skipobject' || tag || ',r3'
     say ' call1 r4,object' || tag || '(),r1'
-    if transfers then say ' brt abortobject,g73'
+    if transfers then do
+      say ' brt abortobject,g73'
+      say ' attrseti g107,r1,g101'
+    end
     say ' ieq r3,r4,0'
     say ' brt dispatchdone,r3'
     say ' copy r1,r4'
@@ -4586,6 +4710,7 @@ driveruntime: procedure expose bodies transfers
     say ' attrseti g10,r1,-1'
   end
   say 'dispatchdone:'
+  if transfers then say ' copy g101,r7'
   say ' copy g25,r5'
   say ' copy g26,r6'
   say ' load g20,0'
@@ -4613,7 +4738,7 @@ issimstmt: procedure = .boolean expose system
   if wordpos(cmd,'RESUME DETACH CALL') > 0 then return 1
   return system = 'SIMULATION' & wordpos(cmd,'ACTIVATE REACTIVATE HOLD PASSIVATE WAIT CANCEL') > 0
 
-simstatement: procedure expose tok context driveused methodstates withinmethod
+simstatement: procedure expose tok context driveused methodstates withinmethod transfers
   cmd = tok
   call scan
   sink = reg(fresh('I'))
@@ -4635,6 +4760,23 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
   if cmd = 'RESUME' | cmd = 'CALL' then do
     driveused = 1
     call checktype val,'R'
+    valid = fresh('L')
+    resumed = fresh('L')
+    call emit 'brt' valid || ',' || reg(val)
+    call emit 'say "Object NONE"'
+    call emit 'exit 1'
+    call emit valid || ':'
+    if cmd = 'RESUME' then do
+      call emit 'ieq' sink || ',' || reg(val) || ',g25'
+      call emit 'brt' resumed || ',' || sink
+    end
+    detached = fresh('L')
+    call emit 'attrgeti' sink || ',' || reg(val) || ',g10'
+    call emit 'igt' sink || ',' || sink || ',0'
+    call emit 'brt' detached || ',' || sink
+    call emit 'say "Object is not detached"'
+    call emit 'exit 1'
+    call emit detached || ':'
     if withinmethod & cmd = 'RESUME' then do
       direct = fresh('L')
       call emit 'brf' direct || ',g25'
@@ -4647,6 +4789,16 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
     end
     else if context = '' | cmd = 'CALL' then call emit 'call1' sink || ',drive(),' || reg(val)
     else call suspend reg(val)
+    if transfers & cmd = 'RESUME' then do
+      /* RESUME suspends the caller's component. CALL leaves the
+         caller operating. A jump outside the system is still legal. */
+      call emit 'brf' resumed || ',g73'
+      call emit 'ine g77,g101,g102'
+      call emit 'brt' resumed || ',g77'
+      call emit 'say "Inactive label activation"'
+      call emit 'exit 1'
+    end
+    call emit resumed || ':'
     call checktransfer
     return
   end
@@ -5258,8 +5410,23 @@ membership: procedure = .string expose names slots
   call emit done || ':'
   return value
 
-inspectstmt: procedure expose tok names slots
+inspectstmt: procedure expose tok names slots inputused cardimage textused
   call need 'INSPECT'
+  if tok = 'SYSIN' then do
+    call scan
+    call need 'DO'
+    inputused = 1
+    textused = 1
+    cardimage = 1
+    previousnames = names
+    previousslots = slots
+    names = 'IMAGE' names
+    slots = 'Sg105' slots
+    call statement
+    names = previousnames
+    slots = previousslots
+    return
+  end
   obj = expression(1)
   call checktype obj,'R'
   receiver = reg(fresh('I'))
@@ -5307,7 +5474,7 @@ innerstmt: procedure expose context current
   call nextrule
   return
 
-nextrule: procedure expose context innerchain idx ln tok kind names slots finishedidx finishedln tokenstart
+nextrule: procedure expose safepoints states context innerchain idx ln tok kind names slots finishedidx finishedln tokenstart
   if words(innerchain) = 0 then return
   cls = word(innerchain,1)
   innerchain = subword(innerchain,2)
@@ -5351,7 +5518,15 @@ nextrule: procedure expose context innerchain idx ln tok kind names slots finish
   kind = 'ID'
   if tok <> ';' then call blocklabels
   if tok <> ';' then do while tok <> 'END'
+    /* Between direct statements all persistent values reside in the
+       class fields. A suspension inside a call may still hide aliases. */
+    simple = wordpos(tok,'DETACH HOLD WAIT PASSIVATE') > 0 & cls = context
+    previouscount = words(states)
     if tok <> ';' then call statement
+    if simple & words(states) = previouscount+1 then do
+      ancestor = parentclass(cls)
+      if ancestor = '' | ancestor = 'Kg24:0' | ancestor = 'Kg22:0' then safepoints = safepoints substr(classkey(cls),2) words(states)
+    end
     if tok <> 'END' then call need ';'
   end
   if finalpart then do
@@ -7118,7 +7293,7 @@ ioruntime: procedure expose libraryused
    g92..97 count sweeps, deferrals, allocations and peak captured frames.
    g98 enables statistics, g99 is scratch at main-program safe points,
    g100 counts consecutive retries before backing off. */
-gcruntime: procedure expose gcroots gcclasses system
+gcruntime: procedure expose safepoints gcroots gcclasses system
   j = .int
   say 'gcobject() .locals=2'
   say ' iadd g90,g90,1'
@@ -7207,9 +7382,18 @@ gcruntime: procedure expose gcroots gcclasses system
   say ' brt gctrace,r2'
   /* Saved VM registers and refmake aliases can contain hidden edges.
      Never recycle a slot while a reachable opaque frame may name it. */
+  say ' attrgeti r5,r1,g5'
   say ' attrgeti r2,r1,g10'
-  say ' igt r2,r2,0'
-  say ' brt gcdefer,r2'
+  say ' ilte r3,r2,0'
+  say ' brt gcinspect,r3'
+  do j = 1 to words(safepoints) by 2
+    say ' ieq r3,r5,' || word(safepoints,j)
+    say ' ieq r9,r2,' || word(safepoints,j+1)
+    say ' and r3,r3,r9'
+    say ' brt gcinspect,r3'
+  end
+  say ' br gcdefer'
+  say 'gcinspect:'
   say ' attrlink r4,g79,r1'
   say ' getattrs r2,r4'
   say ' brt gcdefer,r2'
@@ -7221,7 +7405,6 @@ gcruntime: procedure expose gcroots gcclasses system
     say ' attrgeti r2,r1,g12'
     say ' call1 r3,gcmark(),r2'
   end
-  say ' attrgeti r5,r1,g5'
   call gcfields 0
   say ' br gctrace'
 

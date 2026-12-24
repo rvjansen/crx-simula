@@ -1,0 +1,7 @@
+begin
+  integer array a(1:2);
+  integer i;
+  procedure change(x); name x; integer x;
+  begin x:=4; i:=2; x:=7 end;
+  i:=1; change(a(i)); outint(a(1),1); outint(a(2),1); outimage
+end

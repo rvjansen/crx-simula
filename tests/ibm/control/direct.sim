@@ -1,0 +1,7 @@
+begin
+  switch s := bad,good;
+  procedure leavehere(l); label l; goto l;
+  goto s(2);
+  bad: outtext("X");
+  good: outtext("Y"); outimage
+end

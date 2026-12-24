@@ -1,0 +1,17 @@
+begin
+  class base; begin end;
+  ref(base) saved;
+  procedure create(n); integer n;
+  begin
+    base class worker;
+    begin
+      detach;
+      goto finished
+    end;
+    if n=1 then saved :- new worker else resume(saved);
+    finished:
+  end;
+  create(1);
+  create(2);
+  outtext("bad"); outimage
+end

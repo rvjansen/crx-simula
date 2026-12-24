@@ -1,0 +1,13 @@
+begin
+  class task;
+  begin
+    procedure descend(n); value n; integer n;
+    begin
+      if n>1 then descend(n-1);
+      outint(n,1); detach; outint(n+3,1)
+    end;
+    descend(3)
+  end;
+  ref(task) a;
+  a :- new task; resume(a); resume(a); resume(a); outimage
+end

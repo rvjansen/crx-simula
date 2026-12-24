@@ -1,0 +1,6 @@
+begin
+  text a,b;
+  a :- copy("ABCDEF"); b :- a.sub(2,3);
+  b.putchar('X'); outtext(a); outint(b.pos,1);
+  outint(a.pos,1); outimage
+end

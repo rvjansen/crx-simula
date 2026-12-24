@@ -1,0 +1,11 @@
+begin
+  class base; begin end;
+  ref(base) saved;
+  integer i;
+  for i := 1 step 1 until 2 do begin
+    base class task; begin detach; goto done end;
+    if i=1 then saved :- new task else call(saved);
+    done: outint(i,1)
+  end;
+  outimage
+end

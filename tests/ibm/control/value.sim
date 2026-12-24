@@ -1,0 +1,11 @@
+begin
+  class pair(a,n,b); value b; text a,b; integer n;
+  begin
+    a.putchar('A'); b.putchar('B'); outint(n,1)
+  end;
+  text x,y;
+  ref(pair) p;
+  x :- copy("XY"); y :- copy("UV");
+  p :- new pair(x,3,y);
+  outtext(x); outtext(y); outtext(p.b); outimage
+end

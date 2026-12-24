@@ -16,9 +16,9 @@ build/%.rxbin: build/%.rxas
 test: build/simula.rxbin conformance ibmformat petstore petrush storage
 	sh tests/run.sh
 
-.PHONY: ibmformat petstore petimport petrush rushimport storage
-differential: petstore petrush
-conformance differential ibmprobes ibmformat petstore petrush storage: build/simula.rxbin build/check.rxbin
+.PHONY: ibmformat petstore petimport petrush rushimport storage control
+differential: petstore petrush control
+conformance differential ibmprobes ibmformat petstore petrush storage control: build/simula.rxbin build/check.rxbin
 	sh tests/check $@
 
 petimport: build/check.rxbin
@@ -50,3 +50,8 @@ seven: build/simula.rxbin build/check.rxbin
 
 precision hercules: build/check.rxbin
 	sh tests/check $@
+
+.PHONY: appendix
+INDEX_DECK ?= ../jcl/appendix-i.jcl
+appendix: build/simula.rxbin
+	sh tests/ibm/appendix.sh "$(INDEX_DECK)"

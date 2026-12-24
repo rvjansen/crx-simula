@@ -8,6 +8,7 @@ echo '//             REGION=1M,MSGLEVEL=(1,1),TIME=3'
 root=tests/conformance
 tag=PDF
 if [ "${2-}" = probes ]; then root=tests/ibm/probes; tag=PROBE; fi
+if [ "${2-}" = control ]; then root=tests/ibm/control; tag=CONTROL; fi
 n=0
 while read -r key page rest; do
     n=$((n+1))
@@ -15,7 +16,14 @@ while read -r key page rest; do
     # SIMCG appends to &&LOADSET. Isolate each program within the job.
     printf '//SIM.SYSGO DD DSN=&&OBJ%03d\n//SIM.SYSIN DD *\n' "$n"
     LC_ALL=C awk 'length>72 || /^\/[*\/]/ {exit 1} {print}' "$root/$key.sim"
-    printf '/*\n//GO.SYSLIN DD DSN=&&OBJ%03d\n//GO.SYSIN DD DUMMY\n' "$n"
+    printf '/*\n//GO.SYSLIN DD DSN=&&OBJ%03d\n' "$n"
+    if [ -f "$root/$key.in" ]; then
+        echo '//GO.SYSIN DD *'
+        LC_ALL=C awk 'length>80 || /^\/[*\/]/ {exit 1} {print}' "$root/$key.in"
+        echo '/*'
+    else
+        echo '//GO.SYSIN DD DUMMY'
+    fi
 done < $root/manifest.txt
 if [ "$tag" = PROBE ]; then
     cat <<'EOF'

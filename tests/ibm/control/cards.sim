@@ -1,0 +1,15 @@
+begin
+  text code,qty;
+  integer total;
+  inspect sysin do begin
+    code :- image.sub(1,2);
+    qty :- image.sub(4,3);
+    outint(image.length,3)
+  end;
+  inimage;
+  while not endfile do begin
+    outtext(code); total:=total+qty.getint;
+    inimage
+  end;
+  outint(total,4); outimage
+end

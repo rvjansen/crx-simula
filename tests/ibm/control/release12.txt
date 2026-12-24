@@ -1,0 +1,27 @@
+recursive 0000 0000 |142536|
+call 0000 0000 |ABCD|
+relay 0000 0000 |123M4|
+self 0000 0000 |XM|
+null 0000 0008 |ZYQ077|
+finished 0000 0008 |ZYQ077|
+jump 0000 0008 |ZYQ077|
+expired 0008 - || SIM505 SIM513
+block 0008 - || SIM505 SIM513
+repeat 0008 - || SIM505 SIM513
+calljump 0000 0000 |7|
+callblock 0008 - || SIM505 SIM513
+callrepeat 0008 - || SIM505 SIM513
+via-call 0000 0000 |ACBD|
+liveblock 0000 0000 |123|
+outerjump 0000 0008 |ZYQ077|
+prefjump 0000 0000 |D|
+nested 0008 - || SIM531 SIM531
+value 0000 0000 |3AYUVBV|
+subvalue 0000 0000 |Z31234|
+subalias 0000 0000 |AXCDEF21|
+nameindex 0000 0000 |47|
+switch 0000 0000 |XY|
+innerclass 0000 0000 | 812|
+direct 0000 0000 |Y|
+formal 0000 0000 |Y|
+cards 0000 0000 | 80AABBCC  41|

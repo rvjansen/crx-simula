@@ -1,0 +1,9 @@
+begin
+  class record(t); value t; text t;
+  begin t.putchar('Z') end;
+  text x;
+  ref(record) r;
+  x :- copy("1234");
+  r :- new record(x.sub(2,2));
+  outtext(r.t); outtext(x); outimage
+end

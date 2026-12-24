@@ -1,0 +1,17 @@
+simulation begin
+ class token(n); integer n; begin end;
+ process class watcher;
+ begin
+   ref(token) keep;
+   text msg;
+   keep :- new token(42); msg :- copy("OK");
+   hold(100);
+   outtext(msg); outint(keep.n,2); outimage
+ end;
+ ref(watcher) w;
+ integer i;
+ w :- new watcher; activate w delay 1;
+ hold(2); w :- none;
+ for i:=1 step 1 until 4000 do new token(i);
+ hold(101)
+end

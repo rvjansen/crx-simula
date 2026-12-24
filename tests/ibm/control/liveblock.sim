@@ -1,0 +1,10 @@
+begin
+  integer n;
+  for n:=1 step 1 until 3 do begin
+    integer a;
+    procedure leavehere; goto finished;
+    a := n; leavehere; a := 9;
+    finished: outint(a,1)
+  end;
+  outimage
+end

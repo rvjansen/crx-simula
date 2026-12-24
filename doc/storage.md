@@ -35,7 +35,14 @@ saved continuations and dead backing strings. File objects keep their
 slots for the lifetime of the program.
 
 Saved VM registers and references into procedure activations can hold
-additional pointers. If tracing reaches a suspended object or an object
+additional pointers. For direct DETACH, HOLD, WAIT or PASSIVATE statements
+in simple class bodies, the compiler records the class and continuation
+number when exactly one state is emitted. At these points the collector
+can trace persistent fields. In [gcsuspended](../tests/gcsuspended.sim),
+the event queue keeps the watcher alive through 4,000 temporary allocations.
+The test checks its TEXT and REF fields after resumption.
+
+If tracing reaches an unrecognized suspended state or an object
 with a captured activation, collection defers the sweep of **all** pools.
 It retries at up to four following safe points before backing off.
 Once no such object is reachable, captured frames can be released as a

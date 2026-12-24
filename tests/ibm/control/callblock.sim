@@ -1,0 +1,11 @@
+begin
+  class base; begin end;
+  ref(base) saved;
+  begin
+    integer i;
+    base class task; begin detach; goto done end;
+    saved :- new task;
+    done: i := 1
+  end;
+  call(saved); outtext("X"); outimage
+end

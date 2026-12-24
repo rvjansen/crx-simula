@@ -27,17 +27,19 @@ check tests/ibm/probes/literal-rank.sim '129194131'
 check tests/methodjump.sim '4'
 check tests/nonlocal.sim '123'
 check tests/switchscope.sim 'ok'
-check tests/jumpresume.sim '7'
+check tests/ibm/control/calljump.sim '7'
 check tests/escape.sim ' 5 8'
 check tests/stackescape.sim ' 2 5 2 5'
-# A second invocation of create cannot accept a jump to the first.
-./simc tests/expired.sim build/expired.rxas
-rxas build/expired.rxas
-rc=0
-rxvm build/expired.rxbin >build/expired.actual || rc=$?
-test "$rc" = 1
-printf '%s\n' 'Inactive label activation' | diff -u - build/expired.actual
-echo 'PASS tests/expired.sim'
+# A suspended caller and a returned activation cannot receive a jump.
+for name in jumpresume expired; do
+    ./simc "tests/$name.sim" "build/$name.rxas"
+    rxas "build/$name.rxas"
+    rc=0
+    rxvm "build/$name.rxbin" >"build/$name.actual" || rc=$?
+    test "$rc" = 1
+    printf '%s\n' 'Inactive label activation' | diff -u - "build/$name.actual"
+    echo "PASS tests/$name.sim"
+done
 # The solver assumes ASCII SPACE. Keep the original unchanged and exercise
 # all permutations, recursive method calls and divide-by-zero label exits.
 sed "s/SPACE := CHAR(32)/SPACE := ' '/" tests/compat/sources/24-game-solve.simula >build/solve-ebcdic.sim
