@@ -1,0 +1,41 @@
+/* Run from the isolated SDK work directory created by native.sh. */
+options levell
+import rxfnsb
+import _rxsysb
+
+arg argv = .string[]
+platform = argv[1]
+if wordpos(platform,'macos-arm64 macos-x86_64 linux-x64 windows-x64') = 0 then exit 2
+call run 'rxc simula'
+call run 'rxas simula'
+call run 'crexx simula.crexx -nocompile -native -noexec'
+
+/* The packaged compiler must also work without the SDK on PATH. */
+if platform = 'windows-x64' then do
+  call run 'copy /Y simula.exe package\simc.exe'
+  call run 'set "CREXX_HOME=" && set "PATH=package" && package\simc.exe recursive.sim > recursive.rxas'
+end
+else do
+  call run 'cp simula package/simc'
+  call run 'env -u CREXX_HOME PATH=package package/simc recursive.sim > recursive.rxas'
+end
+call run 'rxas recursive'
+call run 'rxvm recursive.rxbin > result.txt'
+if changestr('0d0a'x,charin('result.txt',100),'0a'x) <> '5040/7' || '0a'x then do
+  say 'Unexpected recursive example output'
+  exit 1
+end
+name = '../dist/crx-simula-' || platform
+if platform = 'windows-x64' then call run 'powershell.exe -NoProfile -Command "Compress-Archive -Force -Path package/* -DestinationPath' name || '.zip"'
+else call run 'tar -czf' name || '.tar.gz -C package simc LICENSE CREXX-LICENSE'
+exit 0
+
+run: procedure
+  arg command = .string
+  redirect = .addressredirect
+  status = _rxsysb.._address('SYSTEM',command,redirect,redirect,redirect)
+  if status <> 0 then do
+    say 'Command failed' command
+    exit 1
+  end
+  return

@@ -1,8 +1,8 @@
 # Image and record I/O
 
-The [I/O tests](../tests/file_io.py) compile Simula programs, assemble
+The [I/O tests](../tests/cases/manifest.txt) compile Simula programs, assemble
 the RXAS, run in temporary directories and compare output and file bytes.
-Run `make compat` or `python3 tests/file_io.py` after building the compiler.
+Run `make compat` or `make cases` after building the compiler.
 Use a recent matching rxas and rxvm for file programs. The pinned beta.3
 SDK can build the compiler and run the recursive smoke test. Its assembler
 lacks the typed attribute instructions used for file objects. The local

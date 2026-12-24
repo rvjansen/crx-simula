@@ -1,0 +1,33 @@
+main() .locals=16
+ setnumdgts #digits
+ load r1,-3.0#suffix
+ load r2,0.2#suffix
+ load r3,2.4#suffix
+ load r4,0
+again:
+ iadd r4,r4,1
+ #opadd r1,r1,r2
+ ilt r5,r4,27
+ brt again,r5
+ #oplte r5,r1,r3
+ iadd r4,r4,r5
+ itos r4
+ say r4
+ #opsub r6,r1,r3
+ #optos r6
+ say r6
+ load r7,1.0#suffix
+ load r8,9007199254740992.0#suffix
+ #opadd r9,r8,r7
+ #opsub r10,r9,r8
+ #optos r10
+ say r10
+ load r12,1048576.0#suffix
+ #opadd r13,r12,0.25#suffix
+ #opsub r14,r13,r12
+ #optos r14
+ say r14
+ #opdiv r11,r7,7.0#suffix
+ #optos r11
+ say r11
+ exit 0

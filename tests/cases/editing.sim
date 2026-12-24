@@ -1,0 +1,9 @@
+begin text t;
+      outtext("abcd"); sysout.setpos(2); outchar('X'); outimage;
+      t:-blanks(8); t.sub(2,5).putfix(2.5,2); outtext(t); outimage;
+      t.putfrac(-123,2); outtext(t); t.setpos(1); outint(t.getfrac,6); outimage;
+      outfrac(-123456789,4,0); outimage;
+      lowten('@'); outreal(12.5,3,0); outimage;
+      inimage; sysin.setpos(2); outint(sysin.infrac,0); outchar(inchar);
+      outfix(inreal,1,6); outimage; outtext("tail")
+    end

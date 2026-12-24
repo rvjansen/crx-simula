@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+work=$(mktemp -d build/check.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+if ! command -v timeout >/dev/null 2>&1; then
+    command -v gtimeout >/dev/null 2>&1 || { echo "Install GNU coreutils for timeout" >&2; exit 1; }
+    ln -s "$(command -v gtimeout)" "$work/timeout"
+    export PATH="$PWD/$work:$PATH"
+fi
+rxvm build/check.rxbin -a "$1" "$work"

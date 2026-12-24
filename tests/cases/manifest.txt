@@ -1,0 +1,27 @@
+editing 0 native
+sequential 0 native in/data out/result
+editing 0 decimal
+sequential 0 decimal in/data out/result
+editing 0 ibm370
+sequential 0 ibm370 in/data out/result
+put-overflow 4 native
+out-overflow 4 ibm370
+open 0 native in/data
+printer 0 native out/printer
+direct 0 native out/records out/octets
+records 0 native out/fixed out/variable out/asa
+intext 0 native in/chars
+all-bytes 0 native in/bytes out/bytes
+bad-length 8 native in/badrecord
+truncated 8 native in/badrecord
+hfp6 0 ibm370
+hfp14 0 ibm370
+loop27 0 native
+loop28 0 decimal
+loop27 0 ibm370
+digits7 0 decimal --digits 7
+digits34 0 decimal
+digits80 0 decimal --digits 80
+tiny 0 ibm370
+fields-short 0 ibm370
+fields-decimal 0 decimal

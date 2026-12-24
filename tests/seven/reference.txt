@@ -1,0 +1,66 @@
+@circle
+|314.154|
+@copy
+|Hello, world!|
+@counter
+| 1    21.134|
+| 2     1.331|
+| 3     1.033|
+| 4     1.186|
+| 5     1.003|
+| 6     1.138|
+| 7     0.996|
+| 8     1.020|
+| 9     1.013|
+|10     0.990|
+||
+@fibonacci
+|1346269|
+|1346269|
+||
+@greet
+|Hello, DZ!|
+@hello
+|Hello World!|
+||
+@hospital
+|86 86 5.43 0.33|
+@hospital-diag
+|93 89 32.18 1.63|
+@inspect
+|Hello, world!|
+|Goodbye, world!|
+||
+@loop
+|   0   1   2   3   4   5   6   7|
+|   0   1   2   3   4   5   6   7|
+|   1   2   4   8  16  32  64 128|
+|   0   1   2   3   4  32  64 128|
+||
+@nim
+|Alice 29 71|
+|Bob   14 57|
+|Alice 31 26|
+|Bob   15 11|
+|Alice  9  2|
+|Bob    1  1|
+|Alice  1  0|
+|Alice lost|
+||
+@pets-1
+|Bark|
+|Meow|
+||
+@pets-2
+|Bark|
+|Meow|
+|Fish are silent|
+||
+@point2d-test
+| -2.00 -2.00|
+@prefixed
+|123|
+|123|
+||
+@swap
+| 20 10|

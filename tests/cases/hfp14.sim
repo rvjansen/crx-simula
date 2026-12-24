@@ -1,0 +1,9 @@
+begin
+ long real x; integer i;
+ x:=-3;
+ for i:=1 step 1 until 28 do begin
+   x:=x+0.2&&0; outfix(x,64,0); outimage
+ end;
+ x:=9007199254740992.0&&0; outfix((x+1)-x,2,0); outimage;
+ x:=1048576; outfix((x+0.25)-x,2,0); outimage
+end

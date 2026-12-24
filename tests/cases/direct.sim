@@ -1,0 +1,13 @@
+begin ref(directfile) f; ref(directbytefile) b;
+  f:-new directfile("records"); f.open(blanks(5));
+  f.locate(2); f.outtext("abc"); f.outimage;
+  f.locate(1); f.outtext("first"); f.outimage;
+  outint(f.location,1); outint(f.lastloc,1); outimage;
+  f.close; f.open(blanks(5)); f.inimage; outtext(f.image);
+  f.inimage; outtext(f.image); outimage;
+  f.inimage; if f.endfile then outtext(f.image); outimage;
+  f.locate(1); f.deleteimage; f.close;
+  b:-new directbytefile("octets"); b.open; b.locate(4); b.outbyte(255);
+  b.locate(2); b.outbyte(1); b.close;
+  b.open; outint(b.lastloc,1); b.locate(4); outint(b.inbyte,4); outimage; b.close
+end

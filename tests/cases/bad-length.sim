@@ -1,0 +1,3 @@
+begin ref(infile) f; f:-new infile("badrecord");
+      f.setaccess("VARIABLE"); f.open(blanks(4)); f.inimage; f.close
+    end

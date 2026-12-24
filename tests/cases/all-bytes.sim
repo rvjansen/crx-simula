@@ -1,0 +1,6 @@
+begin ref(directbytefile) b; integer i;
+  b:-new directbytefile("bytes"); b.open;
+  for i:=1 step 1 until 256 do
+    if b.inbyte <> i-1 then outtext("bad");
+  b.locate(256); b.outbyte(255); b.close
+end

@@ -1,0 +1,5 @@
+begin
+ real array a(1:2);
+ real procedure divide(x); value x; real x; divide:=x/7;
+ a(1):=divide(inreal); outfix(a(1)+a(2),80,0); outimage
+end

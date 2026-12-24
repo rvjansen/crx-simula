@@ -3,7 +3,7 @@
 Use `--mode native` (the default) for binary64, `--mode decimal` for
 exercises that need exact decimal steps, and `--mode ibm370` to investigate
 historical precision effects. The compiler emits RXAS for the selected mode.
-After `make`, run `python3 -B tests/modes.py` to exercise the generated code
+Run `make cases` to exercise the generated code
 through rxas and rxvm. The same tests run under `make compat`.
 
 ## Measurements
@@ -12,12 +12,12 @@ These results use cREXX 1.0.0-beta.3+local.g309f8b0562d8 on macOS arm64
 and SDL Hercules 4.9.0.11499 in System/370 mode. Reproduce with
 
 ```sh
-python3 tests/precision.py
-python3 tests/precision.py --hercules
+make precision
+make hercules
 ```
 
 The first command requires rxas and rxvm. It discovers optional decimal
-providers beside rxvm and runs an exact rational model of the HFP additions.
+providers beside rxvm and runs an integer fixed-point model of the HFP additions.
 The second also runs a standalone instruction sequence under Hercules
 without a guest OS or disks. It checks every stored sum and both cancellation
 results against the model. The probe uses temporary files and no book data.
@@ -55,7 +55,7 @@ Printing more digits cannot recover information lost during arithmetic.
 Elementary functions still use finite constants and approximations.
 
 For D operations, the default engine and the explicit mc, dfp128 and
-bcd370 providers matched Python Decimal for 1/7 at all four requested
+bcd370 providers matched the rounded repeating decimal for 1/7 at all four requested
 precisions. The installed dfp128 and bcd370 implementations promote wide
 values to arbitrary precision. The db provider uses host long double
 and returned only 15 fractional digits at requests of 18 or more on
@@ -94,7 +94,7 @@ precision after operand conversion. Underflow flushes to zero and
 exponent overflow triggers a VM range error.
 
 The end-to-end tests compare all 28 sums and both cancellation results
-at each precision with the same rational model used in the Hercules
+at each precision with the same fixed-point reference used in the Hercules
 test. This check covers normalized addition and subtraction for those
 operands. IBM instructions can retain a long product from short
 multiplication. The compiler does not model register scheduling, all

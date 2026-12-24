@@ -6,15 +6,14 @@ are excluded. The collection includes fragments, alternate dialects and
 programs with their own attribution. Preserve the originals and their
 notices. No independent license or provenance review has been performed.
 
-Run `make compat` in the compiler workspace with Python 3 and cREXX on
-PATH. With an existing `build/simula.rxbin`, the equivalent command is
-`python3 tests/compat/run.py`. Compare the generated report with the
+Run `make compat` with cREXX and GNU timeout on PATH. The [cREXX
+runner](../check.crexx) writes `build/compatibility.tsv`. Compare it with the
 [initial baseline](baseline.tsv) using
 `diff -u tests/compat/baseline.tsv build/compatibility.tsv`.
 
 Each file goes through the compiler without card truncation or rewriting.
 The runner assembles any successful translation in a temporary directory.
-Only programs listed in the expected output table run. Each stage has a
+Only programs listed in the expected output table run. Compilation of each original has a
 ten-second timeout. A compilation regression in that table, wrong output,
 unexpected compiler failure, timeout or assembler failure fails the suite.
 
@@ -29,7 +28,7 @@ the output checks. Keep the initial baseline for historical comparison.
 
 The [current report](current.tsv) retains the original filenames. On the
 local cREXX VM, 65 originals match the expected output, 39 are rejected,
-and six have narrower checks. Independent Python models check the full
+and six have narrower checks. Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
 with IBM floating point.
@@ -50,7 +49,7 @@ with IBM floating point.
   records, so the adapted test exercises values 0 through 64.
 
 Comparisons use exact text after newline normalization, including spaces.
-Python reference calculations check the arithmetic, calendars, search,
+The [reference data](reference.txt) cover arithmetic, calendars, search,
 sorting, matrix and random examples. Seeded tests use the documented
 360/370 multiplier and the power-of-two modulus. The zero seed convention
 is a local choice. The report does not establish identical IBM behavior.

@@ -1,0 +1,580 @@
+/* Compile and run tests in a private directory supplied by tests/check. */
+options levelb
+import rxfnsb
+import _rxsysb
+
+arg argv = .string[]
+call dispatch argv[1],argv[2]
+exit 0
+
+dispatch: procedure expose testroot work htab nl label refdata
+  arg suite = .string, rootdir = .string
+  testroot = rootdir
+  work = testroot
+  nl = '0a'x
+  htab = '09'x
+  refdata = ''
+  label = suite
+  if left(testroot,12) <> 'build/check.' then call fail 'Use the tests/check launcher'
+  call safename substr(testroot,13)
+  if suite = 'compat' then call corpus
+  else if suite = 'cases' then call probes
+  else if suite = 'seven' then call seven
+  else if suite = 'precision' | suite = 'hercules' then call measure (suite = 'hercules')
+  else call fail 'Unknown suite' suite
+  return
+
+/* Test identifiers become path components in command lines. */
+safename: procedure
+  arg name = .string
+  if name = '' | name = '.' | name = '..' then call fail 'Invalid name'
+  if verify(lower(name),'abcdefghijklmnopqrstuvwxyz0123456789-+_.') <> 0 then call fail 'Invalid name' name
+  return
+
+fail: procedure expose label
+  arg message = .string
+  say 'FAIL' label message
+  exit 1
+
+shell: procedure = .int
+  arg command = .string
+  redirect = .addressredirect
+  return _rxsysb.._address('SYSTEM',command,redirect,redirect,redirect)
+
+must: procedure
+  arg command = .string
+  status = shell(command)
+  if status <> 0 then call fail 'exit' status command
+  return
+
+/* Read exactly, including unterminated lines and trailing spaces. */
+readfile: procedure = .string
+  arg path = .string
+  mode = 'r'
+  handle = 0
+  assembler fopen handle,path,mode
+  if handle = 0 then call fail 'Cannot read' path
+  data = ''
+  eof = 0
+  cp = 0
+  do forever
+    assembler freadcdpt cp,handle
+    assembler feof eof,handle
+    if eof then leave
+    assembler appendchar data,cp
+  end
+  assembler fclose eof,handle
+  return data
+
+writefile: procedure
+  arg path = .string, data = .string
+  mode = 'w'
+  handle = 0
+  rc = 0
+  assembler fopen handle,path,mode
+  if handle = 0 then call fail 'Cannot write' path
+  assembler fwrite handle,data
+  assembler fclose rc,handle
+  if rc <> 0 then call fail 'Cannot close' path
+  return
+
+equal: procedure expose work
+  arg actual = .string, expected = .string
+  if actual == expected then return
+  call writefile work || '/expected',expected
+  call writefile work || '/actual',actual
+  call shell 'diff -u' work || '/expected' work || '/actual | head -40'
+  call fail 'Output mismatch'
+  return
+
+/* Each reference line is enclosed by bars so padding is visible. */
+references: procedure expose refdata nl
+  arg path = .string
+  refdata = nl || readfile(path) || '@end' || nl
+  return
+
+hasref: procedure = .boolean expose refdata nl
+  arg key = .string
+  return pos(nl || '@' || key || nl,refdata) > 0
+
+fixture: procedure = .string expose refdata nl
+  arg key = .string
+  marker = nl || '@' || key || nl
+  a = pos(marker,refdata)
+  if a = 0 then call fail 'Missing reference' key
+  a = a+length(marker)+1
+  b = pos(nl || '@',refdata,a)
+  data = substr(refdata,a,b-a-1)
+  data = changestr('|' || nl || '|',data,nl)
+  return changestr('<CR>',data,'0d'x)
+
+startcase: procedure expose testroot work label
+  arg name = .string
+  call safename name
+  label = name
+  work = testroot || '/' || name
+  call must 'mkdir' work
+  return
+
+assemble: procedure expose work
+  call must 'cd' work '&& timeout 15 rxas program'
+  return
+
+execute: procedure = .string expose work
+  arg data = .string, status = .int
+  call writefile work || '/input',data
+  result = shell('cd' work '&& timeout 30 rxvm program.rxbin <input >output 2>error')
+  if result <> status then do
+    call shell 'head -20' work || '/error'
+    call fail 'VM returned' result 'expected' status
+  end
+  return readfile(work || '/output')
+
+runcheck: procedure expose work
+  arg key = .string, status = .int
+  data = ''
+  if hasref('input/' || key) then data = fixture('input/' || key)
+  call equal execute(data,status),fixture(key)
+  return
+
+compilecase: procedure expose work
+  arg src = .string, flags = .string
+  call must 'timeout 15 ./simc' flags src work || '/program.rxas'
+  call assemble
+  return
+
+probes: procedure expose testroot work nl label
+  j = .int
+  file = .string
+  call references 'tests/cases/reference.txt'
+  call startcase 'numeric'
+  call compilecase 'tests/numeric.sim',''
+  actual = execute(fixture('input/numeric'),0)
+  expected = fixture('numeric')
+  if countstr(nl,actual) <> countstr(nl,expected) then call fail 'Unexpected numeric row count'
+  if words(actual) <> words(expected) then call fail 'Missing numeric fields'
+  do j = 1 to words(expected)
+    x = .float
+    y = .float
+    x = word(actual,j)
+    y = word(expected,j)
+    if abs(x-y) > 0.000000051 then call fail 'Numeric field' j x 'expected' y
+  end
+  say 'PASS numeric input and math functions'
+  manifest = 'tests/cases/manifest.txt'
+  do while lines(manifest) > 0
+    row = linein(manifest)
+    key = word(row,1)
+    call startcase key || '-' || word(row,3)
+    stem = 'tests/cases/' || key
+    flags = '--mode' word(row,3)
+    if word(row,4) = '--digits' then do
+      if verify(word(row,5),'0123456789') <> 0 then call fail 'Invalid precision'
+      flags = flags '--digits' word(row,5)
+    end
+    do j = 4 to words(row)
+      file = word(row,j)
+      if left(file,3) = 'in/' then do
+        name = substr(file,4)
+        call safename name
+        call must 'cp' stem || '.' || name || '.in.bin' work || '/' || name
+      end
+    end
+    call compilecase stem || '.sim',flags
+    call runcheck key,word(row,2)
+    do j = 4 to words(row)
+      file = word(row,j)
+      if left(file,4) = 'out/' then do
+        target = substr(file,5)
+        call safename target
+        call must 'cmp' stem || '.' || target || '.out.bin' work || '/' || target
+      end
+    end
+  end
+  call startcase 'invalid'
+  call reject '--mode unknown'
+  call reject '--digits 7'
+  call reject '--mode decimal --digits 0'
+  call reject '--mode decimal --digits 1001'
+  call reject '--mode ibm370 --digits 34'
+  say 'PASS arithmetic modes and file I/O'
+  return
+
+reject: procedure expose work
+  arg flags = .string
+  out = work || '/saved.rxas'
+  call writefile out,'original'
+  if shell('./simc' flags 'examples/hello.sim' out '2>/dev/null') = 0 then call fail flags
+  call equal readfile(out),'original'
+  return
+
+corpus: procedure expose testroot work nl htab label
+  file = .string
+  key = .string
+  call references 'tests/compat/reference.txt'
+  call must 'cd tests/compat/sources && printf "%s\n" *.simula | LC_ALL=C sort > ../../../' || testroot || '/sources'
+  call must 'tail -n +2 tests/compat/baseline.tsv | cut -f1 | LC_ALL=C sort | cmp -' testroot || '/sources'
+  report = 'source' || htab || 'status' || htab || 'diagnostic' || nl
+  total = 0
+  passed = 0
+  rejected = 0
+  assembled = 0
+  limited = 0
+  list = testroot || '/sources'
+  do while lines(list) > 0
+    file = linein(list)
+    key = left(file,length(file)-7)
+    call startcase key
+    total = total+1
+    diag = '-'
+    state = ''
+    status = shell('cd' work '&& timeout 10 rxvm "$OLDPWD/build/simula.rxbin" -a "$OLDPWD/tests/compat/sources/' || file || '" >program.rxas')
+    if status <> 0 then do
+      diag = space(readfile(work || '/program.rxas'))
+      if status <> 1 | left(diag,5) <> 'Line ' | hasref(key) | key = 'count-in-octal' then call fail diag
+      state = 'rejected'
+      rejected = rejected+1
+    end
+    else do
+      call assemble
+      if hasref(key) then do
+        if key = 'ordered-words' then call writefile work || '/unixdict.txt','abcdef' || nl || 'aabbcc' || nl || 'abc' || nl || 'defba' || nl
+        call runcheck key,0
+        state = 'passed'
+        if key = 'string-length-2' then do
+          state = 'limited'
+          diag = 'Punctuation only. UTF-8 algorithm incompatible with EBCDIC RANK'
+          limited = limited+1
+        end
+        else passed = passed+1
+      end
+      else do
+        state = 'assembled'
+        diag = 'Needs an output check'
+        if key = 'count-in-octal' then diag = 'Prints through MAXINT; see bounded card test'
+        if key = 'average-loop-length' then diag = '20 million trials exceed the normal test budget'
+        assembled = assembled+1
+      end
+    end
+    report = report || file || htab || state || htab || diag || nl
+  end
+  call writefile 'build/compatibility.tsv',report
+  say total 'sources,' passed 'passed,' limited 'limited,' assembled 'assembled,' rejected 'rejected'
+  /* The other entries are stdin, card cases, the PGM and the end marker. */
+  originals = countstr(nl || '@',refdata)-countstr(nl || '@input/',refdata)-countstr(nl || '@card/',refdata)-2
+  if passed+limited <> originals then call fail 'Missing original checks'
+  list = testroot || '/cards'
+  call must 'cd tests/compat/adapted && printf "%s\n" *.simula > ../../../' || list
+  cards = 0
+  do while lines(list) > 0
+    file = linein(list)
+    key = left(file,length(file)-7)
+    call startcase 'card-' || key
+    src = 'tests/compat/adapted/' || file
+    deck = ''
+    do while lines(src) > 0
+      record = linein(src)
+      if length(record) > 72 then call fail 'Source beyond column 72'
+      deck = deck || left(record,72) || nl
+    end
+    call writefile work || '/cards.sim',deck
+    call compilecase work || '/cards.sim',''
+    data = ''
+    if hasref('input/' || key) then data = fixture('input/' || key)
+    call equal execute(data,0),fixture('card/' || key)
+    if key = 'mandelbrot-set' then call equal readfile(work || '/out.pgm'),fixture('mandelbrot.pgm')
+    cards = cards+1
+  end
+  if cards <> countstr(nl || '@card/',refdata) then call fail 'Missing card tests'
+  say cards 'separately adapted card-source tests passed'
+  return
+
+/* Only data from the checksum-pinned publisher archive is compiled. */
+seven: procedure expose testroot nl work
+  call references 'tests/seven/reference.txt'
+  zip = 'build/dzseven.zip'
+  download = testroot || '/download.zip'
+  digest = 'dcd24137240ee9988ffa0d48a33624fd3a6fe6956caebc6bbc47b8b60f34d040'
+  if shell('test -f' zip) = 0 then call must 'cp' zip download
+  else call must 'curl -fsSL --proto =https --max-time 90 https://media.pragprog.com/titles/dzseven/code/dzseven-code.zip -o' download
+  verifyfile = testroot || '/checksum'
+  call writefile verifyfile,digest || '  ' || download || nl
+  if shell('command -v sha256sum >/dev/null') = 0 then call must 'sha256sum -c' verifyfile
+  else call must 'shasum -a 256 -c' verifyfile
+  if shell('test -f' zip) <> 0 then call must 'cp' download zip
+  raw = testroot || '/originals'
+  call must 'unzip -qj' download '"code/simula/*.sim" -d' raw
+  call must 'mkdir -p build/seven/originals && cp' raw || '/*.sim build/seven/originals/'
+  list = testroot || '/names'
+  call must 'cd' raw '&& printf "%s\n" *.sim > ../names'
+  count = 0
+  do while lines(list) > 0
+    file = linein(list)
+    key = left(file,length(file)-4)
+    if key = 'animal' | key = 'point2d' then iterate
+    call startcase key
+    src = readfile(raw || '/' || file)
+    lib = ''
+    if key = 'pets-1' | key = 'pets-2' then lib = 'animal'
+    if key = 'circle' | key = 'point2d-test' then lib = 'point2d'
+    if lib <> '' then do
+      a = pos('EXTERNAL CLASS' upper(lib),upper(src))
+      if a = 0 then call fail 'Class import missing'
+      b = pos(';',src,a)
+      src = left(src,a-1) || substr(src,b+1)
+      a = pos('BEGIN',src)+4
+      src = left(src,a) || nl || readfile(raw || '/' || lib || '.sim') || substr(src,a+1)
+    end
+    program = work || '/program.sim'
+    call writefile program,src
+    call compilecase program,''
+    dest = 'build/seven/' || key
+    call must 'mkdir -p' dest '&& for ext in sim rxas rxbin; do cp' work || '/program.$ext' dest || '/' || key || '.$ext || exit 1; done'
+    if key = 'goto' then do
+      call equal execute('Hello' || nl,0),'Hello'
+      call equal execute('A B' || nl,0),'A B'
+      call equal execute('1234567890abc' || nl,0),'1234567890'
+    end
+    else if key = 'switch' then do
+      do n = 1 to 3
+        call equal execute((n-1) || nl,0),'How many heads do you have? (0..2)' || nl || 'You are a' word('bot human mutant',n) || '.' || nl
+      end
+    end
+    else if key = 'copybinfile' | key = 'copytextfile' then do
+      path = work || '/' || file
+      call writefile path,src
+      call checkcopy key
+      if key = 'copybinfile' then call must 'cp tests/cases/all-bytes.bytes.in.bin' path
+      else call writefile path,'one' || nl || nl || '  three  ' || nl
+      call checkcopy key
+      call writefile path,''
+      call checkcopy key
+    end
+    else if wordpos(key,'counter nim hospital hospital-diag point2d-test') > 0 then do
+      call simulation key,execute('',0),0
+      fixed = changestr('Entier(ClockTime)',src,'1')
+      if fixed == src then call fail 'Clock seed missing'
+      call writefile program,fixed
+      call compilecase program,''
+      call simulation key,execute('',0),1
+    end
+    else call runcheck key,0
+    count = count+1
+    say 'PASS' key
+  end
+  if count <> 20 then call fail 'Expected twenty examples'
+  say count 'programs passed using 2 class libraries'
+  return
+
+checkcopy: procedure expose work
+  arg key = .string
+  call equal execute('',0),''
+  path = work || '/' || key
+  call must 'cmp' path || '.sim' path || '.bak'
+  return
+
+simulation: procedure expose nl
+  arg key = .string, data = .string, fixed = .int
+  if left(key,8) = 'hospital' then do
+    a = pos('Patients arrived:',data)
+    if a = 0 then call fail 'Missing hospital report'
+    summary = substr(data,a)
+    values = word(summary,3) word(summary,6) word(summary,9) word(summary,12)
+    call equal summary,'Patients arrived:' word(values,1) || nl || 'Patients discharged:' word(values,2) || nl || 'Waiting time:' word(values,3) || nl || 'Queue length:' word(values,4) || nl
+    if word(values,2)+0 <= 0 | word(values,2)+0 > word(values,1)+0 then call fail values
+    if word(values,3)+0.0 < 0 | word(values,4)+0.0 < 0 then call fail values
+    if key = 'hospital-diag' then do
+      if countstr(' arrived' || nl,data) <> word(values,1)+0 then call fail 'Arrival count'
+      if countstr(' taken',data) <> word(values,2)+0 then call fail 'Discharge count'
+    end
+    if fixed then call equal values,fixture(key)
+    return
+  end
+  if key = 'nim' then do
+    remaining = 100
+    turn = 1
+    player = ''
+    rest = data
+    do while remaining > 0
+      player = 'Alice'
+      if turn = 0 then player = 'Bob  '
+      call equal left(rest,5),player
+      taken = substr(rest,6,3)+0
+      if taken < 1 | taken > remaining then call fail 'Illegal move'
+      remaining = remaining-taken
+      if word(substr(rest,9),1)+0 <> remaining then call fail 'Wrong remainder'
+      rest = substr(rest,pos(nl,rest)+1)
+      turn = 1-turn
+    end
+    call equal rest,player || ' lost' || nl
+  end
+  else if key = 'counter' then do
+    if words(data) <> 20 then call fail 'Counter rows'
+    do row = 1 to 10
+      if word(data,row*2-1)+0 <> row | word(data,row*2)+0.0 <= 0 then call fail 'Counter value'
+    end
+  end
+  else do
+    x = .float
+    y = .float
+    x = word(data,1)
+    y = word(data,2)
+    if words(data) <> 2 | x < -7 | x > 13 | y < -6 | y > 14 then call fail data
+  end
+  if fixed then call equal data,fixture(key)
+  return
+
+/* Run the same RXAS calculation through all installed decimal providers. */
+measure: procedure expose testroot work nl
+  arg emulate = .boolean
+  call references 'tests/cases/reference.txt'
+  template = readfile('tests/probe.rxas.in')
+  call must 'dirname "$(command -v rxvm)" >' testroot || '/bindir'
+  bindir = word(readfile(testroot || '/bindir'),1)
+  providers = 'default'
+  do j = 1 to 4
+    name = word('mc dfp128 bcd370 db',j)
+    if shell('test -f "' || bindir || '/rxvm_' || name || '_decimal.rxvmplugin"') = 0 then providers = providers name
+  end
+  say 'mode provider digits rows delta unit quarter fractional-digits'
+  do decimal = 0 to 1
+    kind = word('binary decimal',decimal+1)
+    suffix = left('d',decimal)
+    op = word('f d',decimal+1)
+    source = changestr('#op',changestr('#suffix',template,suffix),op)
+    do k = 1 to 4
+      precision = word('7 18 34 80',k)
+      call startcase kind || precision
+      call writefile work || '/program.rxas',changestr('#digits',source,precision)
+      call assemble
+      do p = 1 to words(providers)
+        provider = word(providers,p)
+        if decimal = 0 & precision <> '18' & p > 1 then iterate
+        flags = ''
+        if p > 1 then flags = '-p "' || bindir || '/rxvm_' || provider || '_decimal"'
+        call must 'cd' work '&& timeout 20 rxvm' flags 'program.rxbin >output'
+        data = readfile(work || '/output')
+        if words(data) <> 5 then call fail data
+        seventh = word(data,5)
+        if decimal & provider <> 'db' then call equal seventh,sevenths(precision)
+        say kind provider precision word(data,1) word(data,2) word(data,3) word(data,4) || " " || (length(seventh)-pos(".",seventh))
+      end
+    end
+  end
+  call modelsingle
+  call modelhex 6,emulate
+  call modelhex 14,emulate
+  return
+
+sevenths: procedure = .string
+  arg digits = .int
+  cycle = copies('142857',15)
+  last = substr(cycle,digits,1)+0
+  if substr(cycle,digits+1,1)+0 >= 5 then last = last+1
+  return '0.' || left(cycle,digits-1) || last
+
+/* Units of 2**-26 represent the binary32 step exactly. Round the
+   magnitude to the nearest 24-bit significand with ties to even. */
+modelsingle: procedure
+  unit = 67108864
+  total = -3*unit
+  do i = 1 to 27
+    total = total+13421773
+    magnitude = total
+    if total < 0 then magnitude = -total
+    spacing = 1
+    do while magnitude >= 16777216*spacing
+      spacing = spacing*2
+    end
+    fraction = 0
+    assembler imod fraction,magnitude,spacing
+    magnitude = magnitude-fraction
+    parity = 0
+    twice = spacing*2
+    assembler imod parity,magnitude,twice
+    if 2*fraction > spacing | (2*fraction = spacing & parity <> 0) then magnitude = magnitude+spacing
+    if total < 0 then total = -magnitude
+    else total = magnitude
+  end
+  /* The nearest binary32 representation of 2.4 is 161061280 units. */
+  if total <> 161061312 then call fail 'binary32 sum' total
+  say 'IEEE32 model 27 rows, delta ' || ((total-161061280)/67108864.0)
+  return
+
+/* The entire sequence fits in signed 64-bit fixed point. At magnitudes
+   above one the low hex digit is the alignment guard and is discarded
+   after addition. Normalize each result for comparison with Hercules. */
+modelhex: procedure expose nl
+  arg digits = .int, emulate = .boolean
+  call startcase 'hfp' || digits
+  scale = 1
+  step = 0
+  do j = 1 to digits
+    scale = scale*16
+    step = step*16+3
+  end
+  total = -3*scale
+  expected = fixture('words' || digits)
+  do i = 1 to 28
+    total = total+step
+    signbyte = 64
+    magnitude = total
+    if total < 0 then do
+      magnitude = -total
+      signbyte = 192
+    end
+    mantissa = magnitude
+    if magnitude >= scale then do
+      radix = 16
+      assembler idiv mantissa,magnitude,radix
+      total = mantissa*16
+      if signbyte = 192 then total = -total
+      signbyte = signbyte+1
+    end
+    else do while mantissa > 0 & mantissa*16 < scale
+      mantissa = mantissa*16
+      signbyte = signbyte-1
+    end
+    encoded = d2x(signbyte,2) || d2x(mantissa,digits)
+    call equal encoded,word(expected,i)
+  end
+  say 'HFP' || (digits+2)*4 'model matched 28 sums, sum 27 =' word(expected,27)
+  if emulate then call hercules digits,expected
+  return
+
+/* Standalone System/370 probe with restart and disabled-wait PSWs.
+   Execute LE/LD, AE/AD, STE/STD, SE/SD and LPSW on floating register 0. */
+hercules: procedure expose work nl
+  arg digits = .int, expected = .string
+  script = 'sysclear' || nl || 'archlvl 370' || nl || 'r 000=0008000000000500' || nl || 'r 068=000A00000000DEAD' || nl || 'r 140=000A000000000000' || nl
+  constants = 'C130000000000000 4033333333333333 4126666666666666 4E20000000000000 4110000000000000 4610000000000000 4040000000000000'
+  do c = 1 to 7
+    script = script || 'r ' || d2x(248+c*8,3) || '=' || word(constants,c) || nl
+  end
+  /* Each RX instruction uses the leading opcode nibble selected by
+     precision, followed by register 0 and a base-zero displacement. */
+  code = '8000100'
+  do i = 1 to 28
+    code = code 'A000108 000' || d2x(760+i*8,4)
+  end
+  code = code '8000118 A000120 B000118 00003E0 8000128 A000130 B000128 00003E8'
+  high = '6'
+  if digits = 6 then high = '7'
+  do j = 1 to words(code)
+    script = script || 'r ' || d2x(1276+4*j,3) || '=' || high || word(code,j) || nl
+  end
+  script = script || 'r ' || d2x(1280+4*words(code),3) || '=82000140' || nl
+  call writefile work || '/probe.rc',script || 'runtest 1' || nl || 'r 300.F0' || nl || 'quit' || nl
+  call must 'cd' work '&& timeout 20 hercules -f none -r probe.rc -t >log 2>&1'
+  log = upper(readfile(work || '/log'))
+  if pos('DISABLED WAIT STATE 000A0000 00000000',log) = 0 then call fail 'Hercules completion PSW missing'
+  do row = 0 to 14
+    marker = 'R:' || d2x(768+16*row,8)
+    a = pos(marker,log)
+    if a = 0 then call fail 'Missing Hercules memory' marker
+    memory = substr(log,a+length(marker),48)
+    call equal left(word(memory,1) || word(memory,2),digits+2),word(expected,row*2+1)
+    call equal left(word(memory,3) || word(memory,4),digits+2),word(expected,row*2+2)
+  end
+  say 'Hercules verified 28 sums and both cancellations'
+  return

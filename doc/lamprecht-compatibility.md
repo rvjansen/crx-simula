@@ -15,7 +15,7 @@ program is needed for the repository tests.
 - The real STEP loop in chapter 3 (p. 12) produced 27 rows in native mode. It stopped
   at 2.2. Repeated addition of 0.2 put the next binary floating-point
   value just above 2.4. The compiler tests the actual value against the
-  bound. The independent loop in [the mode tests](../tests/modes.py)
+  bound. The independent loop in [the mode tests](../tests/cases/loop27.sim)
   gives 28 rows in decimal mode and 27 at both IBM precisions.
   An integer loop counter with a separately calculated argument
   is preferable when the number of samples must be exact.
@@ -33,14 +33,14 @@ exercise was transcribed or run.
 | 8–9 | Procedures, recursion and scalar NAME are covered by the existing suite. Formal procedure arguments remain unsupported. The math checks cover the table on p. 70, with ABS preserving its argument type. MOD retains the compiler's IBM behavior. |
 | 10–11 | Class initialization, inheritance, virtual methods, INSPECT and INNER have regression tests. Visibility of later overrides and separately compiled classes remains limited. |
 | 12–14 | Nested suspension, SIMSET operations, event order and preemption have independent tests. The village and hospital simulations exercise shared resources and waiting. Full coroutine sequencing and the complete distribution library remain open. |
-| 15 | Sequential character and byte copies are exercised by the Seven suite. The [I/O tests](../tests/file_io.py) exercise direct access, record positioning, printer files, fixed and variable records and CP037 conversion. |
+| 15 | Sequential character and byte copies are exercised by the Seven suite. The [I/O tests](../tests/cases/manifest.txt) exercise direct access, record positioning, printer files, fixed and variable records and CP037 conversion. |
 | 16 | Selected NCC external assembly routines are implemented internally. General external class imports and linkage to arbitrary FORTRAN or assembler routines remain open. |
 
 ## Reproducing the checks
 
 - `make test` runs [language probes](../tests/lamprecht.sim) and the existing compiler tests.
 - `make compat` compares [numeric results](../tests/numeric.sim) against
-  [Python math](../tests/numeric.py) and runs the existing 110-source suite.
+  [reference values](../tests/cases/reference.txt) and runs the existing 110-source suite.
   The comparison uses 12 inputs and a tolerance of 0.000000051 for
   results printed to seven decimal places. It checks ordinary finite
   inputs, not accuracy near singularities or for very large arguments.

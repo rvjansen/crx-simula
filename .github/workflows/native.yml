@@ -30,9 +30,6 @@ jobs:
             sha256: bb83bda9545c7506592a1d1c71d1f1110b6da65b7431255afd64722aaebab539
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
       - name: Configure Visual C++ for the Windows SDK
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
@@ -55,12 +52,13 @@ jobs:
             echo "$SHA256  sdk.zip" | sha256sum -c -
           fi
           if [[ "$RUNNER_OS" == Windows ]]; then
-            python -m zipfile -e sdk.zip .
+            powershell.exe -NoProfile -Command "Expand-Archive -Path sdk.zip -DestinationPath ."
           else
             unzip -q sdk.zip
           fi
       - name: Package compiler and run recursive Simula example
-        run: python .github/scripts/native.py CREXX-${{ matrix.platform }} ${{ matrix.platform }}
+        shell: bash
+        run: bash .github/scripts/native.sh CREXX-${{ matrix.platform }} ${{ matrix.platform }}
       - uses: actions/upload-artifact@v4
         with:
           name: crx-simula-${{ matrix.platform }}

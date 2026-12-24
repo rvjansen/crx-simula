@@ -99,7 +99,8 @@ sequence numbers. Extract the Simula source from JCL first.
 
 ## Compatibility testing
 
-Run `make compat` with Python 3.9 or later. The [compatibility suite](tests/compat/README.md)
+Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
+The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 20 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
 include 65 exact output matches for originals, up from 11 initially.

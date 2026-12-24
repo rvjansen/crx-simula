@@ -1,0 +1,1 @@
+begin text t; t:-blanks(2); t.putint(123); outtext(t); outimage end

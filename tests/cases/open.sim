@@ -1,0 +1,10 @@
+begin ref(infile) f;
+  f:-new infile("missing");
+  if not f.open(blanks(20)) then outtext("missing"); outimage;
+  f:-new infile("data");
+  if f.open(blanks(20)) then begin
+    f.inimage; outint(f.pos,1); f.setpos(2); outint(f.image.pos,1);
+    if f.close then outtext("ok"); outimage
+  end;
+  sysout.image.sub(2,4).putint(42); outimage
+end

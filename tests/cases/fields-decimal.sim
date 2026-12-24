@@ -1,0 +1,11 @@
+begin
+ class box(a); long real a; begin real b; end;
+ ref(box) p;
+ long real y;
+ p:-new box(1.0&&0/7);
+ y:=if true then p.a else 0.0;
+ outfix(y,18,0); outimage;
+ outfix(p.b,2,0); outimage;
+ p.b:=p.a;
+ outfix(p.b,18,0); outimage
+end

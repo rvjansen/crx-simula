@@ -1,0 +1,9 @@
+begin ref(infile) f; ref(outfile) g;
+      f:-new infile("data"); g:-new outfile("result");
+      if f.open(blanks(20)) then g.open(blanks(9));
+      while not f.lastitem do begin
+        g.outint(f.inint,3); g.outfix(f.inreal,2,6); g.outimage
+      end;
+      g.outtext("123456789xyz"); g.setpos(2); g.outchar('a');
+      if f.close then g.close
+    end

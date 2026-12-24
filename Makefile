@@ -16,13 +16,20 @@ build/%.rxbin: build/%.rxas
 test: build/simula.rxbin
 	sh tests/run.sh
 
-.PHONY: compat
-compat: build/simula.rxbin
-	python3 tests/numeric.py
-	python3 -B tests/modes.py
-	python3 tests/file_io.py
-	python3 tests/compat/run.py
+build/check.rxbin: tests/check.crexx
+	mkdir -p build
+	rxc -o build/check tests/check
+	rxas build/check
 
-.PHONY: seven
-seven: build/simula.rxbin
-	python3 tests/seven/run.py
+.PHONY: compat cases seven precision hercules
+cases: build/simula.rxbin build/check.rxbin
+	sh tests/check cases
+
+compat: cases
+	sh tests/check compat
+
+seven: build/simula.rxbin build/check.rxbin
+	sh tests/check seven
+
+precision hercules: build/check.rxbin
+	sh tests/check $@

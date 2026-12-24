@@ -1,0 +1,7 @@
+begin ref(printfile) p;
+  procedure show(f); ref(printfile) f; begin f.outtext("hi"); f.outimage end;
+  show(sysout);
+  p:-new printfile("printer"); p.open(blanks(12)); p.linesperpage(5);
+  p.spacing(2); show(p); outint(p.line,1); p.eject(2);
+  outint(p.page,1); outint(p.line,1); outimage; p.close
+end

@@ -1,6 +1,6 @@
 # Seven Obscure Languages in Seven Weeks
 
-Run `make seven` from the repository root with Python 3.9+, curl and
+Run `make seven` from the repository root with curl, unzip, sha256sum or shasum, GNU timeout and
 cREXX on PATH. The target uses the Simula chapter of Dmitry Zinoviev's
 [Seven Obscure Languages in Seven Weeks](https://pragprog.com/titles/dzseven/seven-obscure-languages-in-seven-weeks/).
 
