@@ -1,0 +1,12 @@
+simset begin
+    ref(head) h,k;
+    ref(link) a,b,c;
+    h :- new head; k :- new head;
+    a :- new link; b :- new link; c :- new link;
+    a.into(h); b.follow(a); c.precede(b);
+    if a.suc == c and b.pred == c then outint(h.cardinal,1);
+    c.into(k); b.out;
+    if h.first == h.last and k.first == c then outint(h.cardinal,1);
+    k.clear; if k.empty and c.pred == none then outint(k.cardinal,1);
+    outimage
+end

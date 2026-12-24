@@ -1,0 +1,14 @@
+begin
+    class Base(x); integer x;
+    begin
+        integer i;
+        i := x+1; outtext("A"); inner; outint(i,1)
+    end;
+    Base class Child(y); integer y;
+    begin outtext("B"); i := i+y end;
+    ref(Base) a;
+    a :- new Child(2,3);
+    if a in Base and a is Child then
+        inspect a when Child do outint(y,2);
+    outimage
+end

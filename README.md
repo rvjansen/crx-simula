@@ -75,7 +75,7 @@ sequence numbers. Extract the Simula source from JCL first.
 Run `make compat` with Python 3.9 or later. The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 19 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 49 exact output matches for originals, up from 11 initially.
+include 62 exact output matches for originals, up from 11 initially.
 The complete report is regenerated as `build/compatibility.tsv`.
 
 ## Implemented subset
@@ -91,13 +91,22 @@ The complete report is regenerated as `build/compatibility.tsv`.
   million elements. Array parameters link to their caller's storage.
 - [Procedures](examples/recursive.sim) support scalar parameters, recursion,
   nested scopes and forward references within block declarations.
-- [Classes](examples/points.sim) support scalar fields, REF, NEW, NONE,
-  reference identity, void methods and simple prefixing. Parameterless
-  virtual procedure calls are supported for visible overrides. Prefixes
-  with fields and class initialization statements remain unsupported.
+  Explicit scalar [NAME parameters](tests/name.sim) re-evaluate actuals
+  in the caller's scope on each use, including writes to indexed variables.
+- [Classes](tests/prefix.sim) support inherited parameters and fields,
+  operating rules with INNER, typed methods, visible virtual overrides,
+  reference fields and arrays, THIS, QUA, IS, IN and INSPECT.
+- [SIMSET](tests/sets.sim) provides HEAD and LINK with INTO, OUT, FOLLOW,
+  PRECEDE, CLEAR, SUC, PRED, FIRST, LAST, EMPTY and CARDINAL.
+- [Coroutines](tests/compat/sources/sieve-of-eratosthenes-2.simula)
+  retain per-object execution state across DETACH, CALL and RESUME.
+- [SIMULATION](tests/events.sim) supports PROCESS, ACTIVATE and REACTIVATE
+  with AT, DELAY and PRIOR, HOLD, CANCEL, WAIT, PASSIVATE, CURRENT, TIME,
+  IDLE, EVTIME and TERMINATED. The [village example](tests/compat/sources/village.simula)
+  uses NORMAL and a FIFO queue to share one fishing rod.
 - Text operations include BLANKS, COPY, SUB, STRIP, LENGTH, SETPOS,
-  GETCHAR and PUTCHAR. Input includes ININT, LASTITEM, SYSIN.IMAGE
-  and INIMAGE. OUTINT uses minimum field widths. OUTTEXT and OUTCHAR
+  GETCHAR, PUTCHAR and PUTINT. Input includes ININT, LASTITEM, SYSIN.IMAGE
+  and INIMAGE. Output includes OUTINT, OUTFIX and OUTREAL. OUTTEXT and OUTCHAR
   write immediately and OUTIMAGE writes a newline.
 - CHARACTER comparisons, CHAR and RANK use IBM code page 037 for
   Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
@@ -105,10 +114,13 @@ The complete report is regenerated as `build/compatibility.tsv`.
 
 ## Compatibility limits
 
-The guide's Appendix I program still requires SIMSET, INSPECT, QUA and
-more complete class support. SIMULATION, coroutines, scalar call by name,
-procedure parameters, general reference fields, formatted real I/O and
-external files are also open. Labels are resolved at procedure scope.
+Scalar NAME uses call-site expansion. Recursive NAME calls, NAME in
+methods and procedure parameters remain unsupported. Virtual dispatch
+requires overrides visible when compiling the call. Coroutine suspension
+works in operating rules and WAIT in a directly called resource method.
+Arbitrary nested suspension, full coroutine sequencing, BEFORE/AFTER
+scheduling and NEXTEV remain open. External files and full IBM numeric
+formatting remain open. Labels are resolved at procedure scope.
 Text descriptors do not fully share mutations through aliases or SUB
 views. Text ordering follows the VM. Allocated instances persist to exit.
 

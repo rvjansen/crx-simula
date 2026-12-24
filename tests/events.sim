@@ -1,0 +1,10 @@
+simulation begin
+    process class worker(id); integer id;
+    begin outint(id,1); hold(1); outint(id,1) end;
+    ref(worker) a,b,c;
+    a :- new worker(1); b :- new worker(2); c :- new worker(3);
+    activate a at 5; activate b at 7; activate c at 2;
+    cancel(c); reactivate b at 5 prior;
+    hold(8);
+    if a.terminated and c.idle then outtext("!"); outimage
+end

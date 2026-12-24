@@ -51,3 +51,7 @@ rxas build/bounds
 if rxvm build/bounds >build/bounds.log 2>&1; then exit 1; fi
 grep -q OUT_OF_RANGE build/bounds.log
 echo 'PASS runtime bounds check'
+check tests/name.sim '79224'
+check tests/sets.sim '310'
+check tests/events.sim '2121!'
+check tests/prefix.sim 'AB6 3'

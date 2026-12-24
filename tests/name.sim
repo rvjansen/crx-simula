@@ -1,0 +1,12 @@
+begin
+    integer i;
+    integer array a(1:2);
+    procedure fill(j,x,unused); name j,x,unused; integer j,x,unused;
+    begin j:=1; x:=7; j:=2; x:=9 end;
+    procedure show(x); name x; integer x;
+    begin outint(i,1); outint(x,1) end;
+    fill(i,a(i),a(99));
+    outint(a(1),1); outint(a(2),1); outint(i,1);
+    begin integer i; i:=4; show(i) end;
+    outimage
+end

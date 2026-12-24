@@ -28,8 +28,14 @@ the output checks. Keep the initial baseline for historical comparison.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 49 originals match the expected output, 59 are rejected,
-and two have narrower checks.
+local cREXX VM, 62 originals match the expected output, 45 are rejected,
+and three have narrower checks. Independent Python models check the full
+event traces for the village, dining philosophers and coroutine sieve.
+These checks use VM arithmetic and do not establish bit-for-bit agreement
+with IBM floating point.
+
+- `safe-primes-and-unsafe-primes` assembles. Its sieve requests 10,000,001
+  elements, exceeding the current ten-million-element runtime limit.
 
 - `string-length-2` passes with punctuation whose EBCDIC ranks are below
   128. Its UTF-8 byte algorithm cannot generally use IBM RANK values.

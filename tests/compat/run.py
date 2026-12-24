@@ -1,6 +1,9 @@
 """Compile the corpus and run only examples with reviewed output checks."""
 from pathlib import Path
 import calendar
+import heapq
+import itertools
+import json
 import math
 import re
 import subprocess
@@ -168,7 +171,145 @@ def rings():
     return output
 
 
+def village():
+    state = 1
+
+    def uniform():
+        nonlocal state
+        state = state * 5**13 % 2**32
+        return state / 2**32
+
+    def normal(mean, deviation):
+        while True:
+            x = 2 * uniform() - 1
+            r = x*x + uniform()**2
+            if 0 < r <= 1:
+                return mean + deviation*x*math.sqrt(-2*math.log(uniform())/r)
+
+    events, queue, lines = [], [], []
+    health = dict.fromkeys(("John", "Jane", "Betty", "Sam"), 100)
+    for name in health:
+        heapq.heappush(events, (normal(60, 20), name, "hungry"))
+    busy = False
+    while events:
+        t, name, event = heapq.heappop(events)
+        if t >= 1440:
+            break
+        if event == "hungry":
+            lines.append(f"{t:.2f}: {name} is hungry and requests the fishing rod.")
+            queue.append((name, t))
+        else:
+            lines.append(f"{t:.2f}: {name} has caught a fish.")
+            busy = False
+        # A waiter runs immediately on surrender, before the next hunger draw.
+        while queue and not busy:
+            who, start = queue.pop(0)
+            if t-start > 5:
+                lines.append(f"{t:.2f}: {who} went hungry waiting for the rod.")
+                health[who] = round(health[who] - 2*(t-start))
+                if health[who] < 0:
+                    lines.append(f"{t:.2f}: {who} starved to death waiting for the rod.")
+                    continue
+            busy = True
+            lines.append(f"{t:.2f}: {who} is now fishing.")
+            heapq.heappush(events, (t+max(0,normal(12, 4)), who, "caught"))
+        if event == "caught":
+            heapq.heappush(events, (t+max(0,normal(60, 20)), name, "hungry"))
+    return "\n".join(lines)+"\n"
+
+
+def philosophers():
+    draw = draws()
+    held, lines = set(), []
+
+    def diner(i, left, right):
+        prefix = f"PHILOSOPHER({i}) "
+        sticks = [(left, "LEFT"), (right, "RIGHT")]
+        while True:
+            lines.append(prefix+"THINKING...")
+            yield
+            while not draw(0, 1):
+                lines.append(prefix+"THINKING DEEPER...")
+                yield
+            for n, side in sticks:
+                while n in held:
+                    lines.append(prefix+f"WAITING FOR {side} CHOPSTICK({n}) ...")
+                    yield
+                held.add(n)
+                lines.append(prefix+f"GRABBED {side} CHOPSTICK({n})")
+            lines.append(prefix+"EATING...")
+            while not draw(0, 1):
+                yield
+                lines.append(prefix+"STILL EATING...")
+            for n, side in sticks:
+                held.remove(n)
+                lines.append(prefix+f"RELEASED {side} CHOPSTICK({n})")
+            yield
+
+    diners = []
+    for i, (left, right) in enumerate([(2,1), (3,2), (4,3), (5,4), (5,1)], 1):
+        lines.append(f"PHILOSOPHER(ID={i}, L={left}, R={right})")
+        diners.append(diner(i, left, right))
+    for _ in range(10):
+        for d in diners:
+            next(d)
+    return "\n".join(lines)+"\n"
+
+
+def coroutine_sieve():
+    primes, lines = [], []
+    for n in range(2, 12):
+        sender = "GENERATE"
+        for p in primes:
+            lines.append(f"{sender} SENDS {n} TO FILTER({p})")
+            sender = f"FILTER({p})"
+            lines.append(f"{sender} RECEIVES {n}")
+            if n % p == 0:
+                break
+        else:
+            lines.append(f"{sender} SENDS {n}")
+            lines.append(f"MAIN BLOCK RECEIVES {n}")
+            primes.append(n)
+    return "\n".join(lines)+"\n"
+
+
+def year_grid():
+    lines = ["1969".rjust(42), ""]
+    cal = calendar.Calendar(6)
+    for first in range(1, 13, 3):
+        months = range(first, first+3)
+        headings = [calendar.month_name[m] for m in months]
+        lines.append(" "*6+"    ".join(h.rjust((20+len(h))//2).ljust(20) for h in headings))
+        lines.append(" "*6+"    ".join(["Su Mo Tu We Th Fr Sa"]*3))
+        weeks = [cal.monthdayscalendar(1969, m) for m in months]
+        for row in itertools.zip_longest(*weeks, fillvalue=[0]*7):
+            cells = [" ".join(f"{d:2}" if d else "  " for d in week) for week in row]
+            if not row[-1][-1]:
+                cells[-1] = cells[-1].rstrip() + (" " if any(row[-1]) else "")
+            lines.append(" "*6+"    ".join(cells))
+        lines.append("")
+    return "\n".join(lines)+"\n"
+
+
+def array_growth():
+    def growth(n):
+        for i in range(1, n+1):
+            if i in (1, 21):
+                yield f"EXPAND TO CAPACITY {i+19}"
+                yield f"NEW ITEMARRAY WITH {i+19} ELEMENTS"
+            yield f"SIZE IS {i}"
+    words = ("WE HAVE SEEN THAT ARRAYS ARE A VERY CONVENIENT WAY OF STORING SIMPLE "
+             "VALUES AND REFERENCES TO MORE COMPLEX CLASS OBJECTS IN AN ORDERED LIST .")
+    lines = list(growth(26))
+    lines.extend(f"{i}: {w}" for i, w in enumerate(words.split(), 1))
+    lines.extend(growth(10))
+    for step in (1, 2):
+        lines.extend(f"{i:4}: {x*x:10.2f}" for i, x in enumerate(range(1, 11, step), 1))
+    return "\n".join(lines)+"\n"
+
+
 inputs = {
+    "dining-philosophers": "1\n",
     "string-length-1": "  A B   \n\nJanuary\r\nlast",
     "string-length-2": "!!!  \n +-=\n",
     "rain": " ".join(str(i%7) for i in range(1,32)),
@@ -180,6 +321,28 @@ inputs = {
 }
 
 expected = {
+    "arrays-2": array_growth(),
+    "calendar": year_grid(),
+    "village": village(),
+    "dining-philosophers": philosophers(),
+    "sieve-of-eratosthenes-2": coroutine_sieve(),
+    "sorting-algorithms-sleep-sort": "  1  2  3  3  4  6  7  9\n",
+    "jensens-device": f"{sum(1/i for i in range(1,101)):14.6E}",
+    "nested-function": "    1. FIRST\n    2. SECOND\n    3. THIRD\n",
+    "power-set": "".join(json.dumps([[i+1 for i in range(n) if mask & (1<<(n-i-1))]
+                                    for mask in range(1<<n)], separators=(',',':'))+"\n\n"
+                         for n in range(5)),
+    "accumulator-factory": "         1\n         6\n    8.3000\n",
+    "sort-an-array-of-composite-structures": "ADAM 2341\nBERNIE 122\nDAVID 19\nJOE 5531\nWALTER 1234\n\n",
+    "tokenize-a-string-with-escaping": (
+        "INPUT: 'ONE^|UNO||THREE^^^^|FOUR^^^|^CUATRO|'\n"
+        "PART1: 'ONE|UNO'\nPART2: ''\nPART3: 'THREE^^'\nPART4: 'FOUR^|CUATRO'\nPART5: ''\n"),
+    "vector-products": (
+        "A           = (3.000000, 4.000000, 5.000000)\n"
+        "B           = (4.000000, 3.000000, 5.000000)\n"
+        "C           = (-5.000000, -12.000000, -13.000000)\n"
+        "A . B       = 49.000000\nA X B       = (5.000000, 5.000000, -7.000000)\n"
+        "A . (B X C) = 6.000000\nA X (B X C) = (-267.000000, 204.000000, -3.000000)\n"),
     "string-length-1": '"  A B" BYTE LENGTH = 5\n"January" BYTE LENGTH = 7\n"last" BYTE LENGTH = 4\n',
     "string-length-2": '"!!!" CHARACTER LENGTH = 3\n" +-=" CHARACTER LENGTH = 4\n',
     "4-rings-or-4-squares-puzzle": rings(),
