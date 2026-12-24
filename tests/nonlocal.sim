@@ -1,0 +1,20 @@
+begin
+  procedure run(n); integer n;
+  begin
+    procedure leavehere;
+    begin
+      procedure deeper; goto finished;
+      if n>1 then run(n-1);
+      deeper;
+      outtext("bad")
+    end;
+    leavehere;
+    outtext("bad");
+    finished: outint(n,1)
+  end;
+  procedure escape; goto finished;
+  run(3);
+  escape;
+  outtext("bad");
+  finished: outimage
+end

@@ -1,0 +1,17 @@
+begin
+  class base; begin end;
+  ref(base) a,b;
+  procedure create(x); integer x;
+  begin
+    base class worker;
+    begin
+      detach;
+      x := x+1; outint(x,2);
+      detach;
+      outint(x,2)
+    end;
+    if x=1 then a :- new worker else b :- new worker
+  end;
+  create(1); create(4);
+  resume(a); resume(b); resume(a); resume(b); outimage
+end

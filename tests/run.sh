@@ -23,6 +23,19 @@ check tests/refcallback.sim '7'
 check tests/value-real.sim ' 3.5 2.0'
 check tests/jumps.sim 'ok'
 check tests/methodjump.sim '4'
+check tests/nonlocal.sim '123'
+check tests/switchscope.sim 'ok'
+check tests/jumpresume.sim '7'
+check tests/escape.sim ' 5 8'
+check tests/stackescape.sim ' 2 5 2 5'
+# A second invocation of create cannot accept a jump to the first.
+./simc tests/expired.sim build/expired.rxas
+rxas build/expired.rxas
+rc=0
+rxvm build/expired.rxbin >build/expired.actual || rc=$?
+test "$rc" = 1
+printf '%s\n' 'Inactive label activation' | diff -u - build/expired.actual
+echo 'PASS tests/expired.sim'
 # The solver assumes ASCII SPACE. Keep the original unchanged and exercise
 # all permutations, recursive method calls and divide-by-zero label exits.
 sed "s/SPACE := CHAR(32)/SPACE := ' '/" tests/compat/sources/24-game-solve.simula >build/solve-ebcdic.sim

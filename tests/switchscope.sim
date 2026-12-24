@@ -1,0 +1,15 @@
+begin
+  switch choices := wrong,done;
+  procedure pass(l); label l; goto l;
+  procedure test;
+  begin
+    switch local := inside,wrong;
+    goto local(0);
+    goto local(1);
+    inside: outtext("ok");
+    pass(choices(2))
+  end;
+  test;
+  wrong: outtext("bad");
+  done: outimage
+end

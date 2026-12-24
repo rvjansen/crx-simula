@@ -44,7 +44,7 @@ usage: procedure
 say 'usage: simc [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string
   objectname = ''
   linked = ''
@@ -67,7 +67,8 @@ compile: procedure expose objectname objects linked objectoptions unit libdir pr
   ln = 1
   code = ''
   count = 1
-  globals = 81
+  globals = 82
+  retained = 1
   textused = 0
   thunkexit = ''
   callbacks = ''
@@ -83,7 +84,7 @@ compile: procedure expose objectname objects linked objectoptions unit libdir pr
      the requested transfer. g20 propagates suspension up the VM stack. */
   if unit | pos('EXTERNAL',upper(src)) > 0 then call prepareunits
   sourcecase = upper(src)
-  transfers = pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
+  transfers = pos('GO',sourcecase) > 0 | pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
   if transfers then do
     call emit 'load g73,0'
     call emit 'load g75,0'
@@ -116,7 +117,6 @@ compile: procedure expose objectname objects linked objectoptions unit libdir pr
   call emit 'load g72,69'
   serial = 0
   defined = ''
-  used = ''
   funcs = linked
   if wordpos('TEXT',objectoptions) > 0 then textused = 1
   if wordpos('INPUT',objectoptions) > 0 then inputused = 1
@@ -156,14 +156,11 @@ compile: procedure expose objectname objects linked objectoptions unit libdir pr
   call block
   if tok = ';' then call scan
   if kind <> 'EOF' then call fail 'Unexpected trailing input'
-  do j = 1 to words(used)
-    if wordpos(word(used,j),defined) = 0 then call fail 'Undefined label' word(used,j)
-  end
   if unit then do
     if exports = '' then call fail 'No module exports'
     if objectname <> '' then do
       if words(exports) <> 1 | linked <> '' then call fail 'Compile one external procedure at a time'
-      if globals <> 81 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if globals <> 82 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
       if inputused then objectoptions = objectoptions 'INPUT'
       if realused then objectoptions = objectoptions 'REAL'
       if normalused then objectoptions = objectoptions 'NORMAL'
@@ -785,6 +782,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
   outer = names
   saved = slots
   localnames = ''
+  switches = ''
   pending = ''
   classes = ''
   forwardrefs = ''
@@ -830,18 +828,21 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
     if tok = 'SWITCH' then do
       call scan
       if kind <> 'ID' then call fail 'Expected switch identifier'
+      if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
+      localnames = tok localnames
       names = tok names
       call scan
       call need ':='
-      choices = 'W'
+      choices = storage('W')
+      slots = choices slots
       do forever
         if kind <> 'ID' then call fail 'Expected label'
-        choices = choices || ':' || jumplabel(tok)
+        choices = choices || ':' || tok
         call scan
         if tok <> ',' then leave
         call scan
       end
-      slots = choices slots
+      switches = switches choices
       call need ';'
       iterate
     end
@@ -1011,6 +1012,10 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       end
       else call fail 'Expected external class or procedure' exported
     end
+  end
+  call blocklabels
+  do s = 1 to words(switches)
+    call initswitch word(switches,s)
   end
   if classes <> '' | pending <> '' then call compilepending pending,classes
   do while tok <> 'END'
@@ -1246,57 +1251,14 @@ expression: procedure = .string expose tok kind
   end
   return lhs
 
-statement: procedure expose tok current retval kind names slots defined used idx ln
+statement: procedure expose tok current retval kind names slots defined idx ln
   cmd = tok
   value = ''
   if cmd = 'GOTO' | cmd = 'GO' then do
     call scan
     if cmd = 'GO' then call need 'TO'
     if kind <> 'ID' then call fail 'Expected label'
-    j = wordpos(tok,names)
-    sw = ''
-    if j > 0 then sw = word(slots,j)
-    if left(sw,1) = 'J' then do
-      call scan
-      call emit 'attrgeti g74,1,' || reg(sw)
-      call emit 'attrgeti g73,2,' || reg(sw)
-      call emit 'ret'
-    end
-    else if left(sw,1) = 'W' then do
-      call scan
-      call need '('
-      indexval = expression(1)
-      call checktype indexval,'I'
-      call need ')'
-      if left(sw,2) <> 'W:' then do
-        bound = reg(fresh('I'))
-        switchdone = fresh('L')
-        switchtest = reg(fresh('B'))
-        call emit 'getattrs' bound || ',' || reg(sw)
-        call emit 'ilt' switchtest || ',' || reg(indexval) || ',1'
-        call emit 'brt' switchdone || ',' || switchtest
-        call emit 'igte' switchtest || ',' || reg(indexval) || ',' || bound
-        call emit 'brt' switchdone || ',' || switchtest
-        call emit 'iadd' bound || ',' || reg(indexval) || ',1'
-        call emit 'attrgeti g74,1,' || reg(sw)
-        call emit 'attrgeti g73,' || bound || ',' || reg(sw)
-        call emit 'ret'
-        call emit switchdone || ':'
-        return
-      end
-      targets = translate(substr(sw,3),' ',':')
-      flag = reg(fresh('B'))
-      do k = 1 to words(targets)
-        used = used word(targets,k)
-        call emit 'ieq' flag || ',' || reg(indexval) || ',' || k
-        call emit 'brt' word(targets,k) || ',' || flag
-      end
-    end
-    else do
-      used = used jumplabel(tok)
-      call emit 'br' jumplabel(tok)
-      call scan
-    end
+    call gototarget
     return
   end
   if kind = 'ID' & wordpos(cmd,names) = 0 & wordpos(cmd,'BEGIN IF WHILE FOR OUTTEXT OUTCHAR OUTINT OUTIMAGE') = 0 then do
@@ -1305,6 +1267,8 @@ statement: procedure expose tok current retval kind names slots defined used idx
     call scan
     if tok = ':' then do
       lab = jumplabel(cmd)
+      nlabel = wordpos('#label' || cmd,names)
+      if nlabel > 0 then lab = word(translate(word(slots,nlabel),' ','~'),2)
       if wordpos(lab,defined) > 0 then call fail 'Duplicate label'
       defined = defined lab
       call emit lab || ':'
@@ -1920,32 +1884,132 @@ duplicatearray: procedure = .string
   call emit 'copy' reg(dup) || ',' || reg(value)
   return dup
 
-/* A label or switch descriptor contains the activation number in
-   slot 1 followed by one or more local branch numbers. */
-bindjump: procedure = .string expose tok kind used destinations jumpowner names slots
+/* Discover labels before compiling nested routines. A label descriptor
+   carries the dynamic activation number and its branch index within
+   that routine. The lexical register links capture the right instance
+   even when the enclosing routine is recursive. */
+blocklabels: procedure expose transfers names slots tok idx kind tokenstart ln destinations jumpowner
+  if transfers = 0 then return
+  oldidx = idx
+  oldline = ln
+  oldtok = tok
+  oldkind = kind
+  oldstart = tokenstart
+  depth = 0
+  previous = ''
+  seen = ''
+  do while kind <> 'EOF'
+    if tok = 'END' & depth = 0 then leave
+    if tok = 'BEGIN' then depth = depth+1
+    if tok = ':' & depth = 0 & previous <> '' then do
+      if wordpos(previous,seen) > 0 then call fail 'Duplicate label' previous
+      seen = seen previous
+      lab = fresh('L')
+      destinations = destinations lab
+      descriptor = storage('J')
+      names = '#label' || previous names
+      slots = descriptor || '~' || lab slots
+      call emit 'setattrs' reg(descriptor) || ',2'
+      call emit 'attrseti' reg(descriptor) || ',1,' || jumpowner
+      call emit 'attrseti' reg(descriptor) || ',2,' || words(destinations)
+    end
+    previous = ''
+    if kind = 'ID' & depth = 0 then previous = tok
+    if tok = 'END' then depth = depth-1
+    call scan
+  end
+  idx = oldidx
+  ln = oldline
+  tok = oldtok
+  kind = oldkind
+  tokenstart = oldstart
+  return
+
+labelbinding: procedure = .string expose names slots
+  arg key = .string
+  n = wordpos(key,names)
+  if n > 0 then do
+    if left(word(slots,n),1) = 'J' then return word(slots,n)
+  end
+  n = wordpos('#label' || key,names)
+  if n = 0 then call fail 'Undefined label' key
+  return word(slots,n)
+
+/* A switch can contain labels from different lexical levels. Copy
+   each complete descriptor into the switch when entering its block. */
+initswitch: procedure
+  arg record = .string
+  parts = translate(record,' ',':')
+  sw = reg(word(parts,1))
+  temp = reg(fresh('I'))
+  call emit 'setattrs' sw || ',' || (words(parts)-1)
+  do j = 2 to words(parts)
+    target = labelbinding(word(parts,j))
+    call emit 'attrlink' temp || ',' || sw || ',' || (j-1)
+    call emit 'copy' temp || ',' || reg(target)
+  end
+  return
+
+switchitem: procedure = .string
+  arg sw = .string, skip = .string
+  call need '('
+  indexval = expression(1)
+  call checktype indexval,'I'
+  call need ')'
+  bound = reg(fresh('I'))
+  item = fresh('J')
+  call emit 'getattrs' bound || ',' || reg(sw)
+  if skip = '' then call emit 'ichkrng' reg(indexval) || ',1,' || bound
+  else do
+    flag = reg(fresh('B'))
+    call emit 'ilt' flag || ',' || reg(indexval) || ',1'
+    call emit 'brt' skip || ',' || flag
+    call emit 'igt' flag || ',' || reg(indexval) || ',' || bound
+    call emit 'brt' skip || ',' || flag
+  end
+  call emit 'attrlink' reg(item) || ',' || reg(sw) || ',' || reg(indexval)
+  return item
+
+bindjump: procedure = .string expose tok kind names slots
   arg t = .string
   if kind <> 'ID' then call fail 'Expected label or switch'
-  actual = ''
-  n = wordpos(tok,names)
-  if n > 0 then actual = word(slots,n)
-  targets = jumplabel(tok)
+  key = tok
+  n = wordpos(key,names)
   call scan
-  if left(actual,1) = t & left(actual,2) <> 'W:' then return actual
-  if t = 'W' then do
-    if left(actual,2) <> 'W:' then call fail 'Expected switch'
-    targets = translate(substr(actual,3),' ',':')
+  if n > 0 then do
+    actual = word(slots,n)
+    if left(actual,1) = 'W' then do
+      if t = 'W' then return actual
+      return switchitem(actual,'')
+    end
   end
-  else if actual <> '' then call fail 'Expected label'
-  desc = fresh(t)
-  call emit 'setattrs' reg(desc) || ',' || (1+words(targets))
-  call emit 'attrseti' reg(desc) || ',1,' || jumpowner
-  do j = 1 to words(targets)
-    target = word(targets,j)
-    used = used target
-    if wordpos(target,destinations) = 0 then destinations = destinations target
-    call emit 'attrseti' reg(desc) || ',' || (j+1) || ',' || wordpos(target,destinations)
+  if t = 'W' then call fail 'Expected switch'
+  return labelbinding(key)
+
+gototarget: procedure expose tok names slots destinations
+  skip = ''
+  n = wordpos(tok,names)
+  binding = ''
+  if n > 0 then binding = word(slots,n)
+  if left(binding,1) = 'W' then do
+    call scan
+    skip = fresh('L')
+    binding = switchitem(binding,skip)
   end
-  return desc
+  else do
+    binding = labelbinding(tok)
+    call scan
+    local = word(translate(binding,' ','~'),2)
+    if local <> '' & wordpos(local,destinations) > 0 then do
+      call emit 'br' local
+      return
+    end
+  end
+  call emit 'attrgeti g74,1,' || reg(binding)
+  call emit 'attrgeti g73,2,' || reg(binding)
+  call emit 'br' jumplabel('_transfer')
+  if skip <> '' then call emit skip || ':'
+  return
 
 jumpdispatch: procedure expose jumpowner destinations current
   call emit jumplabel('_transfer') || ':'
@@ -1960,7 +2024,10 @@ jumpdispatch: procedure expose jumpowner destinations current
   end
   call emit 'exit 1'
   call emit jumplabel('_unwind') || ':'
-  if current = '' then call emit 'exit 1'
+  if current = '' then do
+    call emit 'say "Inactive label activation"'
+    call emit 'exit 1'
+  end
   else call emit 'ret'
   return
 
@@ -2128,8 +2195,10 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
+compilebody: procedure expose retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
   arg record = .string, methodinfo = .int
+  oldretained = retained
+  retained = 1
   outerstates = methodstates
   outermethod = withinmethod
   withinmethod = 1
@@ -2214,10 +2283,35 @@ compilebody: procedure expose context jumpowner destinations transfers current r
   if transfers then call jumpdispatch
   destinations = oldtargets
   jumpowner = oldowner
-  if methodstates <> '' then do
-    call methodframe aliases
+  /* A detached object can survive this invocation. Keep captured
+     registers in a distinct frame in g81. A suspended call saves the
+     frame number with its continuation and reconnects before resuming. */
+  allocate = ''
+  restore = ''
+  if retained > 1 then do
+    savedbody = code
+    code = ''
+    frameid = reg(fresh('I'))
+    heap = reg(fresh('I'))
+    call emit 'getattrs' frameid || ',g81'
+    call emit 'iadd' frameid || ',' || frameid || ',1'
+    call emit 'minattrs g81,' || frameid
+    allocate = code
+    code = ''
+    call emit 'attrlink' heap || ',g81,' || frameid
+    call emit 'minattrs' heap || ',' || retained
+    do q = 2 to retained
+      call emit 'attrlink r' || q || ',' || heap || ',' || q
+    end
+    restore = code
+    code = savedbody
+    if enclosing <> '' & methodinfo = 0 then oldretained = max(oldretained,watermark)
   end
-  else code = aliases || code
+  retained = oldretained
+  if methodstates <> '' then do
+    call methodframe aliases,allocate,restore
+  end
+  else code = allocate || restore || aliases || code
   withinmethod = outermethod
   methodstates = outerstates
   funcs = funcs || entry || ' .locals=' || (count+1) || '0a'x || code
@@ -2589,7 +2683,7 @@ classdecl: procedure expose names slots tok kind current idx ln
   return
 
 /* Resolve mutually referring classes against the complete block. */
-classbodies: procedure expose current count names slots idx ln tok kind tokenstart
+classbodies: procedure expose retained current count names slots idx ln tok kind tokenstart
   arg classes = .string
   savedidx = idx
   savedln = ln
@@ -2597,6 +2691,7 @@ classbodies: procedure expose current count names slots idx ln tok kind tokensta
   savedkind = kind
   savedstart = tokenstart
   if current <> '' then do
+    retained = max(retained,count)
     do k = 1 to words(classes)
       localcls = metadata(word(classes,k))
       names = '#frame' || classkey(localcls) names
@@ -2756,7 +2851,10 @@ newobject: procedure = .string expose tok system names
     end
   end
   if arity > 0 then call need ')'
-  if wordpos('#rule' || classkey(cls),names) > 0 & subtype(cls,'Kg24:0') = 0 then call emit 'call1' reg(fresh('I')) || ',drive(),' || counter
+  if wordpos('#rule' || classkey(cls),names) > 0 & subtype(cls,'Kg24:0') = 0 then do
+    call emit 'call1' reg(fresh('I')) || ',drive(),' || counter
+    call checktransfer
+  end
   return item
 
 /* Common Base Language 5.4, reference identity. */
@@ -3803,7 +3901,7 @@ makethunk: procedure = .string expose transfers thunkexit tok idx kind tokenstar
     call emit 'ret'
   end
   thunkexit = oldexit
-  if methodstates <> '' then call methodframe aliases
+  if methodstates <> '' then call methodframe aliases,'',''
   else code = aliases || code
   methodstates = oldstates
   funcs = funcs || entry || '() .locals=' || (count+1) || '0a'x || code
@@ -4382,7 +4480,7 @@ suspend: procedure expose states context withinmethod methodstates
   call emit point || ':'
   return
 
-driveruntime: procedure expose bodies
+driveruntime: procedure expose bodies transfers
   say 'drive() .locals=9'
   say ' copy r5,g25'
   say ' copy r6,g26'
@@ -4397,6 +4495,7 @@ driveruntime: procedure expose bodies
     say ' ieq r3,r2,' || tag
     say ' brf skipobject' || tag || ',r3'
     say ' call1 r4,object' || tag || '(),r1'
+    if transfers then say ' brt abortobject,g73'
     say ' ieq r3,r4,0'
     say ' brt dispatchdone,r3'
     say ' copy r1,r4'
@@ -4405,6 +4504,10 @@ driveruntime: procedure expose bodies
   end
   say ' say "Object has no operating rule"'
   say ' exit 1'
+  if transfers then do
+    say 'abortobject:'
+    say ' attrseti g10,r1,-1'
+  end
   say 'dispatchdone:'
   say ' copy g25,r5'
   say ' copy g26,r6'
@@ -4467,6 +4570,7 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
     end
     else if context = '' | cmd = 'CALL' then call emit 'call1' sink || ',drive(),' || reg(val)
     else call suspend reg(val)
+    call checktransfer
     return
   end
   if cmd = 'CANCEL' then do
@@ -4513,6 +4617,7 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
     call emit 'call3' sink || ',schedule(),r' || (classframe(context)+1) || ',' || due || ',' || mode
     call suspend '0'
   end
+  call checktransfer
   return
 
 /* An immediate activation queues the interrupted process behind the
@@ -4531,6 +4636,7 @@ yieldprocess: procedure expose withinmethod context
     call emit finished || ':'
   end
   else call emit 'call' reg(fresh('I')) || ',runqueue()'
+  call checktransfer
   return
 
 activateprocess: procedure expose tok context
@@ -4631,7 +4737,7 @@ processquery: procedure = .string
   end
   return value
 
-eventruntime: procedure
+eventruntime: procedure expose transfers
   /* The dense list g33 contains only scheduled processes. g35 maps
      process IDs to positions so cancellation can move the tail into
      the vacated slot without changing the event ordering keys. */
@@ -4798,6 +4904,7 @@ eventruntime: procedure
   say ' ieq r5,r4,1'
   say ' brt advancereturn,r5'
   say ' call1 r3,drive(),r4'
+  if transfers then say ' brt advancereturn,g73'
   say ' br selectevent'
   say 'advancereturn:'
   say ' ret'
@@ -4806,7 +4913,7 @@ eventruntime: procedure
 /* Persist one frame per dynamic call depth. Slot 1 is the continuation.
    Ordinary calls outside an operating rule retain normal VM locals. */
 methodframe: procedure expose code count methodstates
-  arg aliases = .string
+  arg aliases = .string, allocate = .string, restore = .string
   body = code
   code = ''
   last = count
@@ -4827,13 +4934,14 @@ methodframe: procedure expose code count methodstates
   call emit 'attrlink' stack || ',' || frame || ',1'
   call emit 'copy' state || ',' || stack
   call emit 'load' stack || ',0'
-  code = code || aliases
+  call emit 'brf' normal || ',' || state
+  code = code || restore || aliases
   do j = 1 to words(methodstates)
     call emit 'ieq' flag || ',' || state || ',' || j
     call emit 'brt' word(methodstates,j) || ',' || flag
   end
   call emit normal || ':'
-  code = code || aliases || body
+  code = code || allocate || restore || aliases || body
   return
 
 distribution: procedure = .string expose tok normalused
@@ -5164,6 +5272,7 @@ nextrule: procedure expose context innerchain idx ln tok kind names slots finish
   ln = word(rec,2)+0
   tok = word(rec,3)
   kind = 'ID'
+  if tok <> ';' then call blocklabels
   if tok <> ';' then do while tok <> 'END'
     if tok <> ';' then call statement
     if tok <> 'END' then call need ';'

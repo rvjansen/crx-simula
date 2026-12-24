@@ -131,10 +131,15 @@ archive and tests 20 programs using two class libraries. Try
 ## Implemented subset
 
 - BEGIN/END blocks, shadowing, initialized constants, IF expressions and
-  statements, WHILE, FOR lists, STEP/UNTIL, FOR/WHILE, labels, simple
-  SWITCH declarations and GOTO within the current procedure.
-  [LABEL and SWITCH parameters](tests/jumps.sim) can transfer control
-  back to a live caller through recursive procedure and method calls.
+  statements, WHILE, FOR lists, STEP/UNTIL, FOR/WHILE and labels.
+  GOTO can reach an enclosing label through [recursive calls](tests/nonlocal.sim)
+  or [after RESUME](tests/jumpresume.sim). The target identifies the specific
+  invocation that declared the label. [LABEL and SWITCH parameters](tests/jumps.sim)
+  and [indexed switch entries](tests/switchscope.sim) preserve that identity.
+- Local class objects can [share captured variables](tests/escape.sim) after
+  their declaring procedure returns. [Separate calls](tests/stackescape.sim)
+  retain independent variables. A [jump into a returned call](tests/expired.sim)
+  fails with `Inactive label activation`, even during a later call to the same procedure.
 - INTEGER, REAL, BOOLEAN, CHARACTER and TEXT. Arithmetic includes MOD,
   REM, MIN, MAX and the elementary mathematical functions. Boolean
   AND, OR, IMP and EQV are eager. The explicit AND THEN
@@ -237,16 +242,16 @@ numeric limits, extrema and program termination.
 
 For callbacks without an IS profile the compiler infers scalar argument
 types at each call and checks the signature at runtime. Use an IS profile
-for array or NAME arguments. Label actuals currently require a label
-identifier, and switch actuals require a named switch. Virtual dispatch
-uses the classes visible in the declaration block. Local objects that
-outlive their declaring procedure and prefixed classes nested directly
-inside another class remain unsupported. Suspended activations use VM
-storage and resume through their original call sites. Full IBM coroutine sequencing and nonlocal jumps
-across suspended frames remain unverified. Direct files are memory-backed.
+for array or NAME arguments. Label actuals accept identifiers and indexed
+switch entries. Switch actuals require a named switch. Virtual dispatch
+uses the classes visible in the declaration block. Prefixed classes nested
+directly inside another class remain unsupported. Captured NAME, array and
+callback arguments may still depend on caller storage. Jump lifetime checks
+distinguish procedure calls but do not track each entry into a nested block.
+Full IBM coroutine sequencing and jumps across suspended frames remain
+unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
-Labels are resolved at procedure scope.
-Text ordering follows the VM. Allocated instances and backing text frames
+Text ordering follows the VM. Instances, captured procedure frames and backing text frames
 persist to exit, so repeated allocation can grow memory use.
 
 SHORT INTEGER uses VM integers. IBM exception handling, antithetic

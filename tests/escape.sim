@@ -1,0 +1,17 @@
+begin
+  class base; begin end;
+  ref(base) a,b;
+  procedure create(n); integer n;
+  begin
+    base class worker(k); integer k;
+    begin
+      detach;
+      n := n+k;
+      outint(n,2)
+    end;
+    a :- new worker(1);
+    b :- new worker(3)
+  end;
+  create(4);
+  resume(a); resume(b); outimage
+end
