@@ -1,11 +1,10 @@
 # Floating-point compatibility
 
-**Recommendation.** Keep the current binary64 implementation as the
-portable default. For exercises that expect exact decimal steps, offer
-an optional decimal mode using cREXX's default decimal engine at 34
-significant digits. For faithful IBM 360/370 behavior, prioritize a
-separate hexadecimal floating-point (HFP) implementation. Neither proposed
-mode is currently a compiler option.
+Use `--mode native` (the default) for binary64, `--mode decimal` for
+exercises that need exact decimal steps, and `--mode ibm370` to investigate
+historical precision effects. The compiler emits RXAS for the selected mode.
+After `make`, run `python3 -B tests/modes.py` to exercise the generated code
+through rxas and rxvm. The same tests run under `make compat`.
 
 ## Measurements
 
@@ -46,13 +45,14 @@ epsilon could change program branches, convergence and event ordering.
 
 ## What cREXX provides
 
-The compiler currently maps both REAL and LONG REAL to F and generates
-binary operations such as FADD. Changing the decimal provider or setting
-NUMERIC DIGITS to 7, 18, 34 or 80 did not change the binary loop count.
-A decimal implementation must emit decimal constants and D operations
-and preserve decimal values through input, arrays, parameters, comparisons,
-runtime helpers and formatting. A conversion after a binary calculation
-cannot recover discarded information.
+Native mode maps both REAL and LONG REAL to F and generates binary
+operations such as FADD. Decimal mode emits D constants and operations,
+uses decimal storage and formats decimal digits directly. Select working
+precision with `--digits 1` through `--digits 1000` (default 34). Precision
+applies to both real types. OUTFIX accepts up to 1000 fractional places
+and OUTREAL up to 1000 significant digits in both non-native modes.
+Printing more digits cannot recover information lost during arithmetic.
+Elementary functions still use finite constants and approximations.
 
 For D operations, the default engine and the explicit mc, dfp128 and
 bcd370 providers matched Python Decimal for 1/7 at all four requested
@@ -83,12 +83,21 @@ with compiled programs. Lamprecht's Appendix A also discusses differences
 between machines. The mathematically inclusive 28-row sequence is useful
 for teaching but is not a universal historical transcript.
 
-For an IBM implementation, retain the two Simula types and literal
-precisions through code generation. Use a sign, base-16 exponent and
-integer fraction, with wide intermediate arithmetic for multiplication
-and division. Implement the actual normalization, guard digits, range
-checks and rounding or truncation for each operation. In particular,
-short multiplication can produce a long result. Test encoded words
-against Hercules, then compare full SIMULA listings and printed results
-before making this the default. The probe models only normalized addition
-and subtraction in the tested range.
+## Scope of the IBM mode
+
+The generated helpers use 200 decimal working digits to represent HFP
+values. They normalize in powers of 16, round real literals to nearest,
+align addition and subtraction with one hexadecimal guard digit and
+truncate results toward zero. Multiplication and division truncate to
+the expression precision. Mixed REAL and LONG REAL arithmetic uses long
+precision after operand conversion. Underflow flushes to zero and
+exponent overflow triggers a VM range error.
+
+The end-to-end tests compare all 28 sums and both cancellation results
+at each precision with the same rational model used in the Hercules
+test. This check covers normalized addition and subtraction for those
+operands. IBM instructions can retain a long product from short
+multiplication. The compiler does not model register scheduling, all
+instruction-specific intermediate precisions, condition codes, traps
+or the IBM mathematical and printing libraries. The decimal provider
+must support the working precision. Avoid the host `db` provider here.

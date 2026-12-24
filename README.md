@@ -48,6 +48,31 @@ Each job verifies the cREXX SDK archive against a pinned SHA-256 digest,
 builds the executable and checks the recursive example before uploading.
 The workflow does not sign, notarize or publish releases.
 
+## Floating-point modes
+
+Choose arithmetic at compile time. Both the shell driver and packaged compiler
+accept these options before the source file.
+
+| Option | Arithmetic | Rows for −3 STEP 0.2 UNTIL 2.4 |
+| --- | --- | --- |
+| `--mode native` (default) | VM binary64 for REAL and LONG REAL | 27 |
+| `--mode decimal` | cREXX decimal, 34 significant digits by default | 28 |
+| `--mode ibm370` | Experimental IBM hexadecimal arithmetic with 6 hex digits for REAL and 14 for LONG REAL | 27 |
+
+For example, using the shell driver with 80 significant digits,
+
+```sh
+./simc --mode decimal --digits 80 examples/hello.sim build/hello.rxas
+rxas build/hello
+rxvm build/hello
+```
+
+`--digits` accepts 1 through 1000 in decimal mode. Use the default cREXX
+decimal provider for both decimal and IBM modes. In IBM mode use a long
+literal such as `0.2&&0` for a LONG REAL step. Assigning a short literal to
+a long variable preserves its original rounding. See the
+[measurements and limitations](doc/floating-point.md).
+
 ## IBM source conventions
 
 The language reference is Dahl, Myhrhaug and Nygaard’s
@@ -157,8 +182,7 @@ record handling and numeric formatting remain open. Labels are resolved at proce
 Text descriptors do not fully share mutations through aliases or SUB
 views. Text ordering follows the VM. Allocated instances persist to exit.
 
-Arithmetic uses VM integers and floating point, including for SHORT
-INTEGER and LONG REAL. IBM overflow, hexadecimal floats, antithetic
+SHORT INTEGER uses VM integers. IBM exception handling, antithetic
 random draws and printer image semantics are not emulated. Input is
 decoded text. The scanner reads sources smaller than 16 MiB into memory.
 The [floating-point assessment](doc/floating-point.md) compares cREXX

@@ -1,12 +1,24 @@
 #!/bin/sh
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-cards=no
-if [ "${1-}" = --cards ]; then cards=yes; shift; fi
-if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
-    echo "usage: simc [--cards] source.sim [output.rxas]" >&2
+usage() {
+    echo "usage: simc [--cards] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim [output.rxas]" >&2
     exit 2
-fi
+}
+cards=no
+mode=native
+digits=
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --cards) cards=yes; shift ;;
+        --mode) [ "$#" -ge 2 ] || usage; mode=$2; shift 2 ;;
+        --digits) [ "$#" -ge 2 ] && [ -n "$2" ] || usage; digits=$2; shift 2 ;;
+        --) shift; break ;;
+        --*) usage ;;
+        *) break ;;
+    esac
+done
+[ "$#" -ge 1 ] && [ "$#" -le 2 ] || usage
 test -r "$1" || { echo "Cannot read $1" >&2; exit 1; }
 out=${2:-${1%.sim}.rxas}
 if [ "$1" -ef "$out" ]; then echo "Output would overwrite source" >&2; exit 2; fi
@@ -17,7 +29,9 @@ if [ "$cards" = yes ]; then
     cut -c1-72 <"$src" >"$tmp/cards"
     src=$tmp/cards
 fi
-if rxvm "$root/build/simula.rxbin" -a "$src" >"$tmp/program"; then
+set -- --mode "$mode"
+if [ -n "$digits" ]; then set -- "$@" --digits "$digits"; fi
+if rxvm "$root/build/simula.rxbin" -a "$@" "$src" >"$tmp/program"; then
     mv "$tmp/program" "$out"
 else
     cat "$tmp/program" >&2

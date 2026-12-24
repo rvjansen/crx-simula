@@ -12,10 +12,12 @@ and executed in a temporary directory. No PDF, extracted text or book
 program is needed for the repository tests.
 
 - The opening example (p. 1) produced the expected value of −0.800000.
-- The real STEP loop in chapter 3 (p. 12) produced 27 rows. It stopped
+- The real STEP loop in chapter 3 (p. 12) produced 27 rows in native mode. It stopped
   at 2.2. Repeated addition of 0.2 put the next binary floating-point
   value just above 2.4. The compiler tests the actual value against the
-  bound. An integer loop counter with a separately calculated argument
+  bound. The independent loop in [the mode tests](../tests/modes.py)
+  gives 28 rows in decimal mode and 27 at both IBM precisions.
+  An integer loop counter with a separately calculated argument
   is preferable when the number of samples must be exact.
 
 The rest of this review maps language features to independent tests
