@@ -29,7 +29,7 @@ jobs:
             platform: windows-x64
             sha256: bb83bda9545c7506592a1d1c71d1f1110b6da65b7431255afd64722aaebab539
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Configure Visual C++ for the Windows SDK
         if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
