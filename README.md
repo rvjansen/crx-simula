@@ -79,7 +79,9 @@ The language reference is Dahl, Myhrhaug and Nygaard’s
 [SIMULA 67 Common Base Language](doc/91ni00345.pdf) (1970 edition).
 Section 5.4 (PDF page 46) defines reference identity. The
 [identity test](tests/identity.sim) covers aliases, separate instances
-with equal fields, and NONE. Scalar text descriptors also track reference identity.
+with equal fields, and NONE. Two text references are identical when
+they describe the same frame, starting position and length. Their
+current cursors may differ.
 
 For IBM conventions use the *Simula Programmer’s Guide* for
 360/370, especially Appendix A, “Hardware representation of the source
@@ -103,7 +105,7 @@ Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 20 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 69 exact output matches for originals, up from 11 initially.
+include 71 exact output matches for originals, up from 11 initially.
 The complete report is regenerated as `build/compatibility.tsv`.
 
 The [Mandelbrot example](examples/mandelbrot.sim) renders 800 × 600 pixels
@@ -136,6 +138,12 @@ archive and tests 20 programs using two class libraries. Try
   REM, MIN, MAX and the elementary mathematical functions. Boolean
   AND, OR, IMP and EQV are eager. The explicit AND THEN
   and OR ELSE extensions short-circuit.
+- [TEXT references](tests/textframes.sim) share characters but keep
+  separate cursors. SUB and STRIP create views. START is relative to
+  the original frame, including for nested views. COPY and VALUE TEXT
+  create independent frames. [Text fields and arrays](tests/textfields.sim)
+  preserve views, and [numeric editing](tests/textedit.sim) updates
+  the backing frame.
 - [Arrays](examples/array.sim) with dynamic, multidimensional bounds,
   runtime range checks, LOWERBOUND, UPPERBOUND and a limit of ten
   million elements. Arrays share storage by default. [VALUE arrays](tests/parameters.sim)
@@ -188,6 +196,18 @@ the [supported NCC library procedures](doc/external-procedures.md).
 The implementation includes timing, identifier scanning, job parameters,
 numeric limits, extrema and program termination.
 
+## Compatibility priorities
+
+| Priority | Work |
+|---|---|
+| 1 | PROCEDURE, LABEL, SWITCH and VALUE array parameters |
+| 2 | Shared TEXT frames and correct SUB semantics |
+| 3 | Local classes, virtual dispatch and reference semantics |
+| 4 | Nonlocal jumps and activation lifetimes |
+| 5 | Separate compilation and external classes |
+| 6 | Specification-based conformance suite |
+| 7 | Differential testing against the surviving IBM compiler |
+
 ## Compatibility limits
 
 For callbacks without an IS profile the compiler infers scalar argument
@@ -200,8 +220,8 @@ original call sites. Full IBM coroutine sequencing and nonlocal jumps
 across suspended frames remain unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
 Labels are resolved at procedure scope.
-Text descriptors do not fully share mutations through aliases or SUB
-views. Text ordering follows the VM. Allocated instances persist to exit.
+Text ordering follows the VM. Allocated instances and backing text frames
+persist to exit, so repeated allocation can grow memory use.
 
 SHORT INTEGER uses VM integers. IBM exception handling, antithetic
 random draws and hardware printer channels are not emulated. Source

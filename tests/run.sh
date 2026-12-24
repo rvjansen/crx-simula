@@ -40,6 +40,16 @@ sed 's/reduce one index expression to a variable$/reduce one index expression to
 check build/concat-fixed.sim '   3.00  10.00  17.00   0.00   5.00  10.00  15.00
    1.00   3.00   5.00
    1.00   3.00   5.00  -1.00  -4.00  -7.00 -10.00'
+check tests/textframes.sim 'aBcDefBcDecDbcde
+5213=#0
+aBZDefBZDe
+aaBZDfaBZD
+aaXZDf'
+check tests/textfields.sim 'xy    xy 2
+xqqq  xqq'
+check tests/textedit.sim '[   123   ]
+ hello   ABCD
+éüöà'
 check tests/identity.sim '12345'
 check examples/array.sim ' 4 1 0 1 4'
 check tests/control.sim 'Hi "there"

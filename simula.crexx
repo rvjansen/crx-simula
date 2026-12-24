@@ -34,7 +34,7 @@ usage: procedure
 say 'usage: simc [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int
   backend = selected
   workingdigits = requested
@@ -48,7 +48,8 @@ compile: procedure expose thunkexit callbacks bindings transfers jumpowner desti
   ln = 1
   code = ''
   count = 1
-  globals = 78
+  globals = 79
+  textused = 0
   thunkexit = ''
   callbacks = ''
   bindings = ''
@@ -188,6 +189,7 @@ compile: procedure expose thunkexit callbacks bindings transfers jumpowner desti
     say ' load g8,0'
   end
   say code || funcs
+  if textused then call textruntime
   call callbackruntime
   call ioruntime
   if thunks <> '' then call nameruntime
@@ -489,7 +491,9 @@ librarystmt: procedure expose tok
   call emit 'load' blank || ',32'
   call emit 'load' width || ',16'
   call emit 'padstr' msg || ',' || blank || ',' || width
-  call emit 'trunc' msg || ',' || msg || ',' || width
+  zero = reg(fresh('I'))
+  call emit 'load' zero || ',0'
+  call emit 'substring' msg || ',' || msg || ',' || zero || ',' || width
   call emit 'sayx "ZYQ104 "'
   call emit 'say' msg
   call emit 'exit 8'
@@ -846,7 +850,13 @@ expression: procedure = .string expose tok kind
       call checktype qualifier,'K'
       lhs = membership(lhs,qualifier,relation)
     end
-    if left(lhs,1) = 'S' & tok = '.' then lhs = textquery(lhs)
+    if left(lhs,1) = 'S' then do
+      call textrefresh lhs
+      if tok = '.' then do
+        lhs = textquery(lhs)
+        iterate
+      end
+    end
     n = wordpos(tok,'OR AND = <> == < <= > >= + - * // / ** & =/= IMP EQV')
     if n = 0 then leave
     prec = substr('3455555556677786521',n,1) + 0
@@ -1142,8 +1152,11 @@ statement: procedure expose tok current retval kind names slots defined used idx
       return
     end
     t = left(target,1)
+    if t = 'S' & offset <> '' then do
+      target = readfield(offset,target)
+      offset = ''
+    end
     if t = 'S' & tok = '.' then do
-      if offset <> '' then target = readfield(offset,target)
       call textedit target
       return
     end
@@ -1159,7 +1172,8 @@ statement: procedure expose tok current retval kind names slots defined used idx
       chained = expression(1)
       if realtype(left(value,1)) then chained = asreal(chained,left(value,1))
       call checktype chained,left(value,1)
-      call emit 'copy' reg(value) || ',' || reg(chained)
+      if t = 'S' then call textassign value,chained
+      else call emit 'copy' reg(value) || ',' || reg(chained)
     end
     if realtype(t) then value = asreal(value,t)
     if t = 'I' & realtype(left(value,1)) then value = rounded(value)
@@ -1167,12 +1181,7 @@ statement: procedure expose tok current retval kind names slots defined used idx
     /* A suspended right-hand side can unwind the register link. The
        destination reference survives in the saved procedure frame. */
     if namelocation <> '' then call emit 'reflink' reg(target) || ',' || namelocation
-    if offset <> '' & t = 'S' then do
-      cell = reg(fresh('S'))
-      call emit 'attrlink' cell || ',' || reg(target) || ',' || offset
-      call emit 'copy' cell || ',' || reg(value)
-    end
-    else if offset <> '' then call emit 'attrset' || component(target) reg(target) || ',' || offset || ',' || reg(value)
+    if offset <> '' then call emit 'attrset' || component(target) reg(target) || ',' || offset || ',' || reg(value)
     else if byvalue & t = 'S' then call textassign target,value
     else call emit 'copy' reg(target) || ',' || reg(value)
   end
@@ -1727,7 +1736,7 @@ routine: procedure = .string expose names slots tok kind idx ln templates
           if wordpos(tok,byvalue) > 0 then call fail 'Invalid VALUE parameter'
         end
         else if paramtype = upper(paramtype) & wordpos(tok,byname) > 0 then modes = left(modes,i-1) || 'N' || substr(modes,i+1)
-        if paramtype = lower(paramtype) & wordpos(tok,byvalue) > 0 then do
+        if (paramtype = lower(paramtype) | paramtype = 'S') & wordpos(tok,byvalue) > 0 then do
           if pos(paramtype,'rs') > 0 then call fail 'Invalid VALUE array type'
           modes = left(modes,i-1) || 'D' || substr(modes,i+1)
         end
@@ -1859,6 +1868,7 @@ compilebody: procedure expose jumpowner destinations transfers current retval na
     else do
       slots = item slots
       call emit 'copy' reg(item) || ',a' || (i+methodinfo)
+      if formal = 'S' & substr(modes,i,1) = 'D' then call textframe item
     end
   end
   oldowner = jumpowner
@@ -2303,7 +2313,12 @@ newobject: procedure = .string expose tok system names
       if realtype(left(field,1)) then value = asreal(value,left(field,1))
       call checktype value,left(field,1)
       if left(field,1) = 'R' then call qualify value,refclass(field)
-      call emit 'attrset' || component(field) reg(field) || ',' || counter || ',' || reg(value)
+      if left(field,1) = 'S' then do
+        cell = reg(fresh('S'))
+        call emit 'attrlink' cell || ',' || reg(field) || ',' || counter
+        call emit 'copy' cell || ',' || reg(value)
+      end
+      else call emit 'attrset' || component(field) reg(field) || ',' || counter || ',' || reg(value)
     end
   end
   if arity > 0 then call need ')'
@@ -2314,12 +2329,9 @@ newobject: procedure = .string expose tok system names
 identity: procedure = .string
   arg x = .string, y = .string, op = .string
   if left(x,1) = 'S' & left(y,1) = 'S' then do
-    key1 = reg(fresh('I'))
-    key2 = reg(fresh('I'))
     same = fresh('B')
-    call emit 'attrgeti' key1 || ',2,' || reg(x)
-    call emit 'attrgeti' key2 || ',2,' || reg(y)
-    call emit 'i' || op reg(same) || ',' || key1 || ',' || key2
+    call emit 'call2' reg(same) || ',txsame(),' || reg(x) || ',' || reg(y)
+    if op = 'ne' then call emit 'ieq' reg(same) || ',' || reg(same) || ',0'
     return same
   end
   if left(x,1) <> 'R' | left(y,1) <> 'R' then call fail 'Expected object references for == or =/='
@@ -2465,22 +2477,90 @@ extremum: procedure = .string expose tok names slots
   end
   return result
 
-/* Scalar text descriptors carry a zero-based cursor and identity.
-   Empty frames have the NOTEXT identity, zero. */
-textframe: procedure
+/* A descriptor stores a cached slice, cursor, backing frame number and
+   zero-based offset. RXAS copy duplicates the cursor and slice metadata.
+   Only character edits are published to the backing string in g78. */
+textframe: procedure expose textused
   arg item = .string
-  r = reg(item)
-  n = reg(fresh('I'))
-  done = fresh('L')
-  call emit 'setattrs' r || ',2'
-  call emit 'attrseti' r || ',1,0'
-  call emit 'attrseti' r || ',2,0'
-  call emit 'strlen' n || ',' || r
-  call emit 'ieq' n || ',' || n || ',0'
-  call emit 'brt' done || ',' || n
-  call emit 'iadd g0,g0,1'
-  call emit 'attrseti' r || ',2,g0'
-  call emit done || ':'
+  textused = 1
+  call emit 'call1 r1,txnew(),' || reg(item)
+  return
+
+textrefresh: procedure expose textused
+  arg item = .string
+  textused = 1
+  call emit 'call1 r1,txread(),' || reg(item)
+  return
+
+textruntime: procedure
+  say 'txnew() .locals=2'
+  say ' setattrs a1,3'
+  say ' attrseti a1,1,0'
+  say ' attrseti a1,2,0'
+  say ' attrseti a1,3,0'
+  say ' strlen r1,a1'
+  say ' brf txempty,r1'
+  say ' iadd g0,g0,1'
+  say ' minattrs g78,g0'
+  say ' attrsets g78,g0,a1'
+  say ' attrseti a1,2,g0'
+  say 'txempty:'
+  say ' ret'
+
+  say 'txread() .locals=5'
+  say ' attrgeti r1,2,a1'
+  say ' brf txreadend,r1'
+  say ' attrgets r2,r1,g78'
+  say ' attrgeti r3,3,a1'
+  say ' strlen r4,a1'
+  say ' substring a1,r2,r3,r4'
+  say 'txreadend:'
+  say ' ret'
+
+  say 'txwrite() .locals=7'
+  say ' attrgeti r1,2,a1'
+  say ' brf txwriteend,r1'
+  say ' attrgets r2,r1,g78'
+  say ' attrgeti r3,3,a1'
+  say ' load r5,0'
+  say ' substring r4,r2,r5,r3'
+  say ' append r4,a1'
+  say ' strlen r3,r4'
+  say ' strlen r5,r2'
+  say ' isub r5,r5,r3'
+  say ' substring r6,r2,r3,r5'
+  say ' append r4,r6'
+  say ' attrsets g78,r1,r4'
+  say 'txwriteend:'
+  say ' ret'
+
+  say 'txview() .locals=4'
+  say ' setattrs a1,3'
+  say ' attrseti a1,1,0'
+  say ' attrseti a1,2,0'
+  say ' attrseti a1,3,0'
+  say ' strlen r1,a1'
+  say ' brf txviewend,r1'
+  say ' attrgeti r2,2,a2'
+  say ' attrgeti r3,3,a2'
+  say ' iadd r3,r3,a3'
+  say ' attrseti a1,2,r2'
+  say ' attrseti a1,3,r3'
+  say 'txviewend:'
+  say ' ret'
+
+  say 'txsame() .locals=4'
+  do j = 2 to 3
+    say ' attrgeti r1,' || j || ',a1'
+    say ' attrgeti r2,' || j || ',a2'
+    say ' ieq r3,r1,r2'
+    say ' brf txsameend,r3'
+  end
+  say ' strlen r1,a1'
+  say ' strlen r2,a2'
+  say ' ieq r3,r1,r2'
+  say 'txsameend:'
+  say ' ret r3'
   return
 
 newtext: procedure = .string expose tok
@@ -2536,7 +2616,8 @@ chartest: procedure = .string expose tok
 textquery: procedure = .string expose tok inputused
   arg item = .string
   r = reg(item)
-  call need '.'
+  /* A statement editing SUB has already consumed the dot. */
+  if tok = '.' then call scan
   fn = tok
   if wordpos(fn,'LENGTH SUB GETCHAR MORE POS START STRIP GETINT GETREAL GETFRAC') = 0 then call fail 'Unknown text attribute'
   call scan
@@ -2555,7 +2636,8 @@ textquery: procedure = .string expose tok inputused
   end
   if fn = 'STRIP' then return striptext(r,n)
   if fn = 'START' then do
-    call emit 'load' reg(n) || ',1'
+    call emit 'attrgeti' reg(n) || ',3,' || r
+    call emit 'iadd' reg(n) || ',' || reg(n) || ',1'
     return n
   end
   cursor = reg(fresh('I'))
@@ -2573,7 +2655,7 @@ textquery: procedure = .string expose tok inputused
     call emit 'ichkrng' reg(size) || ',0,' || reg(n)
     part = fresh('S')
     call emit 'substring' reg(part) || ',' || r || ',' || cursor || ',' || reg(size)
-    call textframe part
+    call emit 'call3 r1,txview(),' || reg(part) || ',' || r || ',' || cursor
     return part
   end
   call emit 'attrgeti' cursor || ',1,' || r
@@ -2613,13 +2695,15 @@ striptext: procedure = .string
   call emit 'copy' reg(n) || ',' || ix
   call emit 'br' top
   call emit finish || ':'
-  call emit 'trunc' reg(stripped) || ',' || r || ',' || reg(n)
-  call textframe stripped
+  call emit 'load' ix || ',0'
+  call emit 'substring' reg(stripped) || ',' || r || ',' || ix || ',' || reg(n)
+  call emit 'call3 r1,txview(),' || reg(stripped) || ',' || r || ',' || ix
   return stripped
 
 textedit: procedure expose tok
   arg item = .string
   r = reg(item)
+  call textrefresh item
   call need '.'
   if tok = 'STRIP' then do
     call scan
@@ -2647,6 +2731,7 @@ textedit: procedure expose tok
     call emit 'ichkrng' digits || ',0,' || width
     call emit 'concat' r || ',' || repr || ',""'
     call emit 'attrseti' r || ',1,' || digits
+    call emit 'call1 r1,txwrite(),' || r
     return
   end
   if fn <> 'SETPOS' & fn <> 'PUTCHAR' then call fail 'Unsupported text operation'
@@ -2664,18 +2749,21 @@ textedit: procedure expose tok
   end
   else do
     call checktype v,'C'
+    call textrefresh item
     prefix = reg(fresh('S'))
     suffix = reg(fresh('S'))
     call emit 'attrgeti' cursor || ',1,' || r
     call emit 'isub' n || ',' || n || ',1'
     call emit 'ichkrng' cursor || ',0,' || n
-    call emit 'trunc' prefix || ',' || r || ',' || cursor
+    call emit 'load' suffix || ',0'
+    call emit 'substring' prefix || ',' || r || ',' || suffix || ',' || cursor
     call emit 'iadd' cursor || ',' || cursor || ',1'
     call emit 'iadd' n || ',' || n || ',1'
     call emit 'isub' n || ',' || n || ',' || cursor
     call emit 'substring' suffix || ',' || r || ',' || cursor || ',' || n
     call emit 'append' prefix || ',' || reg(v)
     call emit 'concat' r || ',' || prefix || ',' || suffix
+    call emit 'call1 r1,txwrite(),' || r
   end
   call emit 'attrseti' r || ',1,' || cursor
   return
@@ -2694,6 +2782,7 @@ textassign: procedure
   call emit 'load' spaces || ',""'
   call emit 'padstr' spaces || ',' || pad || ',' || n
   call emit 'concat' reg(target) || ',' || reg(value) || ',' || spaces
+  call emit 'call1 r1,txwrite(),' || reg(target)
   return
 
 jumplabel: procedure = .string expose current
@@ -3195,42 +3284,15 @@ characterfn: procedure = .string expose tok
 
 editsub: procedure expose tok
   arg item = .string
-  r = reg(item)
-  call need 'SUB'
-  call need '('
-  start = expression(1)
-  call need ','
-  size = expression(1)
-  call need ')'
-  call checktype start,'I'
-  call checktype size,'I'
-  offset = reg(fresh('I'))
-  n = reg(fresh('I'))
-  prefix = reg(fresh('S'))
-  suffix = reg(fresh('S'))
-  part = fresh('S')
-  call emit 'strlen' n || ',' || r
-  call emit 'isub' offset || ',' || reg(start) || ',1'
-  call emit 'ichkrng' offset || ',0,' || n
-  call emit 'isub' n || ',' || n || ',' || offset
-  call emit 'ichkrng' reg(size) || ',0,' || n
-  call emit 'trunc' prefix || ',' || r || ',' || offset
-  call emit 'substring' reg(part) || ',' || r || ',' || offset || ',' || reg(size)
-  if tok = '.' then do
-    call textframe part
-    call textedit part
-  end
+  part = textquery(item)
+  if tok = '.' then call textedit part
   else do
     call need ':='
     value = expression(1)
     call checktype value,'S'
     call textassign part,value
   end
-  call emit 'iadd' offset || ',' || offset || ',' || reg(size)
-  call emit 'isub' n || ',' || n || ',' || reg(size)
-  call emit 'substring' suffix || ',' || r || ',' || offset || ',' || n
-  call emit 'append' prefix || ',' || reg(part)
-  call emit 'concat' r || ',' || prefix || ',' || suffix
+  call textrefresh item
   return
 
 /* Specialize a NAME call in the caller's activation. A deferred actual
@@ -3441,13 +3503,13 @@ refclass: procedure = .string
   if pos('~',obj) > 0 & pos(':',obj) = 0 then return metadata(substr(obj,pos('~',obj)+1))
   return substr(obj,pos(':',obj)+1)
 
-readfield: procedure = .string expose lastfield tok
+readfield: procedure = .string expose lastfield
   arg owner = .string, field = .string
   if left(field,1) = 'A' then return fieldarray(owner,field)
   item = fresh(left(field,1))
   /* GETCHAR and SETPOS advance the cursor in the object's descriptor.
      Recreating a text frame on every access rereads the first character. */
-  if left(field,1) = 'S' & tok = '.' then do
+  if left(field,1) = 'S' then do
     ready = fresh('L')
     size = reg(fresh('I'))
     call emit 'attrlink' reg(item) || ',' || reg(field) || ',' || owner
@@ -3455,11 +3517,11 @@ readfield: procedure = .string expose lastfield tok
     call emit 'brt' ready || ',' || size
     call textframe item
     call emit ready || ':'
+    lastfield = item owner reg(field)
     return item
   end
   call emit 'attrget' || component(field) reg(item) || ',' || owner || ',' || reg(field)
   if left(field,1) = 'R' then item = item || ':' || refclass(field)
-  if left(field,1) = 'S' then call textframe item
   lastfield = item owner reg(field)
   return item
 
@@ -3600,6 +3662,10 @@ objectstmt: procedure expose tok system
     end
     if tok = '.' | tok = 'QUA' then do
       obj = refattribute(obj,attr)
+      if left(obj,1) = 'S' then do
+        call textedit obj
+        return
+      end
       call checktype obj,'R'
       iterate
     end
@@ -3616,6 +3682,19 @@ objectstmt: procedure expose tok system
     end
     if left(field,1) = 'P' then call dispatch cls,attr,field,owner
     else if left(field,1) = 'R' then call storeref field,owner
+    else if left(field,1) = 'S' then do
+      cell = readfield(owner,field)
+      if tok = '.' then call textedit cell
+      else do
+        assignvalue = tok = ':='
+        if assignvalue then call scan
+        else call need ':-'
+        source = expression(1)
+        call checktype source,'S'
+        if assignvalue then call textassign cell,source
+        else call emit 'copy' reg(cell) || ',' || reg(source)
+      end
+    end
     else do
       call need ':='
       val = expression(1)
@@ -5692,7 +5771,8 @@ ioruntime: procedure expose libraryused
   say ' copy r10,r11'
   say 'putchunk:'
   say ' substring r11,a2,r5,r10'
-  say ' trunc r12,r3,r2'
+  say ' load r8,0'
+  say ' substring r12,r3,r8,r2'
   say ' append r12,r11'
   say ' iadd r2,r2,r10'
   say ' iadd r5,r5,r10'
@@ -6097,7 +6177,8 @@ ioruntime: procedure expose libraryused
   say ' load r11,32'
   say ' padstr r4,r11,r8'
   say 'directprefix:'
-  say ' trunc r10,r4,r6'
+  say ' load r9,0'
+  say ' substring r10,r4,r9,r6'
   say ' append r10,a2'
   say ' iadd r6,r6,r3'
   say ' isub r8,r7,r6'

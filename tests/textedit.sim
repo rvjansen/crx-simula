@@ -1,0 +1,14 @@
+begin
+ text t,a,b;
+ t :- blanks(9);
+ a :- t.sub(2,7);
+ b :- a.sub(2,4);
+ b.putint(123);
+ outtext("["); outtext(t); outtext("]"); outimage;
+ b :- copy("ABCD");
+ a := "hello"; outtext(t); outtext(b); outimage;
+ t :- copy("éêöà");
+ a :- t.sub(2,2);
+ a.putchar('ü');
+ outtext(t);outimage
+end

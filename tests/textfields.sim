@@ -1,0 +1,17 @@
+begin
+  class holder(s); text s; begin end;
+  ref(holder) h;
+  text array v(1:2);
+  text a,b;
+  a :- copy("ABC   ");
+  b :- a.strip;
+  h :- new holder(b);
+  h.s.putchar('x');
+  v(1) :- h.s;
+  v(2) :- v(1).sub(2,2);
+  v(2) := "y";
+  outtext(a); outtext(b); outint(h.s.pos,1); outimage;
+  h.s :- a.sub(2,3);
+  h.s := "qqq";
+  outtext(a); outtext(v(1)); outimage
+end

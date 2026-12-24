@@ -27,12 +27,16 @@ the output checks. Keep the initial baseline for historical comparison.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 69 originals match the expected output, 33 are rejected,
+local cREXX VM, 71 originals match the expected output, 31 are rejected,
 and eight have narrower checks. Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
 with IBM floating point.
 
+- `tokenize-a-string` stores SUB views in an object’s text array.
+  `determine-if-a-string-is-numeric` reads the last character of a SUB
+  view. Its output fixture uses `<U+008D>` for the character produced
+  by CHAR(9) under CP037.
 - `conways-game-of-life` checks five generations of a blinker and 30
   generations of a glider, with dead cells outside each grid.
 - In `array-concatenation` the comment before the second copy loop extends

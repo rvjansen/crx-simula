@@ -47,7 +47,7 @@ count-occurrences-of-a-substring.simula	passed	-
 create-a-two-dimensional-array-at-runtime.simula	passed	-
 day-of-the-week.simula	passed	-
 determinant-and-permanent.simula	passed	-
-determine-if-a-string-is-numeric.simula	rejected	Line 12: Type mismatch, expected C near [.]
+determine-if-a-string-is-numeric.simula	passed	-
 dining-philosophers.simula	passed	-
 dogs.simula	passed	-
 empty-program.simula	passed	-
@@ -104,7 +104,7 @@ string-length-2.simula	limited	Punctuation only. UTF-8 algorithm incompatible wi
 sum-multiples-of-3-and-5.simula	rejected	Line 22: Unknown identifier or unsupported construct near [SUMMULTIPLES]
 the-twelve-days-of-christmas.simula	passed	-
 tokenize-a-string-with-escaping.simula	passed	-
-tokenize-a-string.simula	rejected	Line 27: Expected := near [:-]
+tokenize-a-string.simula	passed	-
 vector-products.simula	passed	-
 village.simula	passed	-
 word-frequency.simula	rejected	Line 2: Expected BEGIN near [CIM]

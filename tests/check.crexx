@@ -106,6 +106,8 @@ fixture: procedure = .string expose refdata nl
   b = pos(nl || '@',refdata,a)
   data = substr(refdata,a,b-a-1)
   data = changestr('|' || nl || '|',data,nl)
+  /* EBCDIC CHAR(9) maps to U+008D under CP037. */
+  data = changestr('<U+008D>',data,'c28d'x)
   return changestr('<CR>',data,'0d'x)
 
 startcase: procedure expose testroot work label

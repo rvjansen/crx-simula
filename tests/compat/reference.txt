@@ -1685,6 +1685,28 @@
 |DETERMINANT ... :     -2.000000000E+00|
 |PERMANENT ..... :      1.000000000E+01|
 ||
+@determine-if-a-string-is-numeric
+|     0.000000000E+00|
+|    -3.141500000E+00|
+|     2.768000000E+31|
+|     5.000000000E+10|
+|     5.000000000E-01|
+|     5.000000000E+10|
+||
+|    NUMERIC "0"<U+008D><U+008D>     0.000000000E+00|
+|    NUMERIC "-3.1415"<U+008D>    -3.141500000E+00|
+|    NUMERIC "2.768&+31"<U+008D>     2.768000000E+31|
+|    NUMERIC ".5"<U+008D>     5.000000000E-01|
+|    NUMERIC "5&22"<U+008D>     5.000000000E+22|
+||
+|NOT NUMERIC ""|
+|NOT NUMERIC "5."|
+|NOT NUMERIC "5&"|
+|NOT NUMERIC "5&+"|
+|NOT NUMERIC "5.&"|
+|NOT NUMERIC "5.&-"|
+|NOT NUMERIC "5.&10"|
+||
 @dining-philosophers
 |PHILOSOPHER(ID=1, L=2, R=1)|
 |PHILOSOPHER(ID=2, L=3, R=2)|
@@ -3416,6 +3438,9 @@
 |Two turtle doves and|
 |A partridge in a pear tree.|
 ||
+||
+@tokenize-a-string
+|HELLO.HOW.ARE.YOU.TODAY.|
 ||
 @tokenize-a-string-with-escaping
 |INPUT: 'ONE^|UNO||THREE^^^^|FOUR^^^|^CUATRO|'|

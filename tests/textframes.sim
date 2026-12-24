@@ -1,0 +1,25 @@
+begin
+  text a,b,c,d;
+  procedure change(x); text x;
+  begin x.setpos(1); x.putchar('Z') end;
+  procedure private(x); value x; text x;
+  begin x.setpos(1); x.putchar('!') end;
+  a :- copy("abcdef");
+  b :- a.sub(2,4);
+  c :- b.sub(2,2);
+  d :- copy(b);
+  b.putchar('B');
+  a.setpos(4); a.putchar('D');
+  outtext(a); outtext(b); outtext(c); outtext(d); outimage;
+  outint(a.pos,1); outint(b.pos,1); outint(c.pos,1); outint(c.start,1);
+  if c == a.sub(3,2) then outchar('=');
+  if c =/= b then outchar('#');
+  if a.sub(7,0) == notext then outchar('0');
+  outimage;
+  change(c); private(b);
+  outtext(a); outtext(b); outimage;
+  a.sub(2,4) := a.sub(1,4);
+  outtext(a); outtext(b); outimage;
+  b.sub(2,2).putchar('X');
+  outtext(a); outimage
+end
