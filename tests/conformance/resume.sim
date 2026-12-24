@@ -1,0 +1,5 @@
+begin
+  class task; begin outtext("A"); detach; outtext("C") end;
+  ref(task) t;
+  t :- new task; outtext("B"); resume(t); outtext("D"); outimage
+end

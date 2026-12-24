@@ -1,0 +1,6 @@
+begin
+  integer i;
+  procedure twice(x); name x; integer x;
+  begin outint(x,1); i := 6; outint(x,1) end;
+  i := 2; twice(i+1); outimage
+end

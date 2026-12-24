@@ -1,0 +1,6 @@
+begin
+  text t;
+  t :- "A";
+  if notext < t and t < "AB" then outtext("ok");
+  outimage
+end

@@ -1,0 +1,8 @@
+simulation begin
+  process class job(i); integer i;
+  begin outint(i,1) end;
+  ref(job) a,b,c;
+  a :- new job(1); b :- new job(2); c :- new job(3);
+  activate a delay 1; activate b after a; activate c before a;
+  hold(2); outimage
+end

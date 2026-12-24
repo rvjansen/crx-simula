@@ -1,0 +1,3 @@
+begin
+  outtext("["); outint(7,3); outtext("]"); outimage
+end

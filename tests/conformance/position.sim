@@ -1,0 +1,5 @@
+begin
+  text t;
+  t :- copy("AB"); t.putchar('X');
+  outint(t.pos,1); outtext(t); outimage
+end

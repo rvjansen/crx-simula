@@ -1,0 +1,5 @@
+begin
+  class base; begin outtext("A"); inner; outtext("C") end;
+  base class child; begin outtext("B") end;
+  new child; outimage
+end

@@ -1,0 +1,3 @@
+begin
+  loop class loop; begin end
+end

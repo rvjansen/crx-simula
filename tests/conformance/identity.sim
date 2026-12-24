@@ -1,0 +1,10 @@
+begin
+  class item; begin end;
+  ref(item) a,b;
+  if a == b then outtext("1");
+  a :- new item; b :- a;
+  if a == b then outtext("2");
+  b :- new item;
+  if a =/= b then outtext("3");
+  outimage
+end

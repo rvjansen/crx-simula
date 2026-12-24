@@ -1,0 +1,20 @@
+prefix-cycle 25 reject Unknown identifier or unsupported construct
+inner 26 run ABC
+virtual 28 run 2
+membership 45 run 123
+text-order 45 run ok
+identity 46 run 123
+text-identity 46 run ok
+object-equality 46 reject Use == or =/= for object references
+assignment 50 reject Type mismatch
+inspect 62 run NA
+name 68 run 37
+resume 75 run ABCD
+jump 76 run 21
+empty 81 run ok
+position 81 run 2XB
+negative-blanks 81 trap SIGNAL OUT_OF_RANGE
+width 100 run [  7]
+links 119 run ok
+next 127 run ok
+ordering 130 run 312

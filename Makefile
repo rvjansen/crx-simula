@@ -1,4 +1,4 @@
-.PHONY: all test
+.PHONY: all test conformance
 all: build/simula.rxbin
 
 build/simula.rxbin: simula.crexx
@@ -13,8 +13,11 @@ build/%.rxbin: build/%.rxas
 	rxas $<
 
 .SECONDARY:
-test: build/simula.rxbin
+test: build/simula.rxbin conformance
 	sh tests/run.sh
+
+conformance: build/simula.rxbin build/check.rxbin
+	sh tests/check conformance
 
 build/check.rxbin: tests/check.crexx
 	mkdir -p build

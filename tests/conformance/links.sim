@@ -1,0 +1,8 @@
+simset begin
+  ref(head) h;
+  ref(link) a,b,c;
+  h :- new head; a :- new link; b :- new link; c :- new link;
+  a.into(h); b.follow(a); c.precede(b); c.out;
+  if a.suc == b and b.pred == a and c.suc == none then outtext("ok");
+  outimage
+end

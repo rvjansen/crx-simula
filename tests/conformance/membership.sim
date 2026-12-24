@@ -1,0 +1,11 @@
+begin
+  class base; begin end;
+  base class child; begin end;
+  ref(base) x;
+  if x in base then outtext("bad");
+  x :- new child;
+  if x in base then outtext("1");
+  if x is child then outtext("2");
+  if x is base then outtext("bad") else outtext("3");
+  outimage
+end

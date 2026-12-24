@@ -1,0 +1,5 @@
+begin
+  class item; begin end;
+  ref(item) a,b;
+  if a = b then outimage
+end

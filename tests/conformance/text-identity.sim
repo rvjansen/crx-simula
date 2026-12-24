@@ -1,0 +1,6 @@
+begin
+  text t,u;
+  t :- copy("AB"); u :- copy(t);
+  if t = u and t =/= u then outtext("ok");
+  outimage
+end

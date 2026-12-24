@@ -18,6 +18,7 @@ dispatch: procedure expose testroot work htab nl label refdata
   if left(testroot,12) <> 'build/check.' then call fail 'Use the tests/check launcher'
   call safename substr(testroot,13)
   if suite = 'compat' then call corpus
+  else if suite = 'conformance' then call conformance
   else if suite = 'cases' then call probes
   else if suite = 'seven' then call seven
   else if suite = 'precision' | suite = 'hercules' then call measure (suite = 'hercules')
@@ -143,6 +144,47 @@ compilecase: procedure expose work
   arg src = .string, flags = .string
   call must 'timeout 15 ./simc' flags src work || '/program.rxas'
   call assemble
+  return
+
+/* The page number is the one-based PDF index, including front matter. */
+conformance: procedure expose work nl label
+  root = 'tests/conformance/'
+  diagnostic = .string
+  manifest = root || 'manifest.txt'
+  total = 0
+  do while lines(manifest) > 0
+    row = linein(manifest)
+    key = word(row,1)
+    page = word(row,2)
+    outcome = word(row,3)
+    call startcase key
+    label = key 'CBL PDF page' page
+    if words(row) < 4 | verify(page,'0123456789') <> 0 then call fail 'Invalid manifest row'
+    prefix = key page outcome || ' '
+    if left(row,length(prefix)) \== prefix then call fail 'Invalid manifest spacing'
+    expected = substr(row,length(prefix)+1)
+    src = root || key || '.sim'
+    if outcome = 'reject' then do
+      log = work || '/diagnostic'
+      status = shell('timeout 15 ./simc' src work || '/program.rxas >' || log '2>&1')
+      diagnostic = readfile(log)
+      if status <> 1 | pos(expected,diagnostic) = 0 then call fail 'Expected rejection:' expected 'got status' status diagnostic
+    end
+    else do
+      call compilecase src,''
+      if outcome = 'run' then call equal execute('',0),expected || nl
+      else if outcome = 'trap' then do
+        call equal execute('',8),''
+        diagnostic = readfile(work || '/error')
+        if pos(expected,diagnostic) = 0 then call fail 'Expected VM signal' expected diagnostic
+      end
+      else call fail 'Unknown outcome' outcome
+    end
+    say 'PASS' label outcome
+    total = total+1
+  end
+  if total = 0 then call fail 'Empty conformance manifest'
+  say total 'Common Base Language checks passed'
   return
 
 probes: procedure expose testroot work nl label

@@ -101,6 +101,11 @@ sequence numbers. Extract the Simula source from JCL first.
 
 ## Compatibility testing
 
+Run `make conformance` for the [Common Base Language checks](tests/conformance/README.md).
+`make test` includes them. Both targets require GNU `timeout` or `gtimeout`
+(coreutils). Each case identifies its source page and checks the expected
+output, compile-time rejection or runtime error.
+
 Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 20 variants

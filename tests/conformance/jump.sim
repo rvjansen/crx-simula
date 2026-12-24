@@ -1,0 +1,10 @@
+begin
+  procedure p(i); integer i;
+  begin
+    procedure leavehere; goto done;
+    if i=1 then p(2);
+    leavehere; outtext("bad");
+    done: outint(i,1)
+  end;
+  p(1); outimage
+end

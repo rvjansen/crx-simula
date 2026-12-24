@@ -1,0 +1,8 @@
+simulation begin
+  process class job; begin end;
+  ref(job) a,b;
+  a :- new job; b :- new job;
+  activate a delay 2; activate b delay 1;
+  if current.nextev == b and b.nextev == a then outtext("ok");
+  outimage
+end

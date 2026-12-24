@@ -1,0 +1,4 @@
+begin
+  text t;
+  t :- blanks(-1)
+end

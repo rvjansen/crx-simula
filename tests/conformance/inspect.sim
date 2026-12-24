@@ -1,0 +1,9 @@
+begin
+  class base; begin end;
+  base class child; begin end;
+  ref(base) x;
+  inspect x do outtext("bad") otherwise outtext("N");
+  x :- new child;
+  inspect x when base do outtext("A") when child do outtext("bad");
+  outimage
+end

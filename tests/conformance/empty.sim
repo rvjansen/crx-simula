@@ -1,0 +1,6 @@
+begin
+  text t;
+  t :- blanks(0);
+  if t == notext then outtext("ok");
+  outimage
+end
