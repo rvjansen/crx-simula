@@ -1,0 +1,26 @@
+begin
+    real x;
+    while not lastitem do begin
+        x := inreal;
+        outfix(abs(x),7,16);
+        outint(sign(x),4);
+        outint(entier(x),6);
+        outfix(sin(x),7,16);
+        outfix(cos(x),7,16);
+        outfix(tan(x),7,16);
+        outfix(arctan(x),7,16);
+        outfix(sinh(x),7,16);
+        outfix(cosh(x),7,16);
+        outfix(tanh(x),7,16);
+        outfix(exp(x),7,16);
+        if x > 0 then begin
+            outfix(ln(x),7,16);
+            outfix(sqrt(x),7,16)
+        end;
+        if abs(x) <= 1 then begin
+            outfix(arcsin(x),7,16);
+            outfix(arccos(x),7,16)
+        end;
+        outimage
+    end
+end

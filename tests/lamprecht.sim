@@ -1,0 +1,24 @@
+begin
+    real x;
+    integer n,seed;
+    text s;
+    boolean a,b;
+    for a := false,true do for b := false,true do
+        begin
+            if a imp b then outtext("T") else outtext("F");
+            if a eqv b then outtext("T") else outtext("F")
+        end;
+    if false imp true eqv false then outtext("precedence error");
+    outimage;
+    for x := 1 step -.25 until 0 do outfix(x,2,5);
+    outimage;
+    s :- copy(" -23  .75&2,");
+    n := s.getint;
+    x := s.getreal;
+    outint(n,3); outfix(x,1,6); outchar(s.getchar); outimage;
+    if letter('Z') and letter('q') and digit('7') and not digit('x')
+        and not letter('[') then outtext("OK");
+    x := uniform(2,6,seed);
+    if seed <> 1220703125 or abs(x-3.13686837721616) > .000001 then outtext("seed error");
+    outfix(3&-2 + .5&&1,2,6); outimage
+end

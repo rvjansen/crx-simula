@@ -91,3 +91,7 @@ forced_error 'error' 'FORCED ERROR'
 forced_error 'error("1234567890123456789")' '1234567890123456789'
 echo 'PASS assembly ERROR diagnostics and return code'
 check tests/bookfeatures.sim ' -27'
+check tests/lamprecht.sim 'TTTFFFTT
+ 1.00 0.75 0.50 0.25 0.00
+-23  75.0,
+OK  5.03'

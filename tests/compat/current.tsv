@@ -1,13 +1,13 @@
 source	status	diagnostic
 100-doors.simula	passed	-
-15-puzzle-game.simula	rejected	Line 36: Unknown identifier or unsupported construct near [UNIFORM]
+15-puzzle-game.simula	assembled	Needs an output check
 24-game-solve.simula	rejected	Line 23: Expected parameter type near [LABEL]
 24-game.simula	rejected	Line 21: Expected parameter type near [LABEL]
 4-rings-or-4-squares-puzzle.simula	passed	-
 99-bottles-of-beer-1.simula	passed	-
 99-bottles-of-beer-2.simula	passed	-
 a+b.simula	passed	-
-abc-problem.simula	rejected	Line 87: Expected THEN near [EQV]
+abc-problem.simula	passed	-
 abstract-type-1.simula	rejected	Line 2: Expected BEGIN near [LISTVAL]
 abstract-type-2.simula	rejected	Line 2: Expected BEGIN near [HASHKEY]
 accumulator-factory.simula	passed	-
@@ -20,7 +20,7 @@ array-length-1.simula	passed	-
 array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
 arrays-1.simula	passed	-
 arrays-2.simula	passed	-
-average-loop-length.simula	rejected	Line 57: Unknown identifier or unsupported construct near [ABS]
+average-loop-length.simula	assembled	20 million trials exceed the normal test budget
 avl-tree-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
 avl-tree-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
 babbage-problem.simula	passed	-
@@ -46,7 +46,7 @@ count-in-octal.simula	assembled	Prints through MAXINT; see bounded card test
 count-occurrences-of-a-substring.simula	passed	-
 create-a-two-dimensional-array-at-runtime.simula	passed	-
 day-of-the-week.simula	passed	-
-determinant-and-permanent.simula	rejected	Line 68: Unknown identifier or unsupported construct near [INREAL]
+determinant-and-permanent.simula	passed	-
 determine-if-a-string-is-numeric.simula	rejected	Line 12: Type mismatch, expected C near [.]
 dining-philosophers.simula	passed	-
 dogs.simula	passed	-
@@ -70,7 +70,7 @@ loops-downward-for.simula	passed	-
 loops-for-with-a-specified-step.simula	passed	-
 loops-for.simula	passed	-
 loops-while.simula	passed	-
-mandelbrot-set.simula	rejected	Line 30: Unknown identifier or unsupported construct near [SQRT]
+mandelbrot-set.simula	rejected	Line 52: Unsupported file operation OUTTEXT near [(]
 multiplication-tables.simula	passed	-
 nested-function.simula	passed	-
 ordered-words.simula	rejected	Line 29: Unsupported file attribute LASTITEM near [DO]

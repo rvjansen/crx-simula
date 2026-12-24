@@ -18,6 +18,7 @@ test: build/simula.rxbin
 
 .PHONY: compat
 compat: build/simula.rxbin
+	python3 tests/numeric.py
 	python3 tests/compat/run.py
 
 .PHONY: seven

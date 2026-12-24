@@ -309,6 +309,7 @@ def array_growth():
 
 
 inputs = {
+    "determinant-and-permanent": "2\n1 2\n3 4\n",
     "dining-philosophers": "1\n",
     "string-length-1": "  A B   \n\nJanuary\r\nlast",
     "string-length-2": "!!!  \n +-=\n",
@@ -321,6 +322,10 @@ inputs = {
 }
 
 expected = {
+    "abc-problem": "".join(f"{word} => {answer} OK\n" for word, answer in zip(
+        ("A", "BARK", "BOOK", "TREAT", "COMMON", "SQUAD", "CONFUSE"), "TTFTFTT")),
+    "determinant-and-permanent": (
+        f"DETERMINANT ... : {1*4-2*3:20.9E}\nPERMANENT ..... : {1*4+2*3:20.9E}\n"),
     "arrays-2": array_growth(),
     "calendar": year_grid(),
     "village": village(),
@@ -486,6 +491,8 @@ def check(source, work, checks):
     subprocess.run(["rxas", "program"], cwd=work, timeout=10, check=True)
     if source.stem == "count-in-octal" and checks is expected:
         return "assembled", "Prints through MAXINT; see bounded card test"
+    if source.stem == "average-loop-length" and checks is expected:
+        return "assembled", "20 million trials exceed the normal test budget"
     if source.stem not in checks:
         return "assembled", "Needs an output check"
     actual = subprocess.run(["rxvm", "program.rxbin"], cwd=work, timeout=10,

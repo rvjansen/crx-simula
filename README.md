@@ -77,8 +77,13 @@ sequence numbers. Extract the Simula source from JCL first.
 Run `make compat` with Python 3.9 or later. The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 19 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 62 exact output matches for originals, up from 11 initially.
+include 64 exact output matches for originals, up from 11 initially.
 The complete report is regenerated as `build/compatibility.tsv`.
+
+The [Lamprecht compatibility review](doc/lamprecht-compatibility.md)
+covers the 1983 second edition, including the floating-point loop
+endpoint and remaining gaps. The tests use independent programs and
+require no copy of that book.
 
 Run `make seven` for the [Simula chapter of Seven Obscure Languages
 in Seven Weeks](tests/seven/README.md). It verifies the publisher's
@@ -91,7 +96,8 @@ archive and tests 20 programs using two class libraries. Try
   statements, WHILE, FOR lists, STEP/UNTIL, FOR/WHILE, labels, simple
   SWITCH declarations and GOTO within the current procedure.
 - INTEGER, REAL, BOOLEAN, CHARACTER and TEXT. Arithmetic includes MOD,
-  REM, MIN and MAX. Boolean AND and OR are eager. The explicit AND THEN
+  REM, MIN, MAX and the elementary mathematical functions. Boolean
+  AND, OR, IMP and EQV are eager. The explicit AND THEN
   and OR ELSE extensions short-circuit.
 - [Arrays](examples/array.sim) with dynamic, multidimensional bounds,
   runtime range checks, LOWERBOUND, UPPERBOUND and a limit of ten
@@ -119,12 +125,13 @@ archive and tests 20 programs using two class libraries. Try
   on the event list. The [village example](tests/compat/sources/village.simula)
   uses NORMAL and a FIFO queue to share one fishing rod.
 - Text operations include BLANKS, COPY, SUB, STRIP, LENGTH, SETPOS,
-  GETCHAR, PUTCHAR and PUTINT. Input includes ININT, LASTITEM, SYSIN.IMAGE
+  GETCHAR, GETINT, GETREAL, PUTCHAR and PUTINT. Input includes ININT,
+  INREAL, LASTITEM, SYSIN.IMAGE
   and INIMAGE. Output includes OUTINT, OUTFIX and OUTREAL. OUTTEXT and OUTCHAR
   write immediately and OUTIMAGE writes a newline.
 - CHARACTER comparisons, CHAR and RANK use IBM code page 037 for
   Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
-  modulus 2**32. A zero seed starts at one. DRAW and NEGEXP use the
+  modulus 2**32. A zero seed starts at one. DRAW, UNIFORM and NEGEXP use the
   same generator. CLOCKTIME returns seconds since local midnight.
 - Sequential INFILE and OUTFILE support OPEN, CLOSE, character I/O
   and line images. INBYTEFILE and OUTBYTEFILE support byte copying.

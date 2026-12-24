@@ -106,6 +106,7 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
   if inputused then call inputruntime
   if realused then call realruntime
   if normalused then call normalruntime
+  if wordpos('#TRIG',libraryused) > 0 then call trigruntime
   if system <> '' then call setruntime
   if system = 'SIMULATION' then call eventruntime
   if bodies <> '' | driveused | system = 'SIMULATION' then call driveruntime
@@ -160,12 +161,13 @@ scan: procedure expose src idx tok kind ln tokenstart
       iterate
     end
     if kind = 'ID' then return
-    if pos(ch,digits) > 0 then do
+    if pos(ch,digits) > 0 | (ch = '.' & pos(substr(src,idx,1),digits) > 0) then do
       kind = 'I'
+      if ch = '.' then kind = 'F'
       do while pos(substr(src,idx,1),digits) > 0
         idx = idx+1
       end
-      if substr(src,idx,1) = '.' then do
+      if ch <> '.' & substr(src,idx,1) = '.' then do
         kind = 'F'
         idx = idx+1
         do while pos(substr(src,idx,1),digits) > 0
@@ -173,6 +175,20 @@ scan: procedure expose src idx tok kind ln tokenstart
         end
       end
       tok = substr(src,start,idx-start)
+      if ch = '.' then tok = '0' || tok
+      if substr(src,idx,1) = '&' then do
+        idx = idx+1
+        if substr(src,idx,1) = '&' then idx = idx+1
+        expstart = idx
+        if pos(substr(src,idx,1),'+-') > 0 then idx = idx+1
+        if pos(substr(src,idx,1),digits) = 0 then call fail 'Expected exponent'
+        do while pos(substr(src,idx,1),digits) > 0
+          idx = idx+1
+        end
+        if kind = 'I' then tok = tok || '.0'
+        tok = tok || 'E' || substr(src,expstart,idx-expstart)
+        kind = 'F'
+      end
       return
     end
     if ch = '"' | ch = "'" then do
@@ -618,13 +634,13 @@ expression: procedure = .string expose tok kind
     sign = tok
     call scan
     if sign = 'NOT' then do
-      x = expression(3)
+      x = expression(5)
       call checktype x,'B'
       lhs = fresh('B')
       call emit 'not' reg(lhs) || ',' || reg(x)
     end
     else do
-      x = expression(6)
+      x = expression(8)
       t = left(x,1)
       if t <> 'I' & t <> 'F' then call fail 'Expected number'
       lhs = x
@@ -648,6 +664,7 @@ expression: procedure = .string expose tok kind
   else if tok = 'SYSIN' then lhs = sysimage()
   else if tok = 'INCHAR' then lhs = inputchar()
   else if tok = 'ENTIER' then lhs = entier()
+  else if mathfn(tok) then lhs = mathvalue()
   else if tok = 'CLOCKTIME' then do
     call scan
     lhs = fresh('F')
@@ -656,7 +673,7 @@ expression: procedure = .string expose tok kind
     call emit 'itof' reg(lhs) || ',' || micros
     call emit 'fdiv' reg(lhs) || ',' || reg(lhs) || ',1000000.0'
   end
-  else if tok = 'ININT' | tok = 'LASTITEM' then lhs = readitem()
+  else if tok = 'INREAL' | tok = 'ININT' | tok = 'LASTITEM' then lhs = readitem()
   else if tok = 'MAX' | tok = 'MIN' then lhs = extremum()
   else if libraryentry(tok) then lhs = libraryvalue()
   else if tok = 'MAXINT' then do
@@ -664,8 +681,9 @@ expression: procedure = .string expose tok kind
     call emit 'load' reg(lhs) || ',2147483647'
     call scan
   end
+  else if tok = 'LETTER' | tok = 'DIGIT' then lhs = chartest()
   else if tok = 'CHAR' | tok = 'RANK' then lhs = characterfn()
-  else if tok = 'NEGEXP' | tok = 'DRAW' then lhs = distribution()
+  else if tok = 'UNIFORM' | tok = 'NEGEXP' | tok = 'DRAW' then lhs = distribution()
   else if tok = 'NORMAL' then lhs = drawnormal()
   else if tok = 'RANDINT' then lhs = drawint()
   else if wordpos(tok,'BLANKS COPY UPCASE LOWCASE') > 0 then lhs = newtext()
@@ -709,7 +727,7 @@ expression: procedure = .string expose tok kind
   end
   do forever
     if left(lhs,1) = 'R' then lhs = refpath(lhs)
-    if left(lhs,1) = 'R' & (tok = 'IS' | tok = 'IN') & minimum <= 3 then do
+    if left(lhs,1) = 'R' & (tok = 'IS' | tok = 'IN') & minimum <= 5 then do
       relation = tok
       call scan
       qualifier = lookup()
@@ -717,11 +735,11 @@ expression: procedure = .string expose tok kind
       lhs = membership(lhs,qualifier,relation)
     end
     if left(lhs,1) = 'S' & tok = '.' then lhs = textquery(lhs)
-    n = wordpos(tok,'OR AND = <> == < <= > >= + - * // / ** & =/=')
+    n = wordpos(tok,'OR AND = <> == < <= > >= + - * // / ** & =/= IMP EQV')
     if n = 0 then leave
-    prec = substr('12333333344555643',n,1) + 0
+    prec = substr('3455555556677786521',n,1) + 0
     if prec < minimum then leave
-    op = word('or and eq ne eq lt lte gt gte add sub mult div div pow concat ne',n)
+    op = word('or and eq ne eq lt lte gt gte add sub mult div div pow concat ne imp eqv',n)
     call scan
     skip = ''
     if (n = 1 & tok = 'ELSE') | (n = 2 & tok = 'THEN') then do
@@ -747,6 +765,15 @@ expression: procedure = .string expose tok kind
       iterate
     end
     if t = 'R' then call fail 'Use == or =/= for object references'
+    if n >= 18 then do
+      call checktype lhs,'B'
+      call checktype rhs,'B'
+      dest = fresh('B')
+      if op = 'imp' then call emit 'ilte' reg(dest) || ',' || reg(lhs) || ',' || reg(rhs)
+      else call emit 'ieq' reg(dest) || ',' || reg(lhs) || ',' || reg(rhs)
+      lhs = dest
+      iterate
+    end
     if n <= 2 then do
       call checktype lhs,'B'
       call checktype rhs,'B'
@@ -1054,28 +1081,32 @@ forloop: procedure expose tok
     call checktype start,t
     call emit 'copy' reg(v) || ',' || reg(start)
     if tok = 'STEP' then do
-      call checktype v,'I'
+      if t <> 'I' & t <> 'F' then call fail 'Expected numeric loop variable'
+      zero = '0'
+      if t = 'F' then zero = '0.0'
       call scan
       testlabel = fresh('L')
       down = fresh('L')
       joinlabel = fresh('L')
       call emit testlabel || ':'
       delta = expression(1)
-      call checktype delta,'I'
+      if t = 'F' then delta = promote(delta)
+      call checktype delta,t
       call need 'UNTIL'
       bound = expression(1)
-      call checktype bound,'I'
-      call emit 'ilt' flag || ',' || reg(delta) || ',0'
+      if t = 'F' then bound = promote(bound)
+      call checktype bound,t
+      call emit lower(t) || 'lt' flag || ',' || reg(delta) || ',' || zero
       call emit 'brt' down || ',' || flag
-      call emit 'ilte' flag || ',' || reg(v) || ',' || reg(bound)
+      call emit lower(t) || 'lte' flag || ',' || reg(v) || ',' || reg(bound)
       call emit 'br' joinlabel
       call emit down || ':'
-      call emit 'igte' flag || ',' || reg(v) || ',' || reg(bound)
+      call emit lower(t) || 'gte' flag || ',' || reg(v) || ',' || reg(bound)
       call emit joinlabel || ':'
       call emit 'brf' following || ',' || flag
       call emit 'br' bodylabel
       call emit resume || ':'
-      call emit 'iadd' reg(v) || ',' || reg(v) || ',' || reg(delta)
+      call emit lower(t) || 'add' reg(v) || ',' || reg(v) || ',' || reg(delta)
       call emit 'br' testlabel
     end
     else if tok = 'WHILE' then do
@@ -1936,16 +1967,50 @@ newtext: procedure = .string expose tok
   call textframe item
   return item
 
-textquery: procedure = .string expose tok
+chartest: procedure = .string expose tok
+  fn = tok
+  call scan
+  call need '('
+  c = expression(1)
+  call checktype c,'C'
+  call need ')'
+  result = fresh('B')
+  r = reg(result)
+  point = reg(fresh('I'))
+  flag = reg(fresh('B'))
+  call emit 'load' point || ',0'
+  call emit 'strchar' point || ',' || reg(c) || ',' || point
+  if fn = 'DIGIT' then do
+    call emit 'igte' r || ',' || point || ',48'
+    call emit 'ilte' flag || ',' || point || ',57'
+  end
+  else do
+    call emit 'ior' point || ',' || point || ',32'
+    call emit 'igte' r || ',' || point || ',97'
+    call emit 'ilte' flag || ',' || point || ',122'
+  end
+  call emit 'and' r || ',' || r || ',' || flag
+  return result
+
+textquery: procedure = .string expose tok inputused
   arg item = .string
   r = reg(item)
   call need '.'
   fn = tok
-  if wordpos(fn,'LENGTH SUB GETCHAR MORE POS START STRIP') = 0 then call fail 'Unknown text attribute'
+  if wordpos(fn,'LENGTH SUB GETCHAR MORE POS START STRIP GETINT GETREAL') = 0 then call fail 'Unknown text attribute'
   call scan
   n = fresh('I')
   call emit 'strlen' reg(n) || ',' || r
   if fn = 'LENGTH' then return n
+  if fn = 'GETINT' | fn = 'GETREAL' then do
+    inputused = 1
+    posreg = reg(fresh('I'))
+    call emit 'attrlink' posreg || ',' || r || ',1'
+    number = fresh('I')
+    if fn = 'GETREAL' then number = fresh('F')
+    call emit 'call2' reg(number) || ',in' || lower(substr(fn,4)) || '(),' || r || ',' || posreg
+    return number
+  end
   if fn = 'STRIP' then return striptext(r,n)
   if fn = 'START' then do
     call emit 'load' reg(n) || ',1'
@@ -2111,8 +2176,13 @@ readitem: procedure = .string expose tok inputused
   item = fresh('B')
   call emit 'call' reg(item) || ',lastitem()'
   if fn = 'LASTITEM' then return item
+  if fn = 'INREAL' then do
+    realitem = fresh('F')
+    call emit 'call2' reg(realitem) || ',inreal(),g6,g7'
+    return realitem
+  end
   item = fresh('I')
-  call emit 'call' reg(item) || ',inint()'
+  call emit 'call2' reg(item) || ',inint(),g6,g7'
   return item
 
 inimage: procedure expose inputused
@@ -2213,30 +2283,117 @@ inputruntime: procedure
   say ' br scanblank'
   say 'scanend:'
   say ' ret g3'
-  say 'inint() .locals=6'
-  say ' brt invalidint,g3'
+  /* Read one numeric field without consuming its delimiter. A bare
+     exponent marker has an implied mantissa of one. */
+  say 'inreal() .locals=10'
+  say ' strlen r7,a1'
+  say 'inrealspace:'
+  say ' igte r9,a2,r7'
+  say ' brt badreal,r9'
+  say ' strchar r8,a1,a2'
+  say ' igt r9,r8,32'
+  say ' brt inrealready,r9'
+  say ' iadd a2,a2,1'
+  say ' br inrealspace'
+  say 'inrealready:'
+  say ' load r1,""'
+  say ' load r2,0'
+  say ' load r3,0'
+  say ' load r4,0'
+  say 'realstart:'
+  say ' ieq r5,r8,43'
+  say ' ieq r6,r8,45'
+  say ' or r5,r5,r6'
+  say ' brt realappend,r5'
+  say 'realdigit:'
+  say ' ilt r5,r8,48'
+  say ' brt realmark,r5'
+  say ' igt r5,r8,57'
+  say ' brt realmark,r5'
+  say ' load r2,1'
+  say 'realappend:'
+  say ' appendchar r1,r8'
+  say ' iadd a2,a2,1'
+  say ' igte r5,a2,r7'
+  say ' brt realend,r5'
+  say ' strchar r8,a1,a2'
+  say ' br realdigit'
+  say 'realmark:'
+  say ' brt realend,r4'
+  say ' ine r5,r8,46'
+  say ' brt realexponent,r5'
+  say ' brt realend,r3'
+  say ' load r3,1'
+  say ' load r2,0'
+  say ' br realappend'
+  say 'realexponent:'
+  say ' ieq r5,r8,38'
+  say ' brt realpower,r5'
+  say ' ieq r5,r8,69'
+  say ' brt realpower,r5'
+  say ' ine r5,r8,101'
+  say ' brt realend,r5'
+  say 'realpower:'
+  say ' brt realexpdigit,r2'
+  say ' brt badreal,r3'
+  say ' load r6,49'
+  say ' appendchar r1,r6'
+  say 'realexpdigit:'
+  say ' load r4,1'
+  say ' load r2,0'
+  say ' load r6,69'
+  say ' appendchar r1,r6'
+  say ' iadd a2,a2,1'
+  say ' igte r5,a2,r7'
+  say ' brt badreal,r5'
+  say ' strchar r8,a1,a2'
+  say ' ine r5,r8,38'
+  say ' brt realstart,r5'
+  say ' iadd a2,a2,1'
+  say ' igte r5,a2,r7'
+  say ' brt badreal,r5'
+  say ' strchar r8,a1,a2'
+  say ' br realstart'
+  say 'realend:'
+  say ' brf badreal,r2'
+  say ' stof r1'
+  say ' ret r1'
+  say 'badreal:'
+  say ' say "Invalid real input"'
+  say ' exit 1'
+  say 'inint() .locals=10'
+  say ' strlen r7,a1'
+  say 'inintspace:'
+  say ' igte r9,a2,r7'
+  say ' brt invalidint,r9'
+  say ' strchar r8,a1,a2'
+  say ' igt r9,r8,32'
+  say ' brt inintready,r9'
+  say ' iadd a2,a2,1'
+  say ' br inintspace'
+  say 'inintready:'
   say ' load r1,0'
-  say ' ieq r2,g2,45'
-  say ' ieq r3,g2,43'
+  say ' ieq r2,r8,45'
+  say ' ieq r3,r8,43'
   say ' or r3,r3,r2'
   say ' brf firstdigit,r3'
-  say ' iadd g7,g7,1'
-  say ' igte r4,g7,g8'
+  say ' iadd a2,a2,1'
+  say ' igte r4,a2,r7'
   say ' brt invalidint,r4'
-  say ' strchar g2,g6,g7'
+  say ' strchar r8,a1,a2'
   say 'firstdigit:'
-  say ' ichkrng g2,48,57'
+  say ' ichkrng r8,48,57'
   say 'nextdigit:'
   say ' imult r1,r1,10'
-  say ' isub r3,g2,48'
+  say ' isub r3,r8,48'
   say ' iadd r1,r1,r3'
-  say ' iadd g7,g7,1'
-  say ' igte r4,g7,g8'
+  say ' iadd a2,a2,1'
+  say ' igte r4,a2,r7'
   say ' brt intdone,r4'
-  say ' strchar g2,g6,g7'
-  say ' ilt r3,g2,48'
+  say ' strchar r8,a1,a2'
+  say ' ilt r3,r8,48'
   say ' brt intdone,r3'
-  say ' ilte r3,g2,57'
+  say ' ilte r3,r8,57'
   say ' brt nextdigit,r3'
   say 'intdone:'
   say ' brf intreturn,r2'
@@ -2250,13 +2407,7 @@ inputruntime: procedure
 
 /* 360/370 Programmer's Guide, Random drawing procedures.
    Retain the unsigned state in a VM integer. Use 1 for a zero seed. */
-drawint: procedure = .string
-  call need 'RANDINT'
-  call need '('
-  a = expression(1)
-  call need ','
-  b = expression(1)
-  call need ','
+seedvariable: procedure = .string
   seed = lookup()
   if left(seed,1) = 'Z' then do
     owner = substr(seed,2,pos('#',seed)-2)
@@ -2265,6 +2416,18 @@ drawint: procedure = .string
     seed = fresh('I')
     call emit 'attrlink' reg(seed) || ',' || reg(field) || ',' || owner
   end
+  if left(seed,1) = 'N' then seed = evaluateactual(seed,1)
+  call checktype seed,'I'
+  return seed
+
+drawint: procedure = .string
+  call need 'RANDINT'
+  call need '('
+  a = expression(1)
+  call need ','
+  b = expression(1)
+  call need ','
+  seed = seedvariable()
   call need ')'
   call checktype a,'I'
   call checktype b,'I'
@@ -3500,11 +3663,22 @@ distribution: procedure = .string expose tok normalused
   call need '('
   param = promote(expression(1))
   call need ','
-  seed = lookup()
-  call checktype seed,'I'
+  high = ''
+  if fn = 'UNIFORM' then do
+    high = promote(expression(1))
+    call need ','
+  end
+  seed = seedvariable()
   call need ')'
   u = fresh('F')
   call emit 'call1' reg(u) || ',uniformdraw(),' || reg(seed)
+  if fn = 'UNIFORM' then do
+    span = reg(fresh('F'))
+    call emit 'fsub' span || ',' || reg(high) || ',' || reg(param)
+    call emit 'fmult' reg(u) || ',' || reg(u) || ',' || span
+    call emit 'fadd' reg(u) || ',' || reg(u) || ',' || reg(param)
+    return u
+  end
   if fn = 'DRAW' then do
     result = fresh('B')
     call emit 'flt' reg(result) || ',' || reg(u) || ',' || reg(param)
@@ -3522,8 +3696,7 @@ drawnormal: procedure = .string expose normalused
   call need ','
   deviation = promote(expression(1))
   call need ','
-  seed = lookup()
-  call checktype seed,'I'
+  seed = seedvariable()
   call need ')'
   item = fresh('F')
   call emit 'call3' reg(item) || ',normal(),' || reg(mean) || ',' || reg(deviation) || ',' || reg(seed)
@@ -3568,6 +3741,14 @@ normalruntime: procedure
   say 'neglog() .locals=12'
   say ' copy r6,a1'
   say ' load r7,0.0'
+  say ' fgt r5,r6,0.0'
+  say ' ichkrng r5,1,1'
+  say 'loglarge:'
+  say ' flte r5,r6,1.0'
+  say ' brt logrange,r5'
+  say ' fmult r6,r6,0.5'
+  say ' fadd r7,r7,0.6931471805599453'
+  say ' br loglarge'
   say 'logrange:'
   say ' fgte r5,r6,0.5'
   say ' brt logseries,r5'
@@ -4100,4 +4281,177 @@ filestatement: procedure
     return
   end
   call fail 'Unsupported file operation' attr
+  return
+
+mathfn: procedure = .boolean expose names
+  arg name = .string
+  if wordpos(name,names) > 0 then return 0
+  return wordpos(name,'ABS SIGN SQRT LN EXP SIN COS TAN ARCTAN ARCSIN ARCCOS SINH COSH TANH') > 0
+
+mathvalue: procedure = .string expose tok normalused libraryused
+  fn = tok
+  call scan
+  call need '('
+  x = expression(1)
+  call need ')'
+  typ = left(x,1)
+  if typ <> 'I' & typ <> 'F' then call fail 'Expected numeric argument'
+  flag = reg(fresh('B'))
+  if fn = 'ABS' | fn = 'SIGN' then do
+    zero = '0'
+    if typ = 'F' then zero = '0.0'
+    call emit lower(typ) || 'lt' flag || ',' || reg(x) || ',' || zero
+    if fn = 'SIGN' then do
+      signum = fresh('I')
+      call emit lower(typ) || 'gt' reg(signum) || ',' || reg(x) || ',' || zero
+      call emit 'isub' reg(signum) || ',' || reg(signum) || ',' || flag
+      return signum
+    end
+    magnitude = fresh(typ)
+    done = fresh('L')
+    call emit 'copy' reg(magnitude) || ',' || reg(x)
+    call emit 'brf' done || ',' || flag
+    call emit lower(typ) || 'sub' reg(magnitude) || ',' || zero || ',' || reg(x)
+    call emit done || ':'
+    return magnitude
+  end
+  v = reg(promote(x))
+  result = fresh('F')
+  r = reg(result)
+  if fn = 'SQRT' then do
+    call emit 'fgte' flag || ',' || v || ',0.0'
+    call emit 'ichkrng' flag || ',1,1'
+    call emit 'fpow' r || ',' || v || ',0.5'
+  end
+  else if fn = 'LN' then do
+    normalused = 1
+    call emit 'call1' r || ',neglog(),' || v
+    call emit 'fsub' r || ',0.0,' || r
+  end
+  else if wordpos(fn,'EXP SINH COSH TANH') > 0 then do
+    if fn = 'TANH' then do
+      call emit 'flt' flag || ',' || v || ',0.0'
+      posarg = fresh('L')
+      call emit 'copy' r || ',' || v
+      call emit 'brf' posarg || ',' || flag
+      call emit 'fsub' r || ',0.0,' || v
+      call emit posarg || ':'
+      call emit 'fmult' r || ',' || r || ',-2.0'
+      call emit 'fpow' r || ',2.718281828459045,' || r
+      denom = reg(fresh('F'))
+      call emit 'fadd' denom || ',' || r || ',1.0'
+      call emit 'fsub' r || ',1.0,' || r
+      call emit 'fdiv' r || ',' || r || ',' || denom
+      positive = fresh('L')
+      call emit 'brf' positive || ',' || flag
+      call emit 'fsub' r || ',0.0,' || r
+      call emit positive || ':'
+    end
+    else do
+      call emit 'fpow' r || ',2.718281828459045,' || v
+      if fn <> 'EXP' then do
+        inverse = reg(fresh('F'))
+        call emit 'fdiv' inverse || ',1.0,' || r
+        if fn = 'SINH' then call emit 'fsub' r || ',' || r || ',' || inverse
+        else call emit 'fadd' r || ',' || r || ',' || inverse
+        call emit 'fmult' r || ',' || r || ',0.5'
+      end
+    end
+  end
+  else do
+    if wordpos('#TRIG',libraryused) = 0 then libraryused = libraryused '#TRIG'
+    if fn = 'ARCTAN' then call emit 'call1' r || ',arctangent(),' || v
+    else if fn = 'ARCSIN' | fn = 'ARCCOS' then do
+      call emit 'call1' r || ',arcsine(),' || v
+      if fn = 'ARCCOS' then call emit 'fsub' r || ',1.5707963267948966,' || r
+    end
+    else do
+      if fn <> 'COS' then call emit 'call1' r || ',sine(),' || v
+      if fn <> 'SIN' then do
+        cosine = reg(fresh('F'))
+        call emit 'fadd' cosine || ',' || v || ',1.5707963267948966'
+        call emit 'call1' cosine || ',sine(),' || cosine
+        if fn = 'COS' then call emit 'copy' r || ',' || cosine
+        else call emit 'fdiv' r || ',' || r || ',' || cosine
+      end
+    end
+  end
+  return result
+
+/* Reduce sine to [-pi,pi]. For atan use reciprocal symmetry and two
+   half-angle reductions so the alternating series converges rapidly. */
+trigruntime: procedure
+  say 'sine() .locals=8'
+  say ' fmod r1,a1,6.283185307179586'
+  say ' fgt r2,r1,3.141592653589793'
+  say ' brf sinlower,r2'
+  say ' fsub r1,r1,6.283185307179586'
+  say 'sinlower:'
+  say ' flt r2,r1,-3.141592653589793'
+  say ' brf sinstart,r2'
+  say ' fadd r1,r1,6.283185307179586'
+  say 'sinstart:'
+  say ' fmult r2,r1,r1'
+  say ' fsub r2,0.0,r2'
+  say ' copy r3,r1'
+  say ' load r4,2.0'
+  say 'sinterm:'
+  say ' fmult r3,r3,r2'
+  say ' fdiv r3,r3,r4'
+  say ' fadd r4,r4,1.0'
+  say ' fdiv r3,r3,r4'
+  say ' fadd r1,r1,r3'
+  say ' fadd r4,r4,1.0'
+  say ' flt r5,r4,32.0'
+  say ' brt sinterm,r5'
+  say ' ret r1'
+  say 'arcsine() .locals=6'
+  say ' fmult r1,a1,a1'
+  say ' flte r2,r1,1.0'
+  say ' ichkrng r2,1,1'
+  say ' fsub r1,1.0,r1'
+  say ' fpow r1,r1,0.5'
+  say ' fadd r1,r1,1.0'
+  say ' fdiv r1,a1,r1'
+  say ' call1 r3,arctangent(),r1'
+  say ' fmult r3,r3,2.0'
+  say ' ret r3'
+  say 'arctangent() .locals=11'
+  say ' copy r1,a1'
+  say ' flt r2,r1,0.0'
+  say ' brf atanpositive,r2'
+  say ' fsub r1,0.0,r1'
+  say 'atanpositive:'
+  say ' fgt r3,r1,1.0'
+  say ' brf atanunit,r3'
+  say ' fdiv r1,1.0,r1'
+  say 'atanunit:'
+  say ' load r4,2'
+  say 'atanhalve:'
+  say ' fmult r5,r1,r1'
+  say ' fadd r5,r5,1.0'
+  say ' fpow r5,r5,0.5'
+  say ' fadd r5,r5,1.0'
+  say ' fdiv r1,r1,r5'
+  say ' isub r4,r4,1'
+  say ' brt atanhalve,r4'
+  say ' fmult r5,r1,r1'
+  say ' fsub r5,0.0,r5'
+  say ' copy r6,r1'
+  say ' load r7,3.0'
+  say 'atanterm:'
+  say ' fmult r6,r6,r5'
+  say ' fdiv r8,r6,r7'
+  say ' fadd r1,r1,r8'
+  say ' fadd r7,r7,2.0'
+  say ' flt r9,r7,29.0'
+  say ' brt atanterm,r9'
+  say ' fmult r1,r1,4.0'
+  say ' brf atansign,r3'
+  say ' fsub r1,1.5707963267948966,r1'
+  say 'atansign:'
+  say ' brf atandone,r2'
+  say ' fsub r1,0.0,r1'
+  say 'atandone:'
+  say ' ret r1'
   return
