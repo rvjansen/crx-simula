@@ -105,7 +105,7 @@ Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 20 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 73 exact output matches for originals and three separately built
+include 74 exact output matches for originals and three separately built
 class images, up from 11 exact matches initially.
 The complete report is regenerated as `build/compatibility.tsv`.
 
@@ -165,6 +165,11 @@ archive and tests 20 programs using two class libraries. Try
   overrides declared later in the same block. [Reference expressions](tests/qualification.sim)
   support IF with NONE or a common prefix class, chained method calls,
   QUA, IS, IN and THIS in nested INSPECT statements.
+- [Procedure-local classes](tests/localclass.sim) capture the declaring
+  invocation’s variables. A local method can call a sibling procedure
+  through [virtual dispatch](tests/localvirtual.sim). A [nested class](tests/nestedclass.sim)
+  can access its enclosing object’s fields. [DETACH and RESUME](tests/localresume.sim)
+  keep the connection to a live declaring procedure.
 - [SIMSET](tests/sets.sim) provides HEAD and LINK with INTO, OUT, FOLLOW,
   PRECEDE, CLEAR, SUC, PRED, FIRST, LAST, EMPTY and CARDINAL.
 - [Coroutines](tests/compat/sources/sieve-of-eratosthenes-2.simula)
@@ -234,9 +239,10 @@ For callbacks without an IS profile the compiler infers scalar argument
 types at each call and checks the signature at runtime. Use an IS profile
 for array or NAME arguments. Label actuals currently require a label
 identifier, and switch actuals require a named switch. Virtual dispatch
-uses the classes visible in the declaration block. Classes local to a
-procedure remain unsupported. Suspended activations use VM storage and resume through their
-original call sites. Full IBM coroutine sequencing and nonlocal jumps
+uses the classes visible in the declaration block. Local objects that
+outlive their declaring procedure and prefixed classes nested directly
+inside another class remain unsupported. Suspended activations use VM
+storage and resume through their original call sites. Full IBM coroutine sequencing and nonlocal jumps
 across suspended frames remain unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
 Labels are resolved at procedure scope.

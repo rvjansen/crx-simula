@@ -1,0 +1,18 @@
+begin
+  class container(n); integer n;
+  begin
+    class counter(step); integer step;
+    begin
+      procedure bump; n := n+step;
+      n := n+1
+    end;
+    ref(counter) c;
+    procedure tick; c.bump;
+    c :- new counter(3)
+  end;
+  ref(container) a,b;
+  a :- new container(10);
+  b :- new container(20);
+  a.tick; b.tick; a.tick;
+  outint(a.n,3); outint(b.n,3); outimage
+end

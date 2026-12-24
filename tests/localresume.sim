@@ -1,0 +1,17 @@
+begin
+  procedure exercise(n); integer n;
+  begin
+    class worker;
+    begin
+      n := n+1;
+      detach;
+      n := n+2
+    end;
+    ref(worker) w;
+    w :- new worker;
+    outint(n,2);
+    resume(w);
+    outint(n,2)
+  end;
+  exercise(3); outimage
+end

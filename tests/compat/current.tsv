@@ -12,7 +12,7 @@ abstract-type-1.simula	rejected	Line 2: Expected BEGIN near [LISTVAL]
 abstract-type-2.simula	rejected	Line 2: Expected BEGIN near [HASHKEY]
 accumulator-factory.simula	passed	-
 ackermann-function.simula	passed	-
-anagrams-deranged-anagrams.simula	rejected	Line 7: Unknown identifier or unsupported construct near [CLASS]
+anagrams-deranged-anagrams.simula	passed	-
 anagrams.simula	rejected	Line 2: Expected BEGIN near [CIM]
 apply-a-callback-to-an-array.simula	passed	-
 array-concatenation.simula	passed	-
@@ -79,7 +79,7 @@ perfect-numbers.simula	rejected	Line 1: Expected BEGIN near [BOOLEAN]
 pi-1.simula	module	bignum.smi
 pi-2.simula	assembled	Unbounded digit generator
 power-set.simula	passed	-
-prime-decomposition.simula	rejected	Line 7: Unknown identifier or unsupported construct near [CLASS]
+prime-decomposition.simula	assembled	Large input, see bounded factorization check
 primes---allocate-descendants-to-their-ancestors.simula	rejected	Line 161: Duplicate declaration near [LIST_OF_REAL]
 program-termination.simula	rejected	Line 1: Expected BEGIN near [IF]
 rain.simula	rejected	Line 2: Expected ; near [:]
@@ -87,7 +87,7 @@ reverse-a-string.simula	passed	-
 roman-numerals-decode.simula	passed	-
 roman-numerals-encode.simula	passed	-
 rot-13.simula	rejected	Line 1: Expected BEGIN near [TEXT]
-runtime-evaluation-in-an-environment.simula	rejected	Line 6: Unknown identifier or unsupported construct near [CLASS]
+runtime-evaluation-in-an-environment.simula	limited	ASCII SPACE assumption, see EBCDIC smoke test
 safe-primes-and-unsafe-primes.simula	assembled	Needs an output check
 set.simula	rejected	Line 7: Unknown identifier or unsupported construct near [ELEMENT]
 short-circuit-evaluation.simula	passed	-

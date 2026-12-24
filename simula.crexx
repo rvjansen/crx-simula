@@ -67,7 +67,7 @@ compile: procedure expose objectname objects linked objectoptions unit libdir pr
   ln = 1
   code = ''
   count = 1
-  globals = 79
+  globals = 81
   textused = 0
   thunkexit = ''
   callbacks = ''
@@ -163,7 +163,7 @@ compile: procedure expose objectname objects linked objectoptions unit libdir pr
     if exports = '' then call fail 'No module exports'
     if objectname <> '' then do
       if words(exports) <> 1 | linked <> '' then call fail 'Compile one external procedure at a time'
-      if globals <> 79 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if globals <> 81 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
       if inputused then objectoptions = objectoptions 'INPUT'
       if realused then objectoptions = objectoptions 'REAL'
       if normalused then objectoptions = objectoptions 'NORMAL'
@@ -632,11 +632,10 @@ reg: procedure = .string
   if substr(raw,2,1) = 'g' then return substr(raw,2)
   return 'r' || substr(raw,2)
 
-storage: procedure = .string expose current globals
+storage: procedure = .string expose current
   arg t = .string
   if current <> '' then return fresh(t)
-  globals = globals+1
-  return t || 'g' || (globals-1)
+  return classstorage(t)
 
 checktype: procedure
   arg item = .string, typ = .string
@@ -1013,8 +1012,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       else call fail 'Expected external class or procedure' exported
     end
   end
-  if classes <> '' then call classbodies classes
-  if pending <> '' then call compilepending pending
+  if classes <> '' | pending <> '' then call compilepending pending,classes
   do while tok <> 'END'
     if tok <> ';' then call statement
     if tok <> 'END' then call need ';'
@@ -1631,12 +1629,14 @@ forloop: procedure expose tok
     owner = substr(v,2,pos('#',v)-2)
     field = substr(v,pos('#',v)+1)
     v = fresh(left(field,1))
+    if left(v,1) = 'R' then v = v || ':' || refclass(field)
     call emit 'attrlink' reg(v) || ',' || reg(field) || ',' || owner
   end
   if left(v,1) = 'N' then v = evaluateactual(v,1)
   t = left(v,1)
-  if wordpos(t,'I F Q B C S') = 0 then call fail 'Expected scalar loop variable'
-  if t = 'S' & tok = ':-' then call scan
+  if wordpos(t,'I F Q B C S R') = 0 then call fail 'Expected scalar loop variable'
+  if t = 'R' then call need ':-'
+  else if t = 'S' & tok = ':-' then call scan
   else call need ':='
   bodylabel = fresh('L')
   done = fresh('L')
@@ -1653,6 +1653,7 @@ forloop: procedure expose tok
     start = expression(1)
     if realtype(t) then start = asreal(start,t)
     call checktype start,t
+    if t = 'R' then call qualify start,refclass(v)
     call emit 'copy' reg(v) || ',' || reg(start)
     if tok = 'STEP' then do
       if t <> 'I' & realtype(t) = 0 then call fail 'Expected numeric loop variable'
@@ -2102,7 +2103,7 @@ routine: procedure = .string expose names slots tok kind idx ln templates
   return record
 
 compilepending: procedure expose current names slots idx ln tok kind count templates
-  arg pending = .string
+  arg pending = .string, classes = .string
   savedidx = idx
   savedln = ln
   savedtok = tok
@@ -2116,6 +2117,7 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
       slots = subword(slots,1,n-1) word(slots,n) || '@' || count subword(slots,n+1)
     end
   end
+  if classes <> '' then call classbodies classes
   do k = 1 to words(pending)
     call compilebody word(pending,k),0
     if tok <> ';' then call fail 'Expected semicolon after procedure'
@@ -2126,7 +2128,7 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
+compilebody: procedure expose context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
   arg record = .string, methodinfo = .int
   outerstates = methodstates
   outermethod = withinmethod
@@ -2154,7 +2156,7 @@ compilebody: procedure expose jumpowner destinations transfers current retval na
   code = ''
   count = 1
   aliases = ''
-  if enclosing <> '' then do
+  if enclosing <> '' & methodinfo = 0 then do
     entry = left(entry,pos('@',entry)-1)
     count = watermark
     do j = 2 to watermark
@@ -2162,7 +2164,9 @@ compilebody: procedure expose jumpowner destinations transfers current retval na
     end
   end
   if methodinfo = 1 then do
+    count = classframe(context)
     receiver = fresh('I')
+    aliases = classlinks(count-1)
     call emit 'copy' reg(receiver) || ',a1'
   end
   modes = namemodes(entry)
@@ -2249,7 +2253,7 @@ invoke: procedure = .string expose code tok callbacks names
   descriptors = ''
   /* A recursive method name also denotes its result variable. Its
      direct procedure binding still needs the implicit receiver. */
-  if receiver = '' & wordpos('#method' || key,names) > 0 then receiver = 'r2'
+  if receiver = '' & wordpos('#method' || key,names) > 0 then receiver = metadata('#method' || key)
   route = translate(receiver,' ','!')
   arguments = word(route,1)
   frame = 1
@@ -2348,7 +2352,7 @@ begincall: procedure = .boolean expose resumable withinmethod context methodstat
   end
   return guarded
 
-endcall: procedure expose withinmethod methodstates states
+endcall: procedure expose context withinmethod methodstates states
   arg guarded = .boolean
   if guarded then do
     ready = fresh('L')
@@ -2356,7 +2360,7 @@ endcall: procedure expose withinmethod methodstates states
     call emit 'brf' ready || ',g20'
     if withinmethod then call savepoint words(methodstates)
     else do
-      call emit 'attrseti g10,r2,' || words(states)
+      call emit 'attrseti g10,r' || (classframe(context)+1) || ',' || words(states)
       call emit 'ret g27'
     end
     call emit ready || ':'
@@ -2365,13 +2369,19 @@ endcall: procedure expose withinmethod methodstates states
 
 /* g4 allocates instance numbers across all classes. g5 associates
    each instance with a class tag for virtual dispatch. */
+/* Class tags and field vectors are shared across activations. Each
+   instance indexes a different element of every field vector. */
+classstorage: procedure = .string expose globals
+  arg t = .string
+  globals = globals+1
+  return t || 'g' || (globals-1)
+
 classdecl: procedure expose names slots tok kind current idx ln
   arg base = .string
-  if current <> '' then call fail 'Local classes are unsupported'
   if kind <> 'ID' then call fail 'Expected class name'
   cname = tok
   call scan
-  counter = reg(storage('I'))
+  counter = reg(classstorage('I'))
   /* The tag is already known when a method names its own class. */
   names = cname names
   slots = 'K' || counter || ':0' slots
@@ -2402,6 +2412,7 @@ classdecl: procedure expose names slots tok kind current idx ln
     end
     call need ';'
   end
+  children = ''
   fields = ''
   vectors = ''
   methods = ''
@@ -2433,6 +2444,13 @@ classdecl: procedure expose names slots tok kind current idx ln
       call scan
     end
     if tok = 'END' then leave
+    if tok = 'CLASS' & inside = 1 then do
+      call scan
+      if wordpos(tok,children) > 0 then call fail 'Duplicate nested class'
+      children = children tok
+      call classdecl ''
+      iterate
+    end
     widefield = tok = 'LONG'
     if widefield then call scan
     k = wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER')
@@ -2473,7 +2491,7 @@ classdecl: procedure expose names slots tok kind current idx ln
       fieldname = tok
       if kind <> 'ID' | wordpos(tok,fields) > 0 then call fail 'Invalid array field'
       fields = fields fieldname
-      arrayfield = 'A' || storage(fieldtype)
+      arrayfield = 'A' || classstorage(fieldtype)
       if reftype <> '' then arrayfield = arrayfield || '~' || reftype
       vectors = vectors arrayfield
       call scan
@@ -2492,7 +2510,7 @@ classdecl: procedure expose names slots tok kind current idx ln
         if wordpos(tok,params) = 0 then call fail 'Unknown class parameter'
       end
       fields = fields tok
-      vector = storage(fieldtype)
+      vector = classstorage(fieldtype)
       if reftype <> '' then vector = vector || '~' || reftype
       vectors = vectors vector
       call scan
@@ -2521,6 +2539,21 @@ classdecl: procedure expose names slots tok kind current idx ln
   do i = 1 to words(fields)
     names = counter || '.' || word(fields,i) names
     slots = word(vectors,i) slots
+  end
+  /* Hide both the forward and final bindings outside the owner. */
+  if children <> '' then do
+    do j = 1 to words(children)
+      child = word(children,j)
+      do h = 1 to 2
+        n = wordpos(child,names)
+        names = subword(names,1,n-1) '#child' || counter || '.' || child subword(names,n+1)
+      end
+      childcls = metadata('#child' || counter || '.' || child)
+      names = '#owner' || classkey(childcls) names
+      slots = spec slots
+    end
+    names = '#children' || counter names
+    slots = translate(strip(children),'/',' ') slots
   end
   names = cname names
   slots = spec slots
@@ -2556,19 +2589,41 @@ classdecl: procedure expose names slots tok kind current idx ln
   return
 
 /* Resolve mutually referring classes against the complete block. */
-classbodies: procedure expose names slots idx ln tok kind tokenstart
+classbodies: procedure expose current count names slots idx ln tok kind tokenstart
   arg classes = .string
   savedidx = idx
   savedln = ln
   savedtok = tok
   savedkind = kind
   savedstart = tokenstart
+  if current <> '' then do
+    do k = 1 to words(classes)
+      localcls = metadata(word(classes,k))
+      names = '#frame' || classkey(localcls) names
+      slots = count slots
+    end
+  end
   do j = 1 to words(classes)
     cls = metadata(word(classes,j))
     key = classkey(cls)
+    outernames = names
+    outerslots = slots
+    childpos = wordpos('#children' || key,names)
+    if childpos > 0 then do
+      children = translate(word(slots,childpos),' ','/')
+      do h = 1 to words(children)
+        child = word(children,h)
+        childcls = metadata('#child' || key || '.' || child)
+        names = child names
+        slots = childcls slots
+      end
+      call classbodies children
+    end
     n = wordpos('#methods' || key,names)
     if n > 0 then call compilemethods cls,translate(word(slots,n),' ','/')
     if wordpos('#rule' || key,names) > 0 then call operating cls
+    names = outernames
+    slots = outerslots
   end
   idx = savedidx
   ln = savedln
@@ -2576,6 +2631,51 @@ classbodies: procedure expose names slots idx ln tok kind tokenstart
   kind = savedkind
   tokenstart = savedstart
   return
+
+/* g79 stores references to the declaring activation, keyed by object
+   number. Methods restore the same lexical register prefix as a nested
+   procedure, with the receiver in the first register after it. */
+classframe: procedure = .int expose names slots
+  arg cls = .string
+  n = wordpos('#frame' || classkey(cls),names)
+  if n = 0 then return 1
+  return word(slots,n)+0
+
+/* The enclosing object and the prefix class are independent relations.
+   g80 records the enclosing object at construction time. */
+outerclass: procedure = .string expose names slots
+  arg cls = .string
+  n = wordpos('#owner' || classkey(cls),names)
+  if n = 0 then return ''
+  return word(slots,n)
+
+connectowners: procedure
+  arg cls = .string, receiverindex = .int
+  enclosing = outerclass(cls)
+  if enclosing = '' then return
+  call connectowners enclosing,receiverindex+1
+  call connectfields enclosing,'r' || (receiverindex+1)
+  return
+
+classlinks: procedure = .string expose context
+  arg last = .int
+  links = ''
+  enclosing = outerclass(context)
+  source = 'a1'
+  do while enclosing <> ''
+    ownerreg = reg(fresh('I'))
+    links = links || ' attrgeti ' || ownerreg || ',' || source || ',g80' || '0a'x
+    source = ownerreg
+    enclosing = outerclass(enclosing)
+  end
+  if last < 2 then return links
+  temp = reg(fresh('I'))
+  links = links || ' attrlink r1,g79,a1' || '0a'x
+  do j = 2 to last
+    links = links || ' attrlink ' || temp || ',r1,' || j || '0a'x
+    links = links || ' reflink r' || j || ',' || temp || '0a'x
+  end
+  return links
 
 newobject: procedure = .string expose tok system names
   if tok = 'NEW' then call scan
@@ -2590,6 +2690,24 @@ newobject: procedure = .string expose tok system names
   call emit 'copy' counter || ',g4'
   call emit 'minattrs g5,g4'
   call emit 'attrseti g5,g4,' || tag
+  enclosing = outerclass(cls)
+  if enclosing <> '' then do
+    ownerref = metadata('#this' || classkey(enclosing))
+    call emit 'minattrs g80,g4'
+    call emit 'attrseti g80,g4,' || reg(ownerref)
+  end
+  last = classframe(cls)
+  if last > 1 then do
+    env = reg(fresh('I'))
+    cellref = reg(fresh('I'))
+    call emit 'minattrs g79,g4'
+    call emit 'attrlink' env || ',g79,g4'
+    call emit 'minattrs' env || ',' || last
+    do k = 2 to last
+      call emit 'attrlink' cellref || ',' || env || ',' || k
+      call emit 'refmake' cellref || ',r' || k
+    end
+  end
   call emit 'minattrs g19,g4'
   call emit 'minattrs g9,g4'
   call emit 'minattrs g10,g4'
@@ -3718,6 +3836,16 @@ evaluateactual: procedure = .string
   call emit 'call2' reg(x) || ',thunk(),' || reg(substr(spec,2)) || ',' || location
   call endcall guarded
   call checktransfer
+  /* A query such as GETCHAR mutates a NAME text actual's cursor.
+     Expression actuals without a writable location keep the value. */
+  if left(x,1) = 'S' & writable = 0 then do
+    live = reg(fresh('B'))
+    done = fresh('L')
+    call emit 'refvalid' live || ',' || location
+    call emit 'brf' done || ',' || live
+    call emit 'reflink' reg(x) || ',' || location
+    call emit done || ':'
+  end
   if writable then do
     call emit 'reflink' reg(x) || ',' || location
     return x || '~' || location
@@ -4137,13 +4265,19 @@ setruntime: procedure
 /* Each instance owns a register frame in g9 and a program counter
    in g10. A transfer returns a new object index to the dispatch loop,
    so alternating RESUMEs never grow the VM call stack. */
-operating: procedure expose jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
+operating: procedure expose withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
   arg cls = .string
   j = 0
   savednames = names
   savedslots = slots
   savedcode = code
   savedcount = count
+  oldcontext = context
+  oldcurrent = current
+  oldstates = states
+  oldchain = innerchain
+  oldmethod = withinmethod
+  withinmethod = 0
   context = cls
   node = cls
   innerchain = ''
@@ -4155,7 +4289,10 @@ operating: procedure expose jumpowner destinations transfers names slots tok cod
   bodies = bodies tag
   current = 'PV:object' || tag || '()'
   states = ''
-  count = 2
+  last = classframe(cls)
+  count = last+1
+  receiverreg = 'r' || count
+  links = classlinks(last)
   code = ''
   oldowner = jumpowner
   oldtargets = destinations
@@ -4175,7 +4312,7 @@ operating: procedure expose jumpowner destinations transfers names slots tok cod
     tok = ';'
     kind = 'OP'
   end
-  call emit 'attrseti g10,r2,-1'
+  call emit 'attrseti g10,' || receiverreg || ',-1'
   call emit 'ret 0'
   if transfers then call jumpdispatch
   destinations = oldtargets
@@ -4185,14 +4322,15 @@ operating: procedure expose jumpowner destinations transfers names slots tok cod
   frame = reg(fresh('I'))
   state = reg(fresh('I'))
   flag = reg(fresh('B'))
-  call emit 'copy r2,a1'
-  call emit 'attrgeti' state || ',r2,g10'
+  call emit 'copy' receiverreg || ',a1'
+  call emit 'attrgeti' state || ',' || receiverreg || ',g10'
   call emit 'ichkrng' state || ',0,' || words(states)
-  call emit 'attrseti g10,r2,-2'
+  call emit 'attrseti g10,' || receiverreg || ',-2'
+  code = code || links
   if states <> '' then do
-    call emit 'attrlink' frame || ',g9,r2'
+    call emit 'attrlink' frame || ',g9,' || receiverreg
     call emit 'minattrs' frame || ',' || (count-5)
-    do j = 3 to count-3
+    do j = last+2 to count-3
       call emit 'attrlink r' || j || ',' || frame || ',' || (j-2)
     end
     do j = 1 to words(states)
@@ -4205,9 +4343,11 @@ operating: procedure expose jumpowner destinations transfers names slots tok cod
   count = savedcount
   names = savednames
   slots = savedslots
-  context = ''
-  current = ''
-  states = ''
+  context = oldcontext
+  current = oldcurrent
+  states = oldstates
+  innerchain = oldchain
+  withinmethod = oldmethod
   return
 
 savepoint: procedure
@@ -4237,7 +4377,7 @@ suspend: procedure expose states context withinmethod methodstates
   if context = '' then call fail 'Suspension requires a class body'
   point = fresh('L')
   states = states point
-  call emit 'attrseti g10,r2,' || words(states)
+  call emit 'attrseti g10,r' || (classframe(context)+1) || ',' || words(states)
   call emit 'ret' nextobj
   call emit point || ':'
   return
@@ -4370,7 +4510,7 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
     if subtype(context,'Kg24:0') = 0 then call fail 'HOLD requires a process'
     mode = reg(fresh('I'))
     call emit 'load' mode || ',0'
-    call emit 'call3' sink || ',schedule(),r2,' || due || ',' || mode
+    call emit 'call3' sink || ',schedule(),r' || (classframe(context)+1) || ',' || due || ',' || mode
     call suspend '0'
   end
   return
@@ -4886,14 +5026,17 @@ compilemethods: procedure expose names slots idx ln tok kind context
   oldln = ln
   oldtok = tok
   oldkind = kind
+  oldcontext = context
   context = cls
-  call connectfields cls,'r2'
+  receiverreg = 'r' || (classframe(cls)+1)
+  call connectowners cls,classframe(cls)+1
+  call connectfields cls,receiverreg
   do j = 1 to words(methods)
     record = word(methods,j)
     pname = left(record,pos(':',record)-1)
     methodslot = resolved(cls,pname)
     names = pname '#method' || entryof(methodslot) names
-    slots = methodslot methodslot slots
+    slots = methodslot receiverreg slots
     call compilebody record,1
     if tok <> ';' then call fail 'Expected semicolon after method'
     names = subword(names,3)
@@ -4905,7 +5048,7 @@ compilemethods: procedure expose names slots idx ln tok kind context
   ln = oldln
   tok = oldtok
   kind = oldkind
-  context = ''
+  context = oldcontext
   return
 
 membership: procedure = .string expose names slots
@@ -4979,7 +5122,7 @@ innerstmt: procedure expose context current
   call nextrule
   return
 
-nextrule: procedure expose innerchain idx ln tok kind names slots finishedidx finishedln tokenstart
+nextrule: procedure expose context innerchain idx ln tok kind names slots finishedidx finishedln tokenstart
   if words(innerchain) = 0 then return
   cls = word(innerchain,1)
   innerchain = subword(innerchain,2)
@@ -4992,7 +5135,9 @@ nextrule: procedure expose innerchain idx ln tok kind names slots finishedidx fi
   oldstart = tokenstart
   oldnames = names
   oldslots = slots
-  call connectfields cls,'r2'
+  receiverreg = 'r' || (classframe(context)+1)
+  call connectowners cls,classframe(context)+1
+  call connectfields cls,receiverreg
   do j = 4 to words(rec) by 3
     field = word(rec,j)
     idx = word(rec,j+1)+0
@@ -5005,7 +5150,7 @@ nextrule: procedure expose innerchain idx ln tok kind names slots finishedidx fi
     if tok <> ';' then call fail 'Expected one-dimensional array attribute'
     call checktype lo,'I'
     call checktype hi,'I'
-    arr = reg(substr(fieldarray('r2',field),2))
+    arr = reg(substr(fieldarray(receiverreg,field),2))
     n = reg(fresh('I'))
     call emit 'isub' n || ',' || reg(hi) || ',' || reg(lo)
     call emit 'ichkrng' n || ',0,9999999'

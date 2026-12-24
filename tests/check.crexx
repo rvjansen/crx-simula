@@ -250,10 +250,19 @@ corpus: procedure expose testroot work nl htab label
     else if m = 0 then do
       call assemble
       if hasref(key) then do
+        if key = 'anagrams-deranged-anagrams' then do
+          dictionary = left('ab',132) || nl || left('ba',132) || nl || left('abc',132) || nl || left('bca',132) || nl
+          call writefile work || '/unixdict.txt',dictionary
+        end
         if key = 'ordered-words' then call writefile work || '/unixdict.txt','abcdef' || nl || 'aabbcc' || nl || 'abc' || nl || 'defba' || nl
         call runcheck key,0
         state = 'passed'
-        if key = 'string-length-2' then do
+        if key = 'runtime-evaluation-in-an-environment' then do
+          state = 'limited'
+          diag = 'ASCII SPACE assumption, see EBCDIC smoke test'
+          limited = limited+1
+        end
+        else if key = 'string-length-2' then do
           state = 'limited'
           diag = 'Punctuation only. UTF-8 algorithm incompatible with EBCDIC RANK'
           limited = limited+1
@@ -263,6 +272,7 @@ corpus: procedure expose testroot work nl htab label
       else do
         state = 'assembled'
         diag = 'Needs an output check'
+        if key = 'prime-decomposition' then diag = 'Large input, see bounded factorization check'
         if key = 'pi-2' then diag = 'Unbounded digit generator'
         if key = 'count-in-octal' then diag = 'Prints through MAXINT; see bounded card test'
         if key = 'average-loop-length' then diag = '20 million trials exceed the normal test budget'

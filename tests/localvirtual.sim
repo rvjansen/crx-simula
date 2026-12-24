@@ -1,0 +1,26 @@
+begin
+  class runner(start); integer start;
+  begin
+    procedure run;
+    begin
+      integer diff;
+      class basic;
+      virtual: procedure score is integer procedure score;;
+      begin
+        integer procedure calc; calc := score+start;
+      end;
+      basic class child;
+      begin
+        integer procedure score; score := twice(diff);
+      end;
+      integer procedure twice(i); integer i; twice := i+i;
+      ref(basic) b;
+      diff := 3;
+      b :- new child;
+      outint(b.calc,2)
+    end;
+  end;
+  ref(runner) r;
+  r :- new runner(8);
+  r.run; outimage
+end

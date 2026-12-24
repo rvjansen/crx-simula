@@ -1,0 +1,18 @@
+begin
+  procedure run(n); integer n;
+  begin
+    integer total;
+    class meter(step); integer step;
+    begin
+      procedure bump;
+        total := total + step;
+      total := n * 10
+    end;
+    ref(meter) m;
+    m :- new meter(n);
+    if n > 1 then run(n-1);
+    m.bump;
+    outint(total,3)
+  end;
+  run(3); outimage
+end

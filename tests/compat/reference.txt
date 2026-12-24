@@ -842,6 +842,9 @@
 |Ackermann(1, 9) = 11|
 |Ackermann(0,12) = 13|
 ||
+@anagrams-deranged-anagrams
+|bca abc|
+||
 @apply-a-callback-to-an-array
 |    1.00    4.00    9.00   16.00   25.00|
 ||
@@ -3125,6 +3128,9 @@
 |YEAR 1990 => MCMXC|
 |YEAR 2008 => MMVIII|
 |YEAR 1666 => MDCLXVI|
+||
+@runtime-evaluation-in-an-environment
+|INVALID EXPRESSION: 2 ^ X|
 ||
 @short-circuit-evaluation
 |A(T) AND B(T): AB|

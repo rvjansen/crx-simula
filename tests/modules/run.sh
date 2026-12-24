@@ -42,3 +42,11 @@ sed 's/I := 0;/GOTO FINISHED;/;s/^    END CALCPI;/    FINISHED: END CALCPI;/' te
 rxas "$lib/pi40"
 test "$(rxvm "$lib/pi40")" = 3141592653589793238462643383279502884197
 echo 'PASS first 40 digits from the external BIGNUM class'
+
+# Exercise the nested TEXTARRAY class and reference-controlled FOR loops.
+sed 's/FOR INP :- .* DO BEGIN/FOR INP :- "12", "1957" DO BEGIN/' tests/compat/sources/prime-decomposition.simula >"$lib/factors.sim"
+./simc --lib "$lib" "$lib/factors.sim" "$lib/factors.rxas"
+rxas "$lib/factors"
+test "$(rxvm "$lib/factors")" = 'PRIME FACTORS OF 12 => [2, 2, 3]
+PRIME FACTORS OF 1957 => [19, 103]'
+echo 'PASS bounded prime decomposition'

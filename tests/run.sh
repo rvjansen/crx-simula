@@ -33,6 +33,8 @@ test "$(tail -1 build/solve-ebcdic.actual)" = '168 SOLUTIONS FOUND'
 test "$(grep -c '=    24.0000$' build/solve-ebcdic.actual)" = 168
 test "$(wc -l <build/solve-ebcdic.actual | tr -d ' ')" = 170
 echo 'PASS 24-game solver with EBCDIC space'
+sed "s/SPACE := CHAR(32)/SPACE := ' '/" tests/compat/sources/runtime-evaluation-in-an-environment.simula >build/env-ebcdic.sim
+check build/env-ebcdic.sim '    24.000'
 check tests/qualification.sim '1123311 ok'
 check tests/arrayfield.sim '77'
 # End the original comment before the second array copy loop.
@@ -50,6 +52,10 @@ xqqq  xqq'
 check tests/textedit.sim '[   123   ]
  hello   ABCD
 éüöà'
+check tests/localclass.sim ' 11 22 33'
+check tests/localvirtual.sim '14'
+check tests/localresume.sim ' 4 6'
+check tests/nestedclass.sim ' 17 24'
 check tests/identity.sim '12345'
 check examples/array.sim ' 4 1 0 1 4'
 check tests/control.sim 'Hi "there"
@@ -74,6 +80,8 @@ reject 'begin procedure p(a); value a; text array a; begin end end' 'Invalid VAL
 reject 'begin procedure p(l); label l; goto l; p(missing) end' 'Undefined label'
 reject 'begin class a;; class b;; ref(a) x; x :- if true then new a else new b end' 'Incompatible reference alternatives'
 reject 'begin class a;; ref(a) x; x :- this a end' 'THIS outside class'
+reject 'begin procedure p; begin class hidden;; end; ref(hidden) x; end' 'Unknown reference class'
+reject 'begin class a; begin class hidden;; end; ref(hidden) x; end' 'Unknown reference class'
 reject 'begin if 1 =/= 2 then outimage end' 'Expected object references'
 reject 'begin if none = none then outimage end' 'Use == or =/='
 reject 'begin integer x=4; x:=5 end' 'Cannot assign to constant'

@@ -28,12 +28,20 @@ the output checks. Keep the initial baseline for historical comparison.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 73 originals match the expected output, three compile as
-library modules, 25 are rejected and nine have narrower checks. Stored reference results check the full
+local cREXX VM, 74 originals match the expected output, three compile as
+library modules, 22 are rejected and eleven have narrower checks.
+Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
 with IBM floating point.
 
+- `anagrams-deranged-anagrams` runs with a four-word dictionary padded
+  to the 132-character records requested by its INTEXT calls.
+- `prime-decomposition` assembles with the BIGNUM module. The smoke suite
+  checks the factors of 12 and 1957 in a build copy with smaller inputs.
+- `runtime-evaluation-in-an-environment` assumes ASCII CHAR(32) is a space.
+  The original produces a checked diagnostic. A build copy with a space
+  literal verifies that separate environments compute 2^5 − 2^3 = 24.
 - `avl-tree-1`, `brace-expansion-1` and `pi-1` build the AVL, ARRAYLISTS
   and BIGNUM [class images](../../doc/modules.md). The AVL and brace
   expansion clients have output checks. The unmodified `pi-2` generates

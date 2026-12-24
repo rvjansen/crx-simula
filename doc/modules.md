@@ -101,7 +101,8 @@ Keep the generated SIMULA-OBJECT and SIMULA-END comments intact.
   procedure objects calling other external procedure objects, and
   coroutine suspension across object boundaries are outside this subset.
 - The declaration-only prefix form requires the named prefix directly
-  after its import. General nested classes with instance-dependent
-  declarations remain unsupported.
+  after its import. A nested class can use its enclosing object's fields
+  in an ordinary program. The prefix image format still requires a
+  declaration-only body.
 - The existing [assembly library](external-procedures.md) uses its own
   binding mechanism. No foreign Fortran or assembler loader is supplied.
