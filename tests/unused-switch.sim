@@ -1,0 +1,4 @@
+begin
+  procedure route(t); switch t; goto t(1);
+  outtext("ok"); outimage
+end

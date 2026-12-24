@@ -1,0 +1,13 @@
+begin
+  procedure select(t); switch t; goto t(1);
+  procedure route;
+  begin
+    integer i;
+    switch s := a,b;
+    switch t := s(i);
+    i:=2; select(t);
+    a: outtext("A");
+    b: outtext("B")
+  end;
+  route; outimage
+end

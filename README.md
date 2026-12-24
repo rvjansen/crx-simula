@@ -119,7 +119,7 @@ rxvm build/switch.rxbin
 |---|---|
 | `--cards` | Read the first 72 columns of each source line. This option belongs to the shell driver. |
 | `--ibm-scope` | Enforce IBM restrictions on prefix declarations at another block level (SIM505) and remote access to objects with local classes (SIM531). |
-| `--ibm-labels` | Reproduce Release 12 fall-through when a switch element is passed to a default LABEL parameter. |
+| `--ibm-labels` | Reproduce Release 12 fall-through when a bare switch element is passed to a default LABEL parameter. |
 | `--mode ibm370` | Use experimental IBM hexadecimal arithmetic. |
 
 Without `--ibm-labels`, the [example](tests/ibm/control/switch.sim) prints
@@ -133,11 +133,12 @@ show how the two behaviours were distinguished.
 ## Compatibility testing
 
 `make differential` replays stored [IBM Release 12.00 results](tests/ibm/README.md)
-offline. It runs both comparison groups and the two pet store simulations.
+offline. It runs the three comparison groups and the two pet store simulations.
 
 | Group | Verified result |
 |---|---|
 | [Control transfers, classes and card input](tests/ibm/control/release12.txt) | All 34 outcomes match IBM job 552 with the options above, including expected rejections and runtime failures. Run `make control` for this group alone. |
+| [Designational expressions](tests/ibm/README.md#designational-expressions) | 21 of 22 outcomes match IBM job 554. One nested switch triggers an IBM protection error. Run `make designators` for this group alone. |
 | [Original language comparisons](tests/ibm/release12.txt) | 13 of 20 outcomes match. Four of the seven differences involve letter case. |
 | [Pet store](examples/petstore.sim) | All 19 lines match [job 538](tests/ibm/petstore.txt) in all three arithmetic modes. |
 | [Two-counter pet store](examples/petrush.sim) | All 43 lines match [job 539](tests/ibm/petrush.txt) in all three arithmetic modes. |
@@ -191,6 +192,10 @@ archive and tests 20 programs using two class libraries. Try
   The target identifies the specific
   invocation that declared the label. [LABEL and SWITCH parameters](tests/jumps.sim)
   and [indexed switch entries](tests/switchscope.sim) preserve that identity.
+  GOTO, LABEL arguments and SWITCH entries accept parenthesized and
+  conditional targets. Switch entries can reference later declarations.
+  Each selection evaluates only the [chosen expression](tests/ibm/designators/lazy.sim)
+  in its declaring activation. An out-of-range index makes GOTO fall through.
 - Local class objects can [share captured variables](tests/escape.sim) after
   their declaring procedure returns. [Separate calls](tests/stackescape.sim)
   retain independent variables. A [jump into a returned call](tests/expired.sim)
@@ -313,8 +318,7 @@ See [storage management](doc/storage.md) for measurements and limits.
 
 For callbacks without an IS profile the compiler infers scalar argument
 types at each call and checks the signature at runtime. Use an IS profile
-for array or NAME arguments. Label actuals accept identifiers and indexed
-switch entries. Switch actuals require a named switch. Virtual dispatch
+for array or NAME arguments. Switch actuals require a named switch. Virtual dispatch
 uses the classes visible in the declaration block. A nested class can
 use a sibling prefix declared earlier in the enclosing class.
 The default accepts the two extensions restricted by

@@ -1,0 +1,11 @@
+begin
+  integer i;
+  switch s := a,b;
+  switch t := s(i),a;
+  i:=2;
+  goto t(1);
+  outtext("F"); goto done;
+  a: outtext("A"); goto done;
+  b: outtext("B");
+  done: outimage
+end

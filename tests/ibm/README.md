@@ -183,6 +183,28 @@ Generate the deck with `sh tests/ibm/deck.sh "$JOBNAME" control >build/control.j
 After submitting it and receiving the printer listing, run
 `make jesimport PDF="$PDF"` and compare build/ibm.txt with control/release12.txt.
 
+## Designational expressions
+
+Run `make designators` to compare [22 programs](designators/manifest.txt)
+against [Release 12 job 554](designators/release12.txt). This target also
+runs under `make test` and `make differential`. To regenerate the deck,
+use `sh tests/ibm/deck.sh "$JOBNAME" designators >build/designators.jcl`.
+After submission, import the PDF with `make jesimport PDF="$PDF"` and
+compare build/ibm.txt with designators/release12.txt.
+
+* [Lazy evaluation](designators/lazy.sim) prints AIB. The first jump
+  skips the index function. The second calls it once after the index changes.
+* [Recursion](designators/recursive.sim) prints AB. Each invocation sees
+  its own variable and label targets. [Forwarding](designators/relay.sim)
+  passes a local switch to a procedure that jumps back to its caller.
+* [Conditional transmission](designators/paramitem.sim) prints B even
+  with `--ibm-labels`. A conditional selects the destination before the
+  call. The fall-through behaviour applies to a bare switch actual.
+* [Nested index function](designators/side.sim) is the one difference.
+  IBM printed I and reported ZYQ077 PROTECTION at line 9 with GO RC 8.
+  The local runtime evaluates the function once and continues safely.
+  It prints IPRF with `--ibm-labels` and IPB with default options.
+
 ## Appendix I
 
 `make appendix` extracts the index builder and 18 input cards from the

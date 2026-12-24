@@ -1,0 +1,12 @@
+begin
+  integer i;
+  switch s := a,b;
+  procedure route(l); name l; label l;
+  begin
+    switch t := l,a;
+    i:=2; goto t(1)
+  end;
+  i:=1; route(s(i));
+  a: outtext("A");
+  b: outtext("B"); outimage
+end

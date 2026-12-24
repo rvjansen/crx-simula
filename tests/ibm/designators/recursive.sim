@@ -1,0 +1,14 @@
+begin
+  procedure route(n); integer n;
+  begin
+    integer i;
+    switch pick := if i=1 then one else two;
+    i:=n;
+    if n>1 then route(n-1);
+    goto pick(1);
+    one: outtext("A"); goto done;
+    two: outtext("B");
+    done:
+  end;
+  route(2); outimage
+end

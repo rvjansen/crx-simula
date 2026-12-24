@@ -1,0 +1,10 @@
+begin
+  integer i;
+  switch s := a,b;
+  switch t := if i=0 then a else s(next),s(next);
+  integer procedure next;
+  begin outtext("I"); next:=i end;
+  i:=0; goto t(1);
+  a: outtext("A"); i:=2; goto t(1);
+  b: outtext("B"); outimage
+end

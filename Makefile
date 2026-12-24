@@ -13,12 +13,12 @@ build/%.rxbin: build/%.rxas
 	rxas $<
 
 .SECONDARY:
-test: build/simula.rxbin conformance ibmformat petstore petrush storage
+test: build/simula.rxbin conformance ibmformat petstore petrush storage designators
 	sh tests/run.sh
 
-.PHONY: ibmformat petstore petimport petrush rushimport storage control
-differential: petstore petrush control
-conformance differential ibmprobes ibmformat petstore petrush storage control: build/simula.rxbin build/check.rxbin
+.PHONY: ibmformat petstore petimport petrush rushimport storage control designators
+differential: petstore petrush control designators
+conformance differential ibmprobes ibmformat petstore petrush storage control designators: build/simula.rxbin build/check.rxbin
 	sh tests/check $@
 
 petimport: build/check.rxbin

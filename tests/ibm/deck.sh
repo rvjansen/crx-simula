@@ -9,6 +9,7 @@ root=tests/conformance
 tag=PDF
 if [ "${2-}" = probes ]; then root=tests/ibm/probes; tag=PROBE; fi
 if [ "${2-}" = control ]; then root=tests/ibm/control; tag=CONTROL; fi
+if [ "${2-}" = designators ]; then root=tests/ibm/designators; tag=DESIGN; fi
 n=0
 while read -r key page rest; do
     n=$((n+1))

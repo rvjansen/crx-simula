@@ -48,7 +48,7 @@ usage: procedure
 say 'usage: simc [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int
   ibmlabels = labelarg
   ibmscope = scopearg
@@ -126,6 +126,7 @@ compile: procedure expose ibmlabels ibmscope safepoints cardimage gcroots gcclas
   realused = 0
   templates = ''
   thunks = ''
+  needthunk = 0
   lastfield = ''
   call emit 'load g0,0'
   call emit 'load g70,0'
@@ -265,7 +266,7 @@ compile: procedure expose ibmlabels ibmscope safepoints cardimage gcroots gcclas
   if textused then call textruntime
   call callbackruntime
   call ioruntime
-  if thunks <> '' then call nameruntime
+  if needthunk | thunks <> '' then call nameruntime
   call libraryruntime
   if inputused then call inputruntime
   if backend <> 'native' then call decimalruntime
@@ -872,11 +873,10 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       call need ':='
       choices = storage('W','')
       slots = choices slots
-      do forever
-        if kind <> 'ID' then call fail 'Expected label'
-        choices = choices || ':' || tok
-        call scan
-        if tok <> ',' then leave
+      /* Resolve entries after all declarations and labels are visible. */
+      choices = choices || ':' || tokenstart || ':' || ln
+      do while tok <> ';'
+        if kind = 'EOF' then call fail 'Unterminated switch declaration'
         call scan
       end
       switches = switches choices
@@ -1323,7 +1323,6 @@ statement: procedure expose tok current retval kind names slots defined idx ln t
   if cmd = 'GOTO' | cmd = 'GO' then do
     call scan
     if cmd = 'GO' then call need 'TO'
-    if kind <> 'ID' then call fail 'Expected label'
     call gototarget
     return
   end
@@ -2014,43 +2013,92 @@ labelbinding: procedure = .string expose names slots
   if n = 0 then call fail 'Undefined label' key
   return word(slots,n)
 
-/* A switch can contain labels from different lexical levels. Copy
-   each complete descriptor into the switch when entering its block. */
-initswitch: procedure
+/* A switch entry is evaluated in its declaration environment on each
+   selection. Reuse the same closures as NAME LABEL parameters. */
+initswitch: procedure expose tok tokenstart idx ln
   arg record = .string
   parts = translate(record,' ',':')
   sw = reg(word(parts,1))
+  resumeat = tokenstart
+  resumeline = ln
+  idx = word(parts,2)+0
+  ln = word(parts,3)+0
+  call scan
   temp = reg(fresh('I'))
-  call emit 'setattrs' sw || ',' || (words(parts)-1)
-  do j = 2 to words(parts)
-    target = labelbinding(word(parts,j))
-    call emit 'attrlink' temp || ',' || sw || ',' || (j-1)
-    call emit 'copy' temp || ',' || reg(target)
+  entries = ''
+  do forever
+    target = makethunk('J')
+    entries = entries reg(target)
+    if tok <> ',' then leave
+    call scan
   end
+  if tok <> ';' then call fail 'Expected end of switch declaration'
+  call emit 'setattrs' sw || ',' || words(entries)
+  do j = 1 to words(entries)
+    call emit 'attrlink' temp || ',' || sw || ',' || j
+    call emit 'copy' temp || ',' || word(entries,j)
+  end
+  idx = resumeat
+  ln = resumeline
+  call scan
   return
 
-switchitem: procedure = .string
-  arg sw = .string, skip = .string
+switchindex: procedure = .string
   call need '('
   indexval = expression(1)
-  call checktype indexval,'I'
   call need ')'
+  if realtype(left(indexval,1)) then return rounded(indexval)
+  call checktype indexval,'I'
+  return indexval
+
+switchitem: procedure = .string
+  arg sw = .string
+  indexval = switchindex()
   bound = reg(fresh('I'))
   item = fresh('J')
+  flag = reg(fresh('B'))
+  done = fresh('L')
+  call emit 'setattrs' reg(item) || ',0'
   call emit 'getattrs' bound || ',' || reg(sw)
-  if skip = '' then call emit 'ichkrng' reg(indexval) || ',1,' || bound
-  else do
-    flag = reg(fresh('B'))
-    call emit 'ilt' flag || ',' || reg(indexval) || ',1'
-    call emit 'brt' skip || ',' || flag
-    call emit 'igt' flag || ',' || reg(indexval) || ',' || bound
-    call emit 'brt' skip || ',' || flag
-  end
-  call emit 'attrlink' reg(item) || ',' || reg(sw) || ',' || reg(indexval)
+  call emit 'ilt' flag || ',' || reg(indexval) || ',1'
+  call emit 'brt' done || ',' || flag
+  call emit 'igt' flag || ',' || reg(indexval) || ',' || bound
+  call emit 'brt' done || ',' || flag
+  entry = fresh('J')
+  call emit 'attrlink' reg(entry) || ',' || reg(sw) || ',' || reg(indexval)
+  selected = evaluateactual('N' || entry,0)
+  call emit 'copy' reg(item) || ',' || reg(selected)
+  call emit done || ':'
   return item
 
 bindjump: procedure = .string expose ibmlabels tok kind names slots
   arg t = .string
+  if t <> 'W' & tok = '(' then do
+    call scan
+    grouped = bindjump(t)
+    call need ')'
+    return grouped
+  end
+  if t <> 'W' & tok = 'IF' then do
+    call scan
+    test = expression(1)
+    call checktype test,'B'
+    call need 'THEN'
+    other = fresh('L')
+    done = fresh('L')
+    result = fresh('J')
+    call emit 'brf' other || ',' || reg(test)
+    /* A conditional actual transmits the selected label even on IBM. */
+    yes = bindjump('NJ')
+    call emit 'copy' reg(result) || ',' || reg(yes)
+    call emit 'br' done
+    call need 'ELSE'
+    call emit other || ':'
+    no = bindjump('NJ')
+    call emit 'copy' reg(result) || ',' || reg(no)
+    call emit done || ':'
+    return result
+  end
   if kind <> 'ID' then call fail 'Expected label or switch'
   key = tok
   n = wordpos(key,names)
@@ -2059,42 +2107,23 @@ bindjump: procedure = .string expose ibmlabels tok kind names slots
     actual = word(slots,n)
     if left(actual,1) = 'W' then do
       if t = 'W' then return actual
-      /* Release 12 evaluates the index but passes a dummy designation
-         for default LABEL transmission. NAME resolves it at each use. */
-      if ibmlabels & t = 'J' then do
-        call need '('
-        indexval = expression(1)
-        call checktype indexval,'I'
-        call need ')'
-        emptylabel = fresh('J')
-        call emit 'setattrs' reg(emptylabel) || ',0'
-        return emptylabel
-      end
-      return switchitem(actual,'')
+      selected = switchitem(actual)
+      /* Preserve side effects before modelling Release 12 fall-through
+         for a bare switch element passed to a default LABEL formal. */
+      if ibmlabels & t = 'J' then call emit 'setattrs' reg(selected) || ',0'
+      return selected
     end
   end
   if t = 'W' then call fail 'Expected switch'
   return labelbinding(key)
 
-gototarget: procedure expose ibmlabels tok names slots destinations
-  skip = ''
-  n = wordpos(tok,names)
-  binding = ''
-  if n > 0 then binding = word(slots,n)
-  if left(binding,1) = 'W' then do
-    call scan
-    skip = fresh('L')
-    binding = switchitem(binding,skip)
-  end
-  else do
-    binding = labelbinding(tok)
-    call scan
-    local = word(translate(binding,' ','~'),2)
-    if local <> '' & wordpos(local,destinations) > 0 then do
-      call emit 'attrgeti g101,3,' || reg(binding)
-      call emit 'br' local
-      return
-    end
+gototarget: procedure expose destinations
+  binding = bindjump('NJ')
+  local = word(translate(binding,' ','~'),2)
+  if local <> '' & wordpos(local,destinations) > 0 then do
+    call emit 'attrgeti g101,3,' || reg(binding)
+    call emit 'br' local
+    return
   end
   /* A class may survive the lexical block in which it was declared.
      The main block's static descriptor can even name a later entry. */
@@ -2112,16 +2141,15 @@ gototarget: procedure expose ibmlabels tok names slots destinations
     call emit 'exit 1'
     call emit active || ':'
   end
-  if ibmlabels then do
-    if skip = '' then skip = fresh('L')
-    call emit 'getattrs g77,' || reg(binding)
-    call emit 'brf' skip || ',g77'
-  end
+  /* An out-of-range selection propagates an empty designation. */
+  skip = fresh('L')
+  call emit 'getattrs g77,' || reg(binding)
+  call emit 'brf' skip || ',g77'
   call emit 'attrgeti g102,3,' || reg(binding)
   call emit 'attrgeti g74,1,' || reg(binding)
   call emit 'attrgeti g73,2,' || reg(binding)
   call emit 'br' jumplabel('_transfer')
-  if skip <> '' then call emit skip || ':'
+  call emit skip || ':'
   return
 
 jumpdispatch: procedure expose jumpowner destinations current
@@ -4135,8 +4163,10 @@ nameruntime: procedure expose thunks
   say ' exit 1'
   return
 
-evaluateactual: procedure = .string
+evaluateactual: procedure = .string expose needthunk
   arg spec = .string, writable = .int
+  /* An unused formal can still emit a reference to the dispatcher. */
+  needthunk = 1
   location = reg(fresh('I'))
   x = fresh(substr(spec,2,1))
   if left(x,1) = 'R' then x = x || ':' || refclass(substr(spec,2))
