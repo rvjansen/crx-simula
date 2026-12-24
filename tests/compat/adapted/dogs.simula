@@ -1,0 +1,28 @@
+! dogs.sim ;
+Begin
+    Class Dog;
+    ! The cim compiler requires virtual procedures to be fully specifi;
+    ! Portable Simula does not;
+    ! Simula 67 does not;
+    Virtual: Procedure bark;
+    Begin
+        Procedure bark;
+        Begin
+            OutText("Woof!");
+            OutImage;
+        End;
+    End;
+
+    Dog Class Chihuahua;        ! Chihuahua is "prefixed" by Dog ;
+    Begin
+        Procedure bark;
+        Begin
+            OutText("Yap yap yap yap yap yap");
+            OutImage;
+        End;
+    End;
+
+    Ref (Dog) d;
+    d :- new Chihuahua;
+    d.bark;
+End;

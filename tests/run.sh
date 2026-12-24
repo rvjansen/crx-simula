@@ -1,0 +1,53 @@
+#!/bin/sh
+set -eu
+check() {
+    stem=build/$(basename "$1" .sim)
+    ./simc "$1" "$stem.rxas"
+    rxas "$stem.rxas"
+    rxvm "$stem.rxbin" >"$stem.actual"
+    printf '%s\n' "$2" >"$stem.expected"
+    diff -u "$stem.expected" "$stem.actual"
+    echo "PASS $1"
+}
+check examples/hello.sim 'Hello, World'
+check examples/factorial.sim '6! = 720'
+check examples/recursive.sim '5040/7'
+check examples/points.sim '8 5'
+check tests/mainframe.sim '240 1930
+ 2 -1 -2  1
+ 1 2 4 6 9
+10'
+check tests/identity.sim '12345'
+check examples/array.sim ' 4 1 0 1 4'
+check tests/control.sim 'Hi "there"
+  3  2  1
+!!!'
+printf '%-72s00000001\n' 'BEGIN INTEGER ABCDEFGHIJKLM; ABCDEFGHIJKLZ:=9$' >build/cards.sim
+printf '%-72s00000002\n' 'OUTINT(abcdefghijkl,1); OUTIMAGE END;' >>build/cards.sim
+./simc --cards build/cards.sim
+rxas build/cards
+test "$(rxvm build/cards)" = 9
+echo 'PASS card input and identifier truncation'
+reject() {
+    printf '%s\n' "$1" >build/bad.sim
+    echo sentinel >build/bad.rxas
+    if ./simc build/bad.sim 2>build/error.log; then exit 1; fi
+    grep -F "$2" build/error.log
+    test "$(cat build/bad.rxas)" = sentinel
+}
+reject 'begin if 1 =/= 2 then outimage end' 'Expected object references'
+reject 'begin if none = none then outimage end' 'Use == or =/='
+reject 'begin integer x=4; x:=5 end' 'Cannot assign to constant'
+reject 'begin goto missing end' 'Undefined label'
+reject 'begin integer x,X; end' 'Duplicate declaration'
+reject 'begin outint(missing,1) end' 'Unknown identifier'
+reject 'begin integer n; n:=true end' 'Type mismatch'
+reject 'begin outtext("broken)' 'Newline in literal'
+reject 'begin integer n; n:=2+' 'Expected expression'
+echo 'PASS diagnostics and output preservation'
+echo 'BEGIN INTEGER ARRAY A(0:2); OUTINT(A(3),1) END' >build/bounds.sim
+./simc build/bounds.sim
+rxas build/bounds
+if rxvm build/bounds >build/bounds.log 2>&1; then exit 1; fi
+grep -q OUT_OF_RANGE build/bounds.log
+echo 'PASS runtime bounds check'

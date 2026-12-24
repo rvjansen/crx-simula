@@ -1,0 +1,10 @@
+begin integer i; real x; boolean b; text t;
+ comment example;
+ t :- "Hi ""there"""; x:=3/2; b:=x>1.0 and not false;
+ if b then outtext(t) else outtext("bad");
+ outimage;
+ for i:=3 step -1 until 1 do outint(i,3);
+ outimage;
+ i:=0; while i<3 do begin i:=i+1; outchar('!') end;
+ outimage
+end

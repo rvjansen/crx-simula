@@ -1,0 +1,5 @@
+BEGIN BOOLEAN terminallyIll;
+terminallyIll := TRUE;
+IF terminallyIll THEN terminate_program;
+OUTTEXT("unreachable")
+END

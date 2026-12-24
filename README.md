@@ -1,1 +1,120 @@
 # crx-simula
+
+A partial Simula 67 compiler targeting the source dialect of Simula for
+IBM System/360 and System/370. The scanner, recursive descent parser,
+type checks and RXAS generator live in [simula.crexx](simula.crexx)
+and compile with `options levell`. The shell driver handles files and
+optional card columns. Generated programs run directly on the cREXX VM.
+
+## Build and run
+
+Put `rxc`, `rxas` and `rxvm` on PATH with the matching cREXX standard
+library installed. Tested with cREXX 1.0.0-beta.3+local.g309f8b0562d8.
+
+```sh
+make
+./simc examples/recursive.sim build/recursive.rxas
+rxas build/recursive.rxas
+rxvm build/recursive.rxbin
+# 5040/7
+make test
+make compat
+```
+
+Omit the second argument to write the assembly beside the source.
+For a bundled example, `make build/points.rxbin` produces both assembly
+and bytecode. To invoke the compiler directly, run
+`rxvm build/simula.rxbin -a program.sim`. It writes RXAS or a diagnostic
+to standard output. The driver sends errors to standard error and
+preserves the previous assembly on a compilation failure.
+
+## Native compiler downloads
+
+The [Native compiler workflow](.github/workflows/native.yml) builds on pushes,
+pull requests and manual runs. Download the artifact for Linux x64, Windows
+x64, macOS Apple Silicon or macOS Intel from the Actions run. Extract the
+artifact and its enclosed archive into a separate directory to avoid
+overwriting the repository's `simc` shell driver.
+
+The native executable embeds the cREXX runtime and writes RXAS to stdout.
+Run it from the extracted directory with a Simula source file, for example
+`./simc hello.sim > hello.rxas` on macOS or Linux, or
+`simc.exe hello.sim > hello.rxas` in Windows Command Prompt.
+Check the exit status before assembling. On error the redirected file
+contains a diagnostic. Use `rxas hello.rxas` and `rxvm hello.rxbin`
+from cREXX to assemble and run the generated program.
+
+Each job verifies the cREXX SDK archive against a pinned SHA-256 digest,
+builds the executable and checks the recursive example before uploading.
+The workflow does not sign, notarize or publish releases.
+
+## IBM source conventions
+
+The language reference is Dahl, Myhrhaug and Nygaard’s
+[SIMULA 67 Common Base Language](doc/91ni00345.pdf) (1970 edition).
+Section 5.4 (PDF page 46) defines reference identity. The
+[identity test](tests/identity.sim) covers aliases, separate instances
+with equal fields, and NONE. Scalar text descriptors also track reference identity.
+
+For IBM conventions use the *Simula Programmer’s Guide* for
+360/370, especially Appendix A, “Hardware representation of the source
+language”. [hello.sim](examples/hello.sim) uses the source from the
+guide's SIMCG smoke test. Supply decoded text with one record per line.
+Use `./simc --cards deck.sim` to discard columns after 72, including
+sequence numbers. Extract the Simula source from JCL first.
+
+- Identifiers ignore case and use the first 12 characters. Text and
+  character literals retain case. Double quotes inside text are doubled.
+- Both semicolon and dollar sign terminate statements. COMMENT and !
+  comments run to a separator. END can carry a trailing comment.
+- EQ, NE, LT, LE, GT and GE are accepted alongside symbolic comparisons.
+  Array bounds and subscripts use parentheses.
+
+## Compatibility testing
+
+Run `make compat` with Python 3.9 or later. The [compatibility suite](tests/compat/README.md)
+compiles all 110 supplied sources and separately exercises 19 variants
+formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
+include 49 exact output matches for originals, up from 11 initially.
+The complete report is regenerated as `build/compatibility.tsv`.
+
+## Implemented subset
+
+- BEGIN/END blocks, shadowing, initialized constants, IF expressions and
+  statements, WHILE, FOR lists, STEP/UNTIL, FOR/WHILE, labels, simple
+  SWITCH declarations and GOTO within the current procedure.
+- INTEGER, REAL, BOOLEAN, CHARACTER and TEXT. Arithmetic includes MOD,
+  REM, MIN and MAX. Boolean AND and OR are eager. The explicit AND THEN
+  and OR ELSE extensions short-circuit.
+- [Arrays](examples/array.sim) with dynamic, multidimensional bounds,
+  runtime range checks, LOWERBOUND, UPPERBOUND and a limit of ten
+  million elements. Array parameters link to their caller's storage.
+- [Procedures](examples/recursive.sim) support scalar parameters, recursion,
+  nested scopes and forward references within block declarations.
+- [Classes](examples/points.sim) support scalar fields, REF, NEW, NONE,
+  reference identity, void methods and simple prefixing. Parameterless
+  virtual procedure calls are supported for visible overrides. Prefixes
+  with fields and class initialization statements remain unsupported.
+- Text operations include BLANKS, COPY, SUB, STRIP, LENGTH, SETPOS,
+  GETCHAR and PUTCHAR. Input includes ININT, LASTITEM, SYSIN.IMAGE
+  and INIMAGE. OUTINT uses minimum field widths. OUTTEXT and OUTCHAR
+  write immediately and OUTIMAGE writes a newline.
+- CHARACTER comparisons, CHAR and RANK use IBM code page 037 for
+  Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
+  modulus 2**32. A zero seed starts at one.
+
+## Compatibility limits
+
+The guide's Appendix I program still requires SIMSET, INSPECT, QUA and
+more complete class support. SIMULATION, coroutines, scalar call by name,
+procedure parameters, general reference fields, formatted real I/O and
+external files are also open. Labels are resolved at procedure scope.
+Text descriptors do not fully share mutations through aliases or SUB
+views. Text ordering follows the VM. Allocated instances persist to exit.
+
+Arithmetic uses VM integers and floating point, including for SHORT
+INTEGER and LONG REAL. IBM overflow, hexadecimal floats, antithetic
+random draws and printer image semantics are not emulated. Input is
+decoded text. The scanner reads sources smaller than 16 MiB into memory.
+The tests compare local VM output against expected results. No IBM
+execution comparison has been performed.

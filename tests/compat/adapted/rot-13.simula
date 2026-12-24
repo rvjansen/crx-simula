@@ -1,0 +1,29 @@
+BEGIN
+    COMMENT EBCDIC letters are not consecutive. Search by position;
+    TEXT PROCEDURE ROT13(INP); TEXT INP;
+    BEGIN
+        CHARACTER PROCEDURE ROT13CHAR(C); CHARACTER C;
+        BEGIN
+            TEXT A;
+            INTEGER I;
+            A :- "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+            ROT13CHAR := C;
+            FOR I := 1 STEP 1 UNTIL 52 DO
+                IF A.GETCHAR = C THEN
+                BEGIN
+                    A.SETPOS(IF MOD(I-1,26) < 13 THEN I+13 ELSE I-13);
+                    ROT13CHAR := A.GETCHAR;
+                    GOTO FOUND
+                END;
+            FOUND:
+        END ROT13CHAR;
+        TEXT OUTP;
+        OUTP :- BLANKS(INP.LENGTH);
+        INP.SETPOS(1);
+        WHILE INP.MORE DO
+            OUTP.PUTCHAR(ROT13CHAR(INP.GETCHAR));
+        ROT13 :- OUTP;
+    END ROT13;
+    OUTTEXT(ROT13("Simula 67: ABC xyz!"));
+    OUTIMAGE
+END

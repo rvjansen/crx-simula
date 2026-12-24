@@ -1,0 +1,68 @@
+name: Native compiler
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: Build and test ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            platform: linux-x64
+            sha256: 3a293348623d9aaef7299e5aaa0eb8904b98bc27e8726457100a4d6d515ae649
+          - runner: macos-15
+            platform: macos-arm64
+            sha256: 2b865862f75c07ee94b0d84b77d58c39f5f418c0b24f88a86e1a612fe195fa43
+          - runner: macos-15-intel
+            platform: macos-x86_64
+            sha256: 653f98cd24a28720ef6c7d074649afd5306dbafb25eb8ce316a176856799d974
+          - runner: windows-2022
+            platform: windows-x64
+            sha256: bb83bda9545c7506592a1d1c71d1f1110b6da65b7431255afd64722aaebab539
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Configure Visual C++ for the Windows SDK
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Fetch and verify cREXX
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          SHA256: ${{ matrix.sha256 }}
+          VERSION: v1.0.0-beta.3
+        run: |
+          asset="CREXX-$VERSION-$PLATFORM"
+          if [[ "$RUNNER_OS" == Windows ]]; then asset="$asset-signed"; fi
+          curl -fsSL --retry 3 -o sdk.zip \
+            "https://github.com/adesutherland/CREXX/releases/download/$VERSION/$asset.zip"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            echo "$SHA256  sdk.zip" | shasum -a 256 -c -
+          else
+            echo "$SHA256  sdk.zip" | sha256sum -c -
+          fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            python -m zipfile -e sdk.zip .
+          else
+            unzip -q sdk.zip
+          fi
+      - name: Package compiler and run recursive Simula example
+        run: python .github/scripts/native.py CREXX-${{ matrix.platform }} ${{ matrix.platform }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crx-simula-${{ matrix.platform }}
+          path: build/dist/crx-simula-${{ matrix.platform }}.*
+          if-no-files-found: error

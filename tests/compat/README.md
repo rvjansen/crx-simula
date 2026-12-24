@@ -24,3 +24,43 @@ This measures coverage of the supplied collection, not conformance to
 the IBM compiler. Expected outputs come from reading the examples.
 Newly accepted files appear as `assembled` until reviewed and added to
 the output checks. Keep the initial baseline for historical comparison.
+
+## Current results
+
+The [current report](current.tsv) retains the original filenames. On the
+local cREXX VM, 49 originals match the expected output, 59 are rejected,
+and two have narrower checks.
+
+- `string-length-2` passes with punctuation whose EBCDIC ranks are below
+  128. Its UTF-8 byte algorithm cannot generally use IBM RANK values.
+- `count-in-octal` assembles. Its full loop would print 2,147,483,647
+  records, so the adapted test exercises values 0 through 64.
+
+Comparisons use exact text after newline normalization, including spaces.
+Python reference calculations check the arithmetic, calendars, search,
+sorting, matrix and random examples. Seeded tests use the documented
+360/370 multiplier and the power-of-two modulus. The zero seed convention
+is a local choice. The report does not establish identical IBM behavior.
+
+## Card-format variants
+
+The [adapted directory](adapted/) contains separate runnable versions.
+The suite checks a 72-byte limit and pads each line to 72 columns.
+All 19 variants have expected outputs. Three also pass as original
+programs, so these counts overlap.
+
+- `dogs` terminates two comments which otherwise hide the VIRTUAL clause.
+  Both the original base method and the corrected override are tested.
+- `binary-search` shortens an identifier to avoid a 12-character collision.
+  `sum-multiples-of-3-and-5` supplies the missing statement separator
+  and shortens a procedure name. `zeckendorf-number-representation`
+  removes dollar signs from comments because they act as separators.
+- `rain` repairs punctuation, a formal parameter mismatch and digit/letter
+  transcription errors. `perfect-numbers` declares the loop index.
+- Both Roman numeral variants move declarations before use. The unchanged
+  originals now test forward references.
+- `rot-13` indexes an explicit alphabet since EBCDIC letters have gaps.
+  `count-in-octal` uses a finite test bound.
+- The three comment examples, expression and string examples, Fibonacci,
+  quicksort and program termination include enclosing blocks or drivers.
+  These test the supplied fragments in a complete program.

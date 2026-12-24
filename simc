@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+cards=no
+if [ "${1-}" = --cards ]; then cards=yes; shift; fi
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then
+    echo "usage: simc [--cards] source.sim [output.rxas]" >&2
+    exit 2
+fi
+test -r "$1" || { echo "Cannot read $1" >&2; exit 1; }
+out=${2:-${1%.sim}.rxas}
+if [ "$1" -ef "$out" ]; then echo "Output would overwrite source" >&2; exit 2; fi
+tmp=$(mktemp -d "${out}.tmp.XXXXXX")
+trap 'rm -f "$tmp/program" "$tmp/cards"; rmdir "$tmp"' EXIT
+src=$1
+if [ "$cards" = yes ]; then
+    cut -c1-72 <"$src" >"$tmp/cards"
+    src=$tmp/cards
+fi
+if rxvm "$root/build/simula.rxbin" -a "$src" >"$tmp/program"; then
+    mv "$tmp/program" "$out"
+else
+    cat "$tmp/program" >&2
+    exit 1
+fi

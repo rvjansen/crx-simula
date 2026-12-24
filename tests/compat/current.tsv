@@ -1,0 +1,111 @@
+source	status	diagnostic
+100-doors.simula	passed	-
+15-puzzle-game.simula	rejected	Line 5: Expected ; near [TILES]
+24-game-solve.simula	rejected	Line 9: Expected ; near [POP]
+24-game.simula	rejected	Line 7: Expected ; near [POP]
+4-rings-or-4-squares-puzzle.simula	passed	-
+99-bottles-of-beer-1.simula	passed	-
+99-bottles-of-beer-2.simula	passed	-
+a+b.simula	passed	-
+abc-problem.simula	rejected	Line 44: Expected ; near [BLOCKS]
+abstract-type-1.simula	rejected	Line 2: Expected BEGIN near [LISTVAL]
+abstract-type-2.simula	rejected	Line 2: Expected BEGIN near [HASHKEY]
+accumulator-factory.simula	rejected	Line 6: Expected ; near [IS]
+ackermann-function.simula	passed	-
+anagrams-deranged-anagrams.simula	rejected	Line 7: Expected scalar class field near [CLASS]
+anagrams.simula	rejected	Line 2: Expected BEGIN near [CIM]
+apply-a-callback-to-an-array.simula	rejected	Line 6: Expected parameter type near [PROCEDURE]
+array-concatenation.simula	rejected	Line 5: Expected ; near [DATA]
+array-length-1.simula	passed	-
+array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
+arrays-1.simula	passed	-
+arrays-2.simula	rejected	Line 7: Expected scalar class field near [REF]
+average-loop-length.simula	rejected	Line 57: Unknown identifier or unsupported construct near [ABS]
+avl-tree-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
+avl-tree-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+babbage-problem.simula	passed	-
+balanced-brackets.simula	passed	-
+binary-digits.simula	passed	-
+binary-search.simula	rejected	Line 26: Duplicate declaration near [BINARYSEARCH]
+bitwise-operations.simula	rejected	Line 25: Expected parameter type near [PROCEDURE]
+brace-expansion-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
+brace-expansion-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+brownian-tree.simula	passed	-
+calendar.simula	rejected	Line 8: Expected ; near [MONTHS]
+case-sensitivity-of-identifiers.simula	passed	-
+chaos-game.simula	passed	-
+classes.simula	passed	-
+comments-1.simula	rejected	Line 2: Expected BEGIN near []
+comments-2.simula	rejected	Line 2: Expected BEGIN near []
+comments-3.simula	rejected	Line 2: Expected BEGIN near []
+conditional-structures-1.simula	passed	-
+conditional-structures-2.simula	passed	-
+conways-game-of-life.simula	rejected	Line 13: Expected scalar class field near [REF]
+copy-a-string.simula	passed	-
+count-in-octal.simula	assembled	Prints through MAXINT; see bounded card test
+count-occurrences-of-a-substring.simula	passed	-
+create-a-two-dimensional-array-at-runtime.simula	passed	-
+day-of-the-week.simula	passed	-
+determinant-and-permanent.simula	rejected	Line 68: Unknown identifier or unsupported construct near [INREAL]
+determine-if-a-string-is-numeric.simula	rejected	Line 12: Type mismatch, expected C near [.]
+dining-philosophers.simula	rejected	Line 21: Expected scalar class field near [REF]
+dogs.simula	passed	-
+empty-program.simula	passed	-
+exponentiation-order.simula	rejected	Line 1: Expected BEGIN near [OUTTEXT]
+factorial.simula	passed	-
+fibonacci-sequence.simula	rejected	Line 1: Expected BEGIN near [INTEGER]
+five-weekends.simula	passed	-
+fizzbuzz.simula	passed	-
+function-definition.simula	passed	-
+greatest-common-divisor.simula	passed	-
+hello-world-line-printer.simula	passed	-
+hello-world-text.simula	passed	-
+inheritance-single.simula	passed	-
+jensens-device.simula	rejected	Line 7: Scalar NAME parameters unsupported near [I]
+kronecker-product.simula	passed	-
+levenshtein-distance.simula	passed	-
+loops-break.simula	passed	-
+loops-continue.simula	passed	-
+loops-downward-for.simula	passed	-
+loops-for-with-a-specified-step.simula	passed	-
+loops-for.simula	passed	-
+loops-while.simula	passed	-
+mandelbrot-set.simula	rejected	Line 8: Expected ; near [ADD]
+multiplication-tables.simula	passed	-
+nested-function.simula	rejected	Line 6: Expected BEGIN near [SIMSET]
+ordered-words.simula	rejected	Line 22: Unknown identifier or unsupported construct near [INFILE]
+palindrome-detection.simula	passed	-
+perfect-numbers.simula	rejected	Line 1: Expected BEGIN near [BOOLEAN]
+pi-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
+pi-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+power-set.simula	rejected	Line 1: Expected BEGIN near [SIMSET]
+prime-decomposition.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+primes---allocate-descendants-to-their-ancestors.simula	rejected	Line 14: Expected scalar class field near [CLASS]
+program-termination.simula	rejected	Line 1: Expected BEGIN near [IF]
+rain.simula	rejected	Line 2: Expected ; near [:]
+reverse-a-string.simula	passed	-
+roman-numerals-decode.simula	passed	-
+roman-numerals-encode.simula	passed	-
+rot-13.simula	rejected	Line 1: Expected BEGIN near [TEXT]
+runtime-evaluation-in-an-environment.simula	rejected	Line 6: Expected scalar class field near [CLASS]
+safe-primes-and-unsafe-primes.simula	rejected	Line 5: Expected ; near [DATA]
+set.simula	rejected	Line 1: Expected BEGIN near [SIMSET]
+short-circuit-evaluation.simula	passed	-
+sieve-of-eratosthenes-1.simula	passed	-
+sieve-of-eratosthenes-2.simula	rejected	Line 7: Expected scalar class field near [REF]
+sort-an-array-of-composite-structures.simula	rejected	Line 9: Expected ; near [IS]
+sorting-algorithms-bubble-sort.simula	passed	-
+sorting-algorithms-quicksort.simula	rejected	Line 1: Expected BEGIN near [PROCEDURE]
+sorting-algorithms-sleep-sort.simula	rejected	Line 1: Expected BEGIN near [SIMULATION]
+string-case.simula	rejected	Line 1: Expected BEGIN near [TEXT]
+string-concatenation.simula	rejected	Line 1: Expected BEGIN near [TEXT]
+string-length-1.simula	passed	-
+string-length-2.simula	limited	Punctuation only. UTF-8 algorithm incompatible with EBCDIC RANK
+sum-multiples-of-3-and-5.simula	rejected	Line 22: Unknown identifier or unsupported construct near [SUMMULTIPLES]
+the-twelve-days-of-christmas.simula	passed	-
+tokenize-a-string-with-escaping.simula	rejected	Line 1: Expected BEGIN near [SIMSET]
+tokenize-a-string.simula	rejected	Line 5: Expected ; near [ARR]
+vector-products.simula	rejected	Line 5: Expected parameter type near [REF]
+village.simula	rejected	Line 1: Expected BEGIN near [SIMULATION]
+word-frequency.simula	rejected	Line 2: Expected BEGIN near [CIM]
+zeckendorf-number-representation.simula	rejected	Line 20: Unknown identifier or unsupported construct near [=]

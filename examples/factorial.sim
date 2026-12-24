@@ -1,0 +1,8 @@
+BEGIN
+  INTEGER N, F;
+  F := 1;
+  FOR N := 1 STEP 1 UNTIL 6 DO F := F*N;
+  OutText("6! = ");
+  OutInt(F,3);
+  OutImage
+END;
