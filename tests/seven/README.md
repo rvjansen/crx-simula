@@ -37,10 +37,10 @@ open its own source. It writes a .bak file there.
 | nim | Alternating players, legal moves, match counts and loser |
 | hospital, hospital-diag, counter | Summary and trace consistency, counter rows and fixed-seed regression values |
 
-The four programs using EXTERNAL CLASS are linked by the test runner.
-It replaces the import with the declarations from animal.sim or
-point2d.sim inside the main block. The other 16 programs compile directly.
-This source-level step handles these two libraries only.
+The compiler builds `build/seven/animal.smi` and `build/seven/point2d.smi`
+separately. The four EXTERNAL CLASS clients compile unmodified with
+`--lib build/seven`. The fixed-seed point test uses a separate temporary
+image of the Point2d class. See the [module guide](../../doc/modules.md).
 
 The five clock-seeded programs run first with the original clock expression
 and again with seed 1 in a temporary source. The hospital and counter

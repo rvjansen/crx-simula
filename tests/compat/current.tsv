@@ -21,15 +21,15 @@ array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
 arrays-1.simula	passed	-
 arrays-2.simula	passed	-
 average-loop-length.simula	assembled	20 million trials exceed the normal test budget
-avl-tree-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
-avl-tree-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+avl-tree-1.simula	module	avl.smi
+avl-tree-2.simula	passed	-
 babbage-problem.simula	passed	-
 balanced-brackets.simula	passed	-
 binary-digits.simula	passed	-
 binary-search.simula	rejected	Line 26: Duplicate declaration near [BINARYSEARCH]
 bitwise-operations.simula	passed	-
-brace-expansion-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
-brace-expansion-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+brace-expansion-1.simula	module	arraylists.smi
+brace-expansion-2.simula	passed	-
 brownian-tree.simula	passed	-
 calendar.simula	passed	-
 case-sensitivity-of-identifiers.simula	passed	-
@@ -76,10 +76,10 @@ nested-function.simula	passed	-
 ordered-words.simula	passed	-
 palindrome-detection.simula	passed	-
 perfect-numbers.simula	rejected	Line 1: Expected BEGIN near [BOOLEAN]
-pi-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
-pi-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+pi-1.simula	module	bignum.smi
+pi-2.simula	assembled	Unbounded digit generator
 power-set.simula	passed	-
-prime-decomposition.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
+prime-decomposition.simula	rejected	Line 7: Unknown identifier or unsupported construct near [CLASS]
 primes---allocate-descendants-to-their-ancestors.simula	rejected	Line 161: Duplicate declaration near [LIST_OF_REAL]
 program-termination.simula	rejected	Line 1: Expected BEGIN near [IF]
 rain.simula	rejected	Line 2: Expected ; near [:]

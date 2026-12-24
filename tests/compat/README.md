@@ -12,7 +12,8 @@ runner](../check.crexx) writes `build/compatibility.tsv`. Compare it with the
 `diff -u tests/compat/baseline.tsv build/compatibility.tsv`.
 
 Each file goes through the compiler without card truncation or rewriting.
-The runner assembles any successful translation in a temporary directory.
+The runner builds class images for three library sources and assembles
+successful client translations in a temporary directory.
 Only programs listed in the expected output table run. Compilation of each original has a
 ten-second timeout. A compilation regression in that table, wrong output,
 unexpected compiler failure, timeout or assembler failure fails the suite.
@@ -27,12 +28,17 @@ the output checks. Keep the initial baseline for historical comparison.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 71 originals match the expected output, 31 are rejected,
-and eight have narrower checks. Stored reference results check the full
+local cREXX VM, 73 originals match the expected output, three compile as
+library modules, 25 are rejected and nine have narrower checks. Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
 with IBM floating point.
 
+- `avl-tree-1`, `brace-expansion-1` and `pi-1` build the AVL, ARRAYLISTS
+  and BIGNUM [class images](../../doc/modules.md). The AVL and brace
+  expansion clients have output checks. The unmodified `pi-2` generates
+  digits indefinitely, so the smoke suite checks a build copy that stops
+  after the first 40 digits.
 - `tokenize-a-string` stores SUB views in an object’s text array.
   `determine-if-a-string-is-numeric` reads the last character of a SUB
   view. Its output fixture uses `<U+008D>` for the character produced

@@ -1,0 +1,7 @@
+external class meter=library;
+external integer procedure fact;
+begin
+  ref(meter) m;
+  m :- new meter(4);
+  outint(fact(m.next),3); outimage
+end

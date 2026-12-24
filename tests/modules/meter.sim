@@ -1,0 +1,4 @@
+class meter(n); integer n;
+begin
+  integer procedure next; next := n+1;
+end meter;

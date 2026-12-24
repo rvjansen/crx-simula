@@ -222,6 +222,7 @@ corpus: procedure expose testroot work nl htab label
   rejected = 0
   assembled = 0
   limited = 0
+  modules = 0
   list = testroot || '/sources'
   do while lines(list) > 0
     file = linein(list)
@@ -230,14 +231,23 @@ corpus: procedure expose testroot work nl htab label
     total = total+1
     diag = '-'
     state = ''
-    status = shell('cd' work '&& timeout 10 rxvm "$OLDPWD/build/simula.rxbin" -a "$OLDPWD/tests/compat/sources/' || file || '" >program.rxas')
+    status = 0
+    m = wordpos(key,'avl-tree-1 brace-expansion-1 pi-1')
+    if m > 0 then do
+      member = word('avl arraylists bignum',m)
+      call must './simc --module tests/compat/sources/' || file testroot || '/' || member || '.smi'
+      state = 'module'
+      diag = member || '.smi'
+      modules = modules+1
+    end
+    else status = shell('cd' work '&& timeout 10 rxvm "$OLDPWD/build/simula.rxbin" -a --lib .. "$OLDPWD/tests/compat/sources/' || file || '" >program.rxas')
     if status <> 0 then do
       diag = space(readfile(work || '/program.rxas'))
       if status <> 1 | left(diag,5) <> 'Line ' | hasref(key) | key = 'count-in-octal' then call fail diag
       state = 'rejected'
       rejected = rejected+1
     end
-    else do
+    else if m = 0 then do
       call assemble
       if hasref(key) then do
         if key = 'ordered-words' then call writefile work || '/unixdict.txt','abcdef' || nl || 'aabbcc' || nl || 'abc' || nl || 'defba' || nl
@@ -253,6 +263,7 @@ corpus: procedure expose testroot work nl htab label
       else do
         state = 'assembled'
         diag = 'Needs an output check'
+        if key = 'pi-2' then diag = 'Unbounded digit generator'
         if key = 'count-in-octal' then diag = 'Prints through MAXINT; see bounded card test'
         if key = 'average-loop-length' then diag = '20 million trials exceed the normal test budget'
         assembled = assembled+1
@@ -261,7 +272,7 @@ corpus: procedure expose testroot work nl htab label
     report = report || file || htab || state || htab || diag || nl
   end
   call writefile 'build/compatibility.tsv',report
-  say total 'sources,' passed 'passed,' limited 'limited,' assembled 'assembled,' rejected 'rejected'
+  say total 'sources,' passed 'passed,' limited 'limited,' modules 'modules,' assembled 'assembled,' rejected 'rejected'
   /* The other entries are stdin, card cases, the PGM and the end marker. */
   originals = countstr(nl || '@',refdata)-countstr(nl || '@input/',refdata)-countstr(nl || '@card/',refdata)-2
   if passed+limited <> originals then call fail 'Missing original checks'
@@ -307,6 +318,10 @@ seven: procedure expose testroot nl work
   raw = testroot || '/originals'
   call must 'unzip -qj' download '"code/simula/*.sim" -d' raw
   call must 'mkdir -p build/seven/originals && cp' raw || '/*.sim build/seven/originals/'
+  do j = 1 to 2
+    lib = word('animal point2d',j)
+    call must './simc --module' raw || '/' || lib || '.sim build/seven/' || lib || '.smi'
+  end
   list = testroot || '/names'
   call must 'cd' raw '&& printf "%s\n" *.sim > ../names'
   count = 0
@@ -316,20 +331,9 @@ seven: procedure expose testroot nl work
     if key = 'animal' | key = 'point2d' then iterate
     call startcase key
     src = readfile(raw || '/' || file)
-    lib = ''
-    if key = 'pets-1' | key = 'pets-2' then lib = 'animal'
-    if key = 'circle' | key = 'point2d-test' then lib = 'point2d'
-    if lib <> '' then do
-      a = pos('EXTERNAL CLASS' upper(lib),upper(src))
-      if a = 0 then call fail 'Class import missing'
-      b = pos(';',src,a)
-      src = left(src,a-1) || substr(src,b+1)
-      a = pos('BEGIN',src)+4
-      src = left(src,a) || nl || readfile(raw || '/' || lib || '.sim') || substr(src,a+1)
-    end
     program = work || '/program.sim'
     call writefile program,src
-    call compilecase program,''
+    call compilecase program,'--lib build/seven'
     dest = 'build/seven/' || key
     call must 'mkdir -p' dest '&& for ext in sim rxas rxbin; do cp' work || '/program.$ext' dest || '/' || key || '.$ext || exit 1; done'
     if key = 'goto' then do
@@ -354,10 +358,16 @@ seven: procedure expose testroot nl work
     end
     else if wordpos(key,'counter nim hospital hospital-diag point2d-test') > 0 then do
       call simulation key,execute('',0),0
-      fixed = changestr('Entier(ClockTime)',src,'1')
-      if fixed == src then call fail 'Clock seed missing'
-      call writefile program,fixed
-      call compilecase program,''
+      seedsource = src
+      if key = 'point2d-test' then seedsource = readfile(raw || '/point2d.sim')
+      fixed = changestr('Entier(ClockTime)',seedsource,'1')
+      if fixed == seedsource then call fail 'Clock seed missing'
+      if key = 'point2d-test' then do
+        call writefile work || '/point2d.sim',fixed
+        call must './simc --module' work || '/point2d.sim' work || '/point2d.smi'
+      end
+      else call writefile program,fixed
+      call compilecase program,'--lib' work
       call simulation key,execute('',0),1
     end
     else call runcheck key,0

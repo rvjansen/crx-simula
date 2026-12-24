@@ -134,3 +134,4 @@ check tests/lamprecht.sim 'TTTFFFTT
  1.00 0.75 0.50 0.25 0.00
 -23  75.0,
 OK  5.03'
+sh tests/modules/run.sh

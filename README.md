@@ -105,7 +105,8 @@ Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 20 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 71 exact output matches for originals, up from 11 initially.
+include 73 exact output matches for originals and three separately built
+class images, up from 11 exact matches initially.
 The complete report is regenerated as `build/compatibility.tsv`.
 
 The [Mandelbrot example](examples/mandelbrot.sim) renders 800 × 600 pixels
@@ -188,6 +189,25 @@ archive and tests 20 programs using two class libraries. Try
   truncates existing files. Modified direct files are rewritten on CLOSE.
   SETACCESS selects fixed or variable records, CP037 and ASA controls.
   File objects require a newer assembler than the pinned beta.3 SDK.
+
+## Separate compilation
+
+Build a class image and a recursive procedure object, then compile a
+client against both members.
+
+```sh
+mkdir -p build/lib
+./simc --module tests/modules/meter.sim build/lib/library.smi
+./simc --module tests/modules/fact.sim build/lib/fact.smi
+./simc --lib build/lib tests/modules/client.sim build/client.rxas
+rxas build/client
+rxvm build/client
+# 120
+```
+
+The [module guide](doc/modules.md) covers EXTERNAL CLASS, member names,
+program prefixes and replacing procedure objects with `--relink`.
+Changing a class requires recompiling its clients.
 
 ## External procedures
 

@@ -3,15 +3,21 @@ import rxfnsb
 
 arg argv = .string[]
 sourcefile = ''
+moduleflag = 0
+relinkflag = 0
+librarypath = '.'
 arithmetic = 'native'
 precision = ''
 i = 1
 do while i <= argv[0]
   option = argv[i]
-  if option = '--mode' | option = '--digits' then do
+  if option = '--module' then moduleflag = 1
+  else if option = '--relink' then relinkflag = 1
+  else if option = '--mode' | option = '--digits' | option = '--lib' then do
     i = i+1
     if i > argv[0] then call usage
-    if option = '--mode' then arithmetic = lower(argv[i])
+    if option = '--lib' then librarypath = argv[i]
+    else if option = '--mode' then arithmetic = lower(argv[i])
     else if argv[i] = '' then call usage
     else precision = argv[i]
   end
@@ -28,14 +34,27 @@ if precision <> '' then do
   if precision+0 < 1 | precision+0 > 1000 then call usage
 end
 else precision = '34'
-call compile sourcefile,arithmetic,precision+0
+if relinkflag then do
+  if moduleflag then call usage
+  call relink sourcefile,librarypath
+end
+else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath
 return
 usage: procedure
-say 'usage: simc [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
-  arg path = .string, selected = .string, requested = .int
+compile: procedure expose objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string
+  objectname = ''
+  linked = ''
+  objects = ''
+  objectoptions = ''
+  unit = makeunit
+  libdir = directory
+  exports = ''
+  unitbody = ''
+  taped = 0
   backend = selected
   workingdigits = requested
   if backend = 'ibm370' then workingdigits = 200
@@ -62,6 +81,7 @@ compile: procedure expose textused thunkexit callbacks bindings transfers jumpow
   methodstates = ''
   /* g25 is the executing coroutine, g26 its procedure depth and g27
      the requested transfer. g20 propagates suspension up the VM stack. */
+  if unit | pos('EXTERNAL',upper(src)) > 0 then call prepareunits
   sourcecase = upper(src)
   transfers = pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
   if transfers then do
@@ -97,7 +117,12 @@ compile: procedure expose textused thunkexit callbacks bindings transfers jumpow
   serial = 0
   defined = ''
   used = ''
-  funcs = ''
+  funcs = linked
+  if wordpos('TEXT',objectoptions) > 0 then textused = 1
+  if wordpos('INPUT',objectoptions) > 0 then inputused = 1
+  if wordpos('REAL',objectoptions) > 0 then realused = 1
+  if wordpos('NORMAL',objectoptions) > 0 then normalused = 1
+  libraryused = objectoptions
   current = ''
   retval = ''
   names = ''
@@ -133,6 +158,23 @@ compile: procedure expose textused thunkexit callbacks bindings transfers jumpow
   if kind <> 'EOF' then call fail 'Unexpected trailing input'
   do j = 1 to words(used)
     if wordpos(word(used,j),defined) = 0 then call fail 'Undefined label' word(used,j)
+  end
+  if unit then do
+    if exports = '' then call fail 'No module exports'
+    if objectname <> '' then do
+      if words(exports) <> 1 | linked <> '' then call fail 'Compile one external procedure at a time'
+      if globals <> 79 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if inputused then objectoptions = objectoptions 'INPUT'
+      if realused then objectoptions = objectoptions 'REAL'
+      if normalused then objectoptions = objectoptions 'NORMAL'
+      if textused then objectoptions = objectoptions 'TEXT'
+      say strip('SIMULA67-P1' backend strip(exports) objects strip(objectoptions libraryused))
+      say left(funcs,length(funcs)-1)
+      return
+    end
+    say 'SIMULA67-1' backend strip(exports)
+    say left(unitbody,length(unitbody)-1)
+    return
   end
   statements = code
   code = startup
@@ -213,7 +255,245 @@ fail: procedure expose ln tok
   say 'Line' ln':' msg 'near [' || tok || ']'
   exit 1
 
-scan: procedure expose src idx tok kind ln tokenstart
+/* These comment records delimit replaceable procedure bodies. Matching
+   the complete interface also checks backend and runtime dependencies. */
+objectblock: procedure = .string
+  arg member = .string, header = .string, body = .string
+  return '/* SIMULA-OBJECT' member strip(header) '*/' || '0a'x || body || '/* SIMULA-END */' || '0a'x
+
+relink: procedure expose ln tok
+  arg path = .string, directory = .string
+  ln = 1
+  tok = ''
+  program = loadtext(path,'0a'x,'return')
+  marker = '0a'x || '/* SIMULA-OBJECT '
+  finish = '0a'x || '/* SIMULA-END */' || '0a'x
+  cursor = 1
+  output = ''
+  do forever
+    start = pos(marker,program,max(1,cursor-1))
+    if start = 0 then leave
+    stop = pos('0a'x,program,start+1)
+    last = pos(finish,program,stop)
+    if last = 0 then call fail 'Unterminated procedure object'
+    record = substr(program,start+1,stop-start-1)
+    member = word(record,3)
+    if member = '' | length(member) > 12 then call fail 'Invalid member name'
+    do j = 1 to length(member)
+      if pos(substr(member,j,1),'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') = 0 then call fail 'Invalid member name'
+    end
+    tok = member
+    image = loadtext(directory || '/' || lower(member) || '.smi','0a'x,'return')
+    split = pos('0a'x,image)
+    if split = 0 then call fail 'Missing procedure object'
+    header = strip(left(image,split-1))
+    if header <> subword(record,4,words(record)-4) | word(header,1) <> 'SIMULA67-P1' then call fail 'Incompatible procedure object'
+    output = output || substr(program,cursor,start-cursor+1) || objectblock(member,header,substr(image,split+1))
+    cursor = last+length(finish)
+  end
+  if cursor = 1 then call fail 'No linked procedure objects'
+  say strip(output || substr(program,cursor),'T','0a'x)
+  return
+
+/* A separately checked image holds an export directory and the token
+   stream needed to bind declarations in the importing block. Delimiters
+   occur before the token payload, so literal spaces and colons survive. */
+recordtoken: procedure = .string expose ln kind tok
+  return ln || ':' || kind || ':' || tok || '0a'x
+
+importunit: procedure = .string expose linked objects objectoptions unit tok kind libdir provided backend
+  requested = 'C'
+  if tok = 'CLASS' then call scan
+  else do
+    requested = 'V'
+    wide = tok = 'LONG'
+    if wide | tok = 'SHORT' then call scan
+    k = wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER')
+    if k > 0 then do
+      requested = substr('IFBSC',k,1)
+      if wide then requested = longtype()
+      call scan
+    end
+    requested = 'P' || requested
+    call need 'PROCEDURE'
+  end
+  result = ''
+  do forever
+    if kind <> 'ID' then call fail 'Expected external identifier'
+    key = tok
+    member = key
+    call scan
+    if tok = '=' then do
+      call scan
+      if kind <> 'ID' then call fail 'Expected library member'
+      member = tok
+      call scan
+    end
+    symbol = requested || ':' || key
+    if wordpos(symbol,provided) = 0 then do
+      path = libdir || '/' || lower(member) || '.smi'
+      image = loadtext(path,'0a'x,'return')
+      if image = '-8 OPEN ERROR' | image = '' then call fail 'Missing external member' path
+      split = pos('0a'x,image)
+      if split = 0 | length(image) >= 16777216 then call fail 'Invalid external image' path
+      header = left(image,split-1)
+      format = word(header,1)
+      if format <> 'SIMULA67-1' & format <> 'SIMULA67-P1' then call fail 'Invalid external image' path
+      if word(header,2) <> backend then call fail 'Arithmetic mode mismatch in' path
+      entries = subword(header,3)
+      if requested = 'C' & wordpos('B:' || key,entries) > 0 then do
+        if tok <> ';' then call fail 'Expected single program prefix'
+        call scan
+        call need key
+        call need 'BEGIN'
+        return result || '1:ID:BEGIN' || '0a'x || substr(image,split+1)
+      end
+      if wordpos(symbol,entries) = 0 then call fail 'External declaration mismatch for' key
+      if split >= length(image) then call fail 'Empty external member' key
+      if format = 'SIMULA67-P1' then do
+        if unit then call fail 'Procedure objects require a main program'
+        spec = word(header,4)
+        if word(header,3) <> symbol | left(spec,2) <> requested | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'Invalid procedure interface' key
+        if wordpos(key,objects) = 0 then do
+          objects = objects key
+          objectoptions = objectoptions subword(header,5)
+          linked = linked || objectblock(member,header,substr(image,split+1))
+        end
+        else if pos('/* SIMULA-OBJECT' member strip(header) '*/',linked) = 0 then call fail 'Conflicting external procedure' key
+        result = result || '1:OBJ:' || key || ' ' || spec || '0a'x
+      end
+      else do
+        provided = provided entries
+        result = result || substr(image,split+1)
+      end
+    end
+    if tok <> ',' then leave
+    call scan
+  end
+  call need ';'
+  return result
+
+prepareunits: procedure expose src idx ln kind tok taped unit provided unitbody exports
+  provided = ''
+  prefix = ''
+  program = ''
+  blockname = ''
+  startbody = 0
+  stopbody = 0
+  depth = 0
+  nested = 0
+  number = 0
+  ended = 0
+  lasttoken = ''
+  lastoffset = 0
+  call scan
+  do while kind <> 'EOF'
+    number = number+1
+    if unit then do
+      if number = 1 & tok = 'CLASS' then blockname = '?'
+      if number = 2 & blockname = '?' then blockname = tok
+      if number = 3 & tok <> ';' then blockname = ''
+      if number = 4 & tok = 'BEGIN' & blockname <> '' then startbody = length(program)+length(recordtoken())+1
+      if tok = 'CLASS' & depth = 1 & stopbody = 0 then nested = 1
+      if nested & startbody > 0 & stopbody > 0 then do
+        if ended then call fail 'Trailing declarations after prefix class'
+        if tok = ';' | tok = '.' then ended = 1
+      end
+      if tok = 'BEGIN' then depth = depth+1
+      if tok = 'END' then do
+        depth = depth-1
+        if depth = 0 & stopbody = 0 then stopbody = length(program)+1
+      end
+    end
+    if tok = 'EXTERNAL' then do
+      first = recordtoken()
+      call scan
+      if tok = 'ASSEMBLY' then program = program || first
+      else do
+        imported = importunit()
+        if program = '' then prefix = prefix || imported
+        else program = program || imported
+        iterate
+      end
+    end
+    if unit = 0 & program = '' & prefix <> '' then do
+      if tok = 'SIMSET' | tok = 'SIMULATION' then do
+        program = recordtoken()
+        call scan
+        if tok <> 'BEGIN' then call fail 'Expected BEGIN after system prefix'
+      end
+      if tok = 'BEGIN' then do
+        /* Make declarations before BEGIN visible in the same scope as
+           overrides and declarations inside the main block. */
+        program = program || recordtoken() || prefix
+        prefix = ''
+        call scan
+        iterate
+      end
+    end
+    if tok = 'BEGIN' then provided = ''
+    lastoffset = length(program)
+    lasttoken = tok
+    program = program || recordtoken()
+    call scan
+  end
+  beginrec = '1:ID:BEGIN' || '0a'x
+  endrec = ln || ':ID:END' || '0a'x
+  if unit then do
+    if startbody > 0 & nested then do
+      if left(blockname,3) = 'ZYG' then call fail 'Reserved external class name' blockname
+      /* Declaration-only prefix libraries introduce their own classes
+         into the prefixed program's declaration scope. */
+      if stopbody <= startbody then call fail 'Invalid class prefix'
+      exports = 'B:' || blockname
+      unitbody = substr(program,startbody,stopbody-startbody)
+    end
+    else do
+      if lasttoken = '.' then program = left(program,lastoffset)
+      if lasttoken <> ';' then program = program || ln || ':OP:;' || '0a'x
+      unitbody = prefix || program
+    end
+    src = beginrec || unitbody || endrec
+  end
+  else if prefix <> '' then do
+    /* Enclose a prefixed main program in the scope of its imports. */
+    src = beginrec || prefix || program || endrec
+  end
+  else src = program
+  if length(src) >= 16777216 then call fail 'Linked token stream too large'
+  idx = 1
+  ln = 1
+  taped = 1
+  return
+
+readtoken: procedure expose src idx ln kind tok tokenstart
+  tokenstart = idx
+  if idx > length(src) then do
+    kind = 'EOF'
+    tok = ''
+    return
+  end
+  stop = pos('0a'x,src,idx)
+  if stop = 0 then call fail 'Truncated external image'
+  line = substr(src,idx,stop-idx)
+  idx = stop+1
+  a = pos(':',line)
+  b = pos(':',line,a+1)
+  if a < 2 | a > 9 | b <= a+1 | b >= length(line) then call fail 'Invalid external token'
+  do j = 1 to a-1
+    if pos(substr(line,j,1),'0123456789') = 0 then call fail 'Invalid image line number'
+  end
+  kind = substr(line,a+1,b-a-1)
+  if wordpos(kind,'ID OP I F Q S C OBJ') = 0 then call fail 'Invalid external token kind'
+  ln = left(line,a-1)+0
+  tok = substr(line,b+1)
+  return
+
+scan: procedure expose src idx tok kind ln tokenstart taped
+  if taped then do
+    call readtoken
+    return
+  end
   letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
   digits = '0123456789'
   do forever
@@ -336,10 +616,11 @@ emit: procedure expose code backend
   return
 
 /* Operands carry their Simula type before the register number. */
-fresh: procedure = .string expose count serial
+fresh: procedure = .string expose count serial objectname
   arg typ = .string
   if typ = 'L' | typ = 'p' then do
     serial = serial+1
+    if objectname <> '' then return 'ext_' || objectname || '_' || typ || serial
     return typ || serial
   end
   count = count+1
@@ -499,7 +780,8 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose names slots tok kind idx ln tokenstart
+block: procedure expose names slots tok kind idx ln tokenstart unit exports objectname objects
+  topunit = unit & tokenstart = 1
   call need 'BEGIN'
   outer = names
   saved = slots
@@ -510,7 +792,16 @@ block: procedure expose names slots tok kind idx ln tokenstart
   cls = ''
   types = 'INTEGER REAL BOOLEAN TEXT CHARACTER'
   typ = ''
-  do while tok = 'EXTERNAL' | tok = '%' | wordpos(tok,types) > 0 | tok = 'SHORT' | tok = 'LONG' | tok = 'PROCEDURE' | tok = 'CLASS' | tok = 'REF' | tok = 'SWITCH' | isclass(tok)
+  do while kind = 'OBJ' | tok = 'EXTERNAL' | tok = '%' | wordpos(tok,types) > 0 | tok = 'SHORT' | tok = 'LONG' | tok = 'PROCEDURE' | tok = 'CLASS' | tok = 'REF' | tok = 'SWITCH' | isclass(tok)
+    if kind = 'OBJ' then do
+      objkey = word(tok,1)
+      if wordpos(objkey,localnames) > 0 then call fail 'Duplicate declaration'
+      localnames = objkey localnames
+      names = objkey names
+      slots = word(tok,2) slots
+      call scan
+      iterate
+    end
     if tok = 'EXTERNAL' | tok = '%' then do
       localnames = librarydecl(localnames)
       iterate
@@ -624,6 +915,7 @@ block: procedure expose names slots tok kind idx ln tokenstart
       call scan
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
+      if topunit & exports = '' & words(localnames) = 1 then objectname = tok
       pending = pending routine(typ,0)
       call need ';'
       iterate
@@ -697,6 +989,29 @@ block: procedure expose names slots tok kind idx ln tokenstart
   end
   do f = 1 to words(forwardrefs)
     if isclass(word(forwardrefs,f)) = 0 then call fail 'Unknown reference class' word(forwardrefs,f)
+  end
+  if topunit then do
+    if tok <> 'END' then call fail 'Expected module declarations only'
+    if exports = '' then do u = 1 to words(localnames)
+      exported = word(localnames,u)
+      desc = metadata(exported)
+      if left(desc,1) = 'K' then do
+        if left(exported,3) = 'ZYG' then call fail 'Reserved external class name' exported
+        exports = exports 'C:' || exported
+      end
+      else if left(desc,1) = 'P' then do
+        if left(exported,3) = 'ZYQ' then call fail 'Reserved external procedure name' exported
+        if objectname <> '' then do
+          if namemodes(entryof(desc)) <> '' then call fail 'Unsupported external parameter mode'
+          do p = 2 to pos(':',desc)-1
+            if pos(substr(desc,p,1),'VIFQBCSifqbcs') = 0 then call fail 'Unsupported external parameter type'
+          end
+          objects = desc
+        end
+        exports = exports left(desc,2) || ':' || exported
+      end
+      else call fail 'Expected external class or procedure' exported
+    end
   end
   if classes <> '' then call classbodies classes
   if pending <> '' then call compilepending pending
@@ -1522,6 +1837,7 @@ bindproc: procedure = .string expose bindings
   actual = lookup()
   call checktype actual,'P'
   entry = entryof(actual)
+  if left(entry,4) = 'ext_' then call fail 'External procedure callbacks unsupported'
   key = word(translate(entry,' ','@'),1)
   if left(entry,2) = 'cb' then key = substr(entry,pos('~',entry)+1)
   if substr(profile,2,1) <> substr(actual,2,1) then call fail 'Procedure result mismatch'
@@ -3396,6 +3712,7 @@ evaluateactual: procedure = .string
   arg spec = .string, writable = .int
   location = reg(fresh('I'))
   x = fresh(substr(spec,2,1))
+  if left(x,1) = 'R' then x = x || ':' || refclass(substr(spec,2))
   call emit 'null' location
   guarded = begincall()
   call emit 'call2' reg(x) || ',thunk(),' || reg(substr(spec,2)) || ',' || location
@@ -3674,6 +3991,10 @@ objectstmt: procedure expose tok system
       arr = fieldarray(owner,field)
       owner = subscript(arr)
       field = substr(arr,2)
+    end
+    if left(field,1) = 'R' & (tok = '.' | tok = 'QUA') then do
+      obj = readfield(owner,field)
+      iterate
     end
     if left(field,1) = 'P' & substr(field,2,1) = 'R' then do
       obj = invoke(field,owner || '!' || cls || '!' || attr)
