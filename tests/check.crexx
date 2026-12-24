@@ -858,7 +858,6 @@ controlchecks: procedure expose nl work
   manifest = root || 'manifest.txt'
   records = root || 'release12.txt'
   matched = 0
-  differences = 0
   do while lines(manifest) > 0
     key = word(linein(manifest),1)
     row = linein(records)
@@ -867,7 +866,7 @@ controlchecks: procedure expose nl work
     first = pos('|',row)+1
     last = pos('|',row,first)
     if first < 2 | last < first then call fail 'Invalid reference row' row
-    flags = '--ibm-scope --cards --mode ibm370'
+    flags = '--ibm-scope --ibm-labels --cards --mode ibm370'
     if word(row,3) = '-' then do
       log = work || '/diagnostic'
       code = shell('timeout 15 ./simc' flags root || key || '.sim' work || '/strict.rxas >' || log '2>&1')
@@ -886,17 +885,17 @@ controlchecks: procedure expose nl work
       if key = 'finished' then expected = 'Object is not detached'
     end
     if key = 'nested' then expected = '812'
-    differs = key = 'switch' & expected = 'XY'
-    if differs then expected = 'Y'
     call equal execute(data,status),expected || nl
-    if differs then do
-      say 'DIFF' row 'local' expected
-      differences = differences+1
+    matched = matched+1
+    if key = 'switch' | key = 'late' | key = 'nameside' then do
+      call startcase 'default-' || key
+      call compilecase root || key || '.sim',''
+      if key = 'switch' then expected = 'Y'
+      call equal execute('',0),expected || nl
     end
-    else matched = matched+1
   end
   if lines(records) > 0 then call fail 'Unused control records'
-  say matched 'matching control outcomes,' differences 'known differences'
+  say matched 'matching control outcomes'
   return
 
 ibmprobes: procedure expose nl work

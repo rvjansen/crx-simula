@@ -4,7 +4,10 @@ A Simula 67 compiler in cREXX targeting source compatibility with Simula for
 IBM System/360 and System/370. The scanner, recursive descent parser,
 type checks and RXAS generator live in [simula.crexx](simula.crexx)
 and compile with `options levell`. The shell driver handles files and
-optional card columns. See the [compatibility limits](#compatibility-limits) for known differences. Generated programs run directly on the cREXX VM.
+optional card columns. Generated programs run on the cREXX VM.
+
+For IBM programs, see the [Release 12 options](#ibm-release-12-options),
+[comparison results](#compatibility-testing) and [known limits](#compatibility-limits).
 
 ## Build and run
 
@@ -100,35 +103,56 @@ sequence numbers. Extract the Simula source from JCL first.
 - EQ, NE, LT, LE, GT and GE are accepted alongside symbolic comparisons.
   Array bounds and subscripts use parentheses.
 
+## IBM Release 12 options
+
+The options are independent. Use the repository's shell driver to combine
+them for a card-format source file.
+
+```sh
+./simc --cards --ibm-scope --ibm-labels --mode ibm370 tests/ibm/control/switch.sim build/switch.rxas
+rxas build/switch.rxas
+rxvm build/switch.rxbin
+# XY
+```
+
+| Option | Effect |
+|---|---|
+| `--cards` | Read the first 72 columns of each source line. This option belongs to the shell driver. |
+| `--ibm-scope` | Enforce IBM restrictions on prefix declarations at another block level (SIM505) and remote access to objects with local classes (SIM531). |
+| `--ibm-labels` | Reproduce Release 12 fall-through when a switch element is passed to a default LABEL parameter. |
+| `--mode ibm370` | Use experimental IBM hexadecimal arithmetic. |
+
+Without `--ibm-labels`, the [example](tests/ibm/control/switch.sim) prints
+`Y` because `GOTO L` jumps to the second label. With the option enabled,
+the caller evaluates the index, the procedure continues past `GOTO L`,
+and control returns to the statement that prints `X`. Execution then reaches
+`Y`. An explicit `NAME L; LABEL L;` evaluates the index at each use in
+both modes. The [instrumented IBM tests](tests/ibm/README.md#switch-elements-as-label-arguments)
+show how the two behaviours were distinguished.
+
 ## Compatibility testing
 
-The [pet store simulation](examples/petstore.sim) models eight customers,
-one checkout and a delivery during business hours. Run `make petstore`
-to compare the complete event log and closing totals in all three arithmetic
-modes with [IBM job 538](tests/ibm/petstore.txt).
+`make differential` replays stored [IBM Release 12.00 results](tests/ibm/README.md)
+offline. It runs both comparison groups and the two pet store simulations.
 
-Run `make petrush` for the [two-counter simulation](examples/petrush.sim).
-Twenty customers can leave the queue if they wait too long. Both counters
-compete for one scale. The test compares all 43 lines with
-[IBM job 539](tests/ibm/petrush.txt). Both applications run offline as
-part of `make test` and `make differential`.
+| Group | Verified result |
+|---|---|
+| [Control transfers, classes and card input](tests/ibm/control/release12.txt) | All 34 outcomes match IBM job 552 with the options above, including expected rejections and runtime failures. Run `make control` for this group alone. |
+| [Original language comparisons](tests/ibm/release12.txt) | 13 of 20 outcomes match. Four of the seven differences involve letter case. |
+| [Pet store](examples/petstore.sim) | All 19 lines match [job 538](tests/ibm/petstore.txt) in all three arithmetic modes. |
+| [Two-counter pet store](examples/petrush.sim) | All 43 lines match [job 539](tests/ibm/petrush.txt) in all three arithmetic modes. |
 
-Run `make differential` to compare the 20 conformance cases with
-[Release 12.00 results from MVS](tests/ibm/README.md). The first run
-matched 13 outcomes and found seven differences, including four in letter case.
-Run `make ibmprobes` for the 29 follow-up cases, including comparisons
-of native, ibm370 and decimal output with the original runtime.
-`make ibmformat` checks the 16 numeric results from the IBM compiler
-in ibm370 mode. This check is also part of `make test`.
+`make test` includes both simulations, 16 IBM numeric output checks
+(`make ibmformat`) and 33 [Common Base Language checks](tests/conformance/README.md)
+(`make conformance`). The language checks use the specification as their
+reference and share some programs with the IBM comparisons. Each checks
+output, a compile-time rejection or a runtime error. Run `make ibmprobes`
+for 29 additional IBM cases, including comparisons across arithmetic modes.
 
-Run `make control` to replay 27 additional IBM cases. The compiler matches
-26 outcomes with `--ibm-scope`. Passing a switch element as a LABEL argument
-prints `Y` here and `XY` on IBM. This group also runs in `make differential`.
-
-Run `make conformance` for 33 checks in the [Common Base Language checks](tests/conformance/README.md).
-`make test` includes them. Both targets require GNU `timeout` or `gtimeout`
-(coreutils). Each case identifies its source page and checks the expected
-output, compile-time rejection or runtime error.
+With the separately supplied Programmer's Guide deck, run
+`make appendix INDEX_DECK=/path/to/appendix-i.jcl` to reproduce the
+[Appendix I index builder](tests/ibm/README.md#appendix-i) comparison.
+All 14 lines match the archived output from IBM job 529.
 
 Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
@@ -293,9 +317,8 @@ for array or NAME arguments. Label actuals accept identifiers and indexed
 switch entries. Switch actuals require a named switch. Virtual dispatch
 uses the classes visible in the declaration block. A nested class can
 use a sibling prefix declared earlier in the enclosing class.
-`--ibm-scope` enables two Release 12 restrictions on user prefixes declared
-at another block level (SIM505) and remote access to objects with local
-classes (SIM531). The default accepts these extensions.
+The default accepts the two extensions restricted by
+[`--ibm-scope`](#ibm-release-12-options).
 Captured NAME, array and callback arguments may still depend on caller
 storage. Tests cover label expiration on normal block exit and re-entry.
 Full IBM coroutine sequencing and jumps across suspended frames remain
@@ -310,5 +333,4 @@ random draws and hardware printer channels are not emulated. Source
 input is decoded text. The scanner reads sources smaller than 16 MiB into memory.
 The [floating-point assessment](doc/floating-point.md) compares cREXX
 binary and decimal arithmetic with System/370 instructions under
-Hercules. Comparisons with the IBM compiler cover the conformance cases,
-focused probes and two pet store simulations.
+Hercules.

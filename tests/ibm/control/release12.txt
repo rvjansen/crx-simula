@@ -25,3 +25,10 @@ innerclass 0000 0000 | 812|
 direct 0000 0000 |Y|
 formal 0000 0000 |Y|
 cards 0000 0000 | 80AABBCC  41|
+entry 0000 0000 |PRF|
+named 0000 0000 |PB|
+mutate 0000 0000 |PRF|
+late 0000 0000 |PC|
+side 0000 0000 |IPRF|
+nameside 0000 0000 |PIB|
+invalid 0000 0000 |PRF|

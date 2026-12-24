@@ -147,17 +147,37 @@ as observed in discarded job 531.
 
 ## Control transfers, classes and card input
 
-`make control` replays [job 549](control/release12.txt) locally. For the six
+`make control` replays [job 552](control/release12.txt) locally. For the six
 IBM compile failures it checks the first diagnostic code under
-`--ibm-scope`, then tests the extension with that option off. Runtime
+`--ibm-scope --ibm-labels`, then tests the extension with that option off. Runtime
 failures compare the failure stage and check the local message. Successful
 programs compare the output including spaces. The cards case uses three
 records from [cards.in](control/cards.in).
 
-26 of 27 outcomes match. Both systems print Y for a direct switch jump
-and for a simple label passed to a procedure. With
-[leavehere(s(2))](control/switch.sim), IBM prints XY and cREXX prints Y.
-The runner reports this difference and checks the local result.
+### Switch elements as LABEL arguments
+
+The original [switch case](control/switch.sim) prints XY on Release 12.
+Both labels follow the call, so XY alone cannot distinguish a jump to the
+first label from ordinary return. Job 550 added a fall-through marker and
+tested different indices and label orders. Job 551 marked the procedure
+entry (P), the statement after GOTO (R), the return site (F) and index
+evaluation (I). Job 552 repeated the seven instrumented cases in the
+combined deck. All 34 control outcomes match with the IBM options enabled.
+
+| Case | Release 12 output | Observation |
+|---|---|---|
+| [Default LABEL](control/entry.sim) | PRF | The procedure continues past GOTO and returns |
+| [Explicit NAME](control/named.sim) | PB | GOTO reaches label B |
+| [Changed index](control/mutate.sim) | PRF | Changing the index in the procedure leaves fall-through unchanged |
+| [Changed index with NAME](control/late.sim) | PC | GOTO uses the new index |
+| [Index function](control/side.sim) | IPRF | Evaluation precedes procedure entry |
+| [Index function with NAME](control/nameside.sim) | PIB | Evaluation occurs inside the procedure |
+| [Out-of-range index](control/invalid.sim) | PRF | No bounds trap for default LABEL transmission on IBM |
+
+`--ibm-labels` models the observed default transmission with an empty
+label descriptor. Direct switch jumps and ordinary label arguments retain
+their targets. The runner also checks the original default output Y and
+the timing of explicit NAME arguments without IBM options.
 
 Generate the deck with `sh tests/ibm/deck.sh "$JOBNAME" control >build/control.jcl`.
 After submitting it and receiving the printer listing, run

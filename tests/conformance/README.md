@@ -43,4 +43,4 @@ suspension, label lifetimes, local prefixes, NAME indexing and TEXT
 transmission. A `runtime` row requires exit 1 and the specified message.
 Rows with just a name and a page are IBM probes only. Pages identify
 related language topics. The separate Release 12 records supply the
-observed IBM results for all 27 rows.
+observed IBM results for all 34 rows.

@@ -25,3 +25,10 @@ innerclass 26 run  812
 direct 76 run Y
 formal 76 run Y
 cards 90
+entry 76
+named 76
+mutate 76
+late 76
+side 76
+nameside 76
+invalid 76

@@ -1,0 +1,13 @@
+begin
+  integer i;
+  switch s := a,b,c;
+  procedure p(l); name l; label l;
+  begin outtext("P"); i:=3; goto l; outtext("R") end;
+  i:=2;
+  p(s(2));
+  outtext("F"); goto done;
+  a: outtext("A"); goto done;
+  b: outtext("B"); goto done;
+  c: outtext("C");
+  done: outimage
+end
