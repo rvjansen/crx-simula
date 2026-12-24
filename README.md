@@ -119,6 +119,13 @@ The complete report is regenerated as `build/compatibility.tsv`.
   Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
   modulus 2**32. A zero seed starts at one.
 
+## External procedures
+
+Use `EXTERNAL ASSEMBLY` declarations or a `%COPY OSSIMULA` card to enable
+the [supported NCC library procedures](doc/external-procedures.md).
+The implementation includes timing, identifier scanning, job parameters,
+numeric limits, extrema and program termination.
+
 ## Compatibility limits
 
 NAME in method declarations and formal procedure parameters remain

@@ -61,3 +61,32 @@ check tests/nestedhold.sim '1234'
 check tests/recname.sim '11 50'
 check tests/continuation.sim '67'
 check tests/preempt.sim '1MAR32M'
+./simc --cards tests/library.sim build/library.rxas
+rxas build/library
+echo 'first second' | SIMULA_PARM='A,B=5,C==3,D,,E' rxvm build/library >build/library.actual
+printf '%s\n' 'Ab12 7 9' 'AB5C=3D,E' 'TIME 32767' 'firstsecond' >build/library.expected
+diff -u build/library.expected build/library.actual
+echo 'PASS OSSIMULA copy card and library procedures'
+
+./simc tests/assembly.sim build/assembly.rxas
+rxas build/assembly
+status=0
+rxvm build/assembly >build/assembly.actual || status=$?
+test "$status" = 17
+printf '%s\n' '5 1.5 2147483647Id42' >build/assembly.expected
+diff -u build/assembly.expected build/assembly.actual
+echo 'PASS explicit assembly declarations and SETCC'
+
+forced_error() {
+    echo "begin external assembly procedure error; $1 end" >build/forced.sim
+    ./simc build/forced.sim
+    rxas build/forced
+    status=0
+    rxvm build/forced >build/forced.actual || status=$?
+    test "$status" = 8
+    printf 'ZYQ104 %-16.16s\n' "$2" >build/forced.expected
+    diff -u build/forced.expected build/forced.actual
+}
+forced_error 'error' 'FORCED ERROR'
+forced_error 'error("1234567890123456789")' '1234567890123456789'
+echo 'PASS assembly ERROR diagnostics and return code'

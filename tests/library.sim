@@ -1,0 +1,16 @@
+begin
+%COPY OSSIMULA
+    text s;
+    integer ticks;
+    s :- copy("  Ab12  7");
+    outtext(getid(s)); outint(s.pos,2);
+    if getid(s) == notext then outint(s.pos,2);
+    outimage;
+    outtext(parm); outtext(parm); outtext(parm); outtext(parm);
+    outtext(parm); outimage;
+    ticks := timer;
+    if ticks = 0 and timer >= 0 and clock >= 0 and clock < 8640000
+       and cputime >= 0 and timeofday.length = 11 then outtext("TIME");
+    outint(maxshort,6); outimage;
+    outtext(getid); outtext(getid(sysin)); outimage
+end

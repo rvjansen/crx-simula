@@ -1,0 +1,15 @@
+begin
+    external assembly integer procedure max, maxshort;
+    external assembly long real procedure min;
+    external assembly text procedure getid;
+    external assembly procedure setcc, error;
+    outint(max(2, 4.7, 1, 3),1);
+    outfix(min(5, 1.5, 2),1,4);
+    outint(max(3000000000.0,1),11);
+    outtext(getid("  Id42."));
+    outimage;
+    setcc;
+    setcc("dummy");
+    setcc(17);
+    error
+end

@@ -5,7 +5,7 @@ arg argv = .string[]
 call compile argv[1]
 return
 
-compile: procedure expose src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string
   src = charin(path,16777216)
   if length(src) >= 16777216 then do
@@ -16,7 +16,8 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
   ln = 1
   code = ''
   count = 1
-  globals = 29
+  globals = 33
+  libraryused = ''
   innerchain = ''
   finishedidx = 0
   finishedln = 0
@@ -82,6 +83,12 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
   end
   if globals > 0 then say '.globals=' || globals
   say 'main() .locals=' || (count+1)
+  if wordpos('TIMER',libraryused) > 0 then say ' load g29,-1'
+  if wordpos('CPUTIME',libraryused) > 0 then say ' xtime g30,"T"'
+  if wordpos('PARM',libraryused) > 0 then do
+    say ' getenv g31,"SIMULA_PARM"'
+    say ' load g32,0'
+  end
   if inputused then do
     say ' load g1,0'
     say ' load g2,32'
@@ -92,6 +99,7 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
   end
   say code || ' exit 0' || '0a'x || funcs
   if templates <> '' then call nameruntime
+  call libraryruntime
   if inputused then call inputruntime
   if realused then call realruntime
   if normalused then call normalruntime
@@ -235,6 +243,131 @@ lookup: procedure = .string expose names slots tok
   call scan
   return item
 
+/* NCC S.56.0, External Procedure Library. X bindings have block scope.
+   Only explicitly supported entries are imported by the copy card. */
+librarydecl: procedure = .string expose names slots tok
+  arg localnames = .string
+  entries = 'CLOCK TIMER CPUTIME TIMEOFDAY PARM GETID MAXINT MAXSHORT ERROR SETCC MIN MAX'
+  results = 'IIFSSSIIVVAA'
+  implicit = tok = '%'
+  t = 'V'
+  call scan
+  if implicit then do
+    call need 'COPY'
+    call need 'OSSIMULA'
+  end
+  else do
+    call need 'ASSEMBLY'
+    if tok = 'SHORT' then do
+      call scan
+      if tok <> 'INTEGER' then call fail 'Expected INTEGER'
+    end
+    if tok = 'LONG' then do
+      call scan
+      if tok <> 'REAL' then call fail 'Expected REAL'
+    end
+    k = wordpos(tok,'INTEGER REAL TEXT')
+    if k > 0 then do
+      t = substr('IFS',k,1)
+      call scan
+    end
+    call need 'PROCEDURE'
+  end
+  do i = 1 to words(entries)
+    key = tok
+    if implicit then key = word(entries,i)
+    n = wordpos(key,entries)
+    if n = 0 then call fail 'Unsupported external assembly procedure'
+    result = substr(results,n,1)
+    if result = 'A' & implicit = 0 then do
+      if t <> 'I' & t <> 'F' then call fail 'Expected numeric external result'
+      result = t
+    end
+    if implicit = 0 & t <> result then call fail 'Incorrect external procedure type'
+    if wordpos(key,localnames) > 0 then call fail 'Duplicate declaration'
+    names = key names
+    slots = 'X' || result slots
+    localnames = key localnames
+    if implicit = 0 then do
+      call scan
+      if tok <> ',' then leave
+      call scan
+    end
+  end
+  if implicit = 0 | tok = ';' then call need ';'
+  return localnames
+
+libraryentry: procedure = .boolean expose names slots
+  arg key = .string
+  n = wordpos(key,names)
+  if n = 0 then return 0
+  return left(word(slots,n),1) = 'X'
+
+libraryvalue: procedure = .string expose tok libraryused inputused
+  fn = tok
+  entry = lookup()
+  if entry = 'XV' then call fail 'Procedure has no result'
+  if wordpos(fn,libraryused) = 0 then libraryused = libraryused fn
+  result = fresh(substr(entry,2))
+  r = reg(result)
+  if fn = 'MAXINT' then call emit 'load' r || ',2147483647'
+  else if fn = 'MAXSHORT' then call emit 'load' r || ',32767'
+  else if fn = 'GETID' then do
+    explicit = tok = '('
+    if explicit then call scan
+    if explicit = 0 | tok = 'SYSIN' then do
+      if explicit then call scan
+      inputused = 1
+      call emit 'call' r || ',lastitem()'
+      call emit 'call2' r || ',getid(),g6,g7'
+    end
+    else do
+      item = expression(1)
+      call checktype item,'S'
+      cursor = reg(fresh('I'))
+      call emit 'attrlink' cursor || ',' || reg(item) || ',1'
+      call emit 'call2' r || ',getid(),' || reg(item) || ',' || cursor
+    end
+    if explicit then call need ')'
+  end
+  else call emit 'call' r || ',' || lower(fn) || '()'
+  if left(result,1) = 'S' then call textframe result
+  return result
+
+librarystmt: procedure expose tok
+  fn = tok
+  entry = lookup()
+  if entry <> 'XV' then call fail 'Expected external procedure without result'
+  x = ''
+  if tok = '(' then do
+    call scan
+    if tok <> ')' then x = expression(1)
+    call need ')'
+  end
+  if fn = 'SETCC' then do
+    if left(x,1) = 'I' then do
+      call emit 'ichkrng' reg(x) || ',0,4095'
+      call emit 'exit' reg(x)
+    end
+    return
+  end
+  msg = reg(fresh('S'))
+  if x = '' then call emit 'load' msg || ',"FORCED ERROR"'
+  else do
+    call checktype x,'S'
+    call emit 'copy' msg || ',' || reg(x)
+  end
+  blank = reg(fresh('I'))
+  width = reg(fresh('I'))
+  call emit 'load' blank || ',32'
+  call emit 'load' width || ',16'
+  call emit 'padstr' msg || ',' || blank || ',' || width
+  call emit 'trunc' msg || ',' || msg || ',' || width
+  call emit 'sayx "ZYQ104 "'
+  call emit 'say' msg
+  call emit 'exit 8'
+  return
+
 block: procedure expose names slots tok kind
   call need 'BEGIN'
   outer = names
@@ -243,7 +376,11 @@ block: procedure expose names slots tok kind
   pending = ''
   types = 'INTEGER REAL BOOLEAN TEXT CHARACTER'
   typ = ''
-  do while wordpos(tok,types) > 0 | tok = 'SHORT' | tok = 'LONG' | tok = 'PROCEDURE' | tok = 'CLASS' | tok = 'REF' | tok = 'SWITCH' | isclass(tok)
+  do while tok = 'EXTERNAL' | tok = '%' | wordpos(tok,types) > 0 | tok = 'SHORT' | tok = 'LONG' | tok = 'PROCEDURE' | tok = 'CLASS' | tok = 'REF' | tok = 'SWITCH' | isclass(tok)
+    if tok = 'EXTERNAL' | tok = '%' then do
+      localnames = librarydecl(localnames)
+      iterate
+    end
     if isclass(tok) then do
       base = lookup()
       call need 'CLASS'
@@ -471,6 +608,8 @@ expression: procedure = .string expose tok kind
   else if tok = 'LOWERBOUND' | tok = 'UPPERBOUND' then lhs = arraybound()
   else if tok = 'SYSIN' then lhs = sysimage()
   else if tok = 'ININT' | tok = 'LASTITEM' then lhs = readitem()
+  else if tok = 'MAX' | tok = 'MIN' then lhs = extremum()
+  else if libraryentry(tok) then lhs = libraryvalue()
   else if tok = 'MAXINT' then do
     lhs = fresh('I')
     call emit 'load' reg(lhs) || ',2147483647'
@@ -480,7 +619,6 @@ expression: procedure = .string expose tok kind
   else if tok = 'NORMAL' then lhs = drawnormal()
   else if tok = 'RANDINT' then lhs = drawint()
   else if wordpos(tok,'BLANKS COPY UPCASE LOWCASE') > 0 then lhs = newtext()
-  else if tok = 'MAX' | tok = 'MIN' then lhs = extremum()
   else if tok = 'MOD' | tok = 'REM' then lhs = remainder()
   else if tok = 'NOTEXT' then do
     lhs = fresh('S')
@@ -643,6 +781,10 @@ statement: procedure expose tok current retval kind names slots defined used idx
     ln = line
     tok = cmd
     kind = 'ID'
+  end
+  if libraryentry(cmd) then do
+    call librarystmt
+    return
   end
   if cmd = 'INNER' then do
     call innerstmt
@@ -1585,26 +1727,51 @@ rounded: procedure = .string
   call emit 'ftoi' r
   return result
 
-extremum: procedure = .string expose tok
+extremum: procedure = .string expose tok names slots
   op = 'gt'
   if tok = 'MIN' then op = 'lt'
+  declared = 'A'
+  if libraryentry(tok) then declared = substr(word(slots,wordpos(tok,names)),2,1)
   call scan
   call need '('
   a = expression(1)
-  call need ','
-  b = expression(1)
-  call need ')'
   t = left(a,1)
   if t <> 'I' & t <> 'F' then call fail 'Expected numbers'
-  call checktype b,t
   result = fresh(t)
   flag = reg(fresh('B'))
-  done = fresh('L')
   call emit 'copy' reg(result) || ',' || reg(a)
-  call emit lower(t) || op flag || ',' || reg(a) || ',' || reg(b)
-  call emit 'brt' done || ',' || flag
-  call emit 'copy' reg(result) || ',' || reg(b)
-  call emit done || ':'
+  arity = 1
+  do while tok = ','
+    arity = arity+1
+    if arity > 18 then call fail 'At most 18 arguments to MIN or MAX'
+    call scan
+    b = expression(1)
+    if left(b,1) = 'F' | t = 'F' then do
+      result = promote(result)
+      b = promote(b)
+      t = 'F'
+    end
+    call checktype b,t
+    done = fresh('L')
+    call emit lower(t) || op flag || ',' || reg(result) || ',' || reg(b)
+    call emit 'brt' done || ',' || flag
+    call emit 'copy' reg(result) || ',' || reg(b)
+    call emit done || ':'
+  end
+  call need ')'
+  if declared = 'F' then return promote(result)
+  if declared = 'I' & t = 'F' then do
+    convert = fresh('L')
+    finish = fresh('L')
+    call emit 'fgt' flag || ',' || reg(result) || ',2147483647.0'
+    call emit 'brt' finish || ',' || flag
+    call emit 'flt' flag || ',' || reg(result) || ',-2147483647.0'
+    call emit 'brf' convert || ',' || flag
+    call emit finish || ':'
+    call emit 'load' reg(result) || ',2147483647.0'
+    call emit convert || ':'
+    return rounded(result)
+  end
   return result
 
 /* Scalar text descriptors carry a zero-based cursor and identity.
@@ -3413,3 +3580,132 @@ fieldarray: procedure = .string
   call emit 'attrlink' reg(arr) || ',' || reg(substr(field,2)) || ',' || owner
   if left(arr,1) = 'R' then arr = arr || ':' || refclass(field)
   return 'A' || arr
+
+libraryruntime: procedure expose libraryused
+  if wordpos('GETID',libraryused) > 0 then do
+    say 'getid() .locals=7'
+    say ' load r1,""'
+    say ' strlen r2,a1'
+    say 'idscan:'
+    say ' igte r3,a2,r2'
+    say ' brt iddone,r3'
+    say ' strchar r4,a1,a2'
+    say ' ilt r3,r4,65'
+    say ' brt idother,r3'
+    say ' ilte r3,r4,90'
+    say ' brt idtake,r3'
+    say ' ilt r3,r4,97'
+    say ' brt iddone,r3'
+    say ' igt r3,r4,122'
+    say ' brt iddone,r3'
+    say ' br idtake'
+    say 'idother:'
+    say ' strlen r5,r1'
+    say ' brt iddigit,r5'
+    say ' ine r3,r4,32'
+    say ' brt iddone,r3'
+    say ' br idadvance'
+    say 'iddigit:'
+    say ' ilt r3,r4,48'
+    say ' brt iddone,r3'
+    say ' igt r3,r4,57'
+    say ' brt iddone,r3'
+    say 'idtake:'
+    say ' appendchar r1,r4'
+    say 'idadvance:'
+    say ' iadd a2,a2,1'
+    say ' br idscan'
+    say 'iddone:'
+    say ' ret r1'
+  end
+  if wordpos('PARM',libraryused) > 0 then do
+    say 'parm() .locals=7'
+    say ' load r1,""'
+    say ' strlen r2,g31'
+    say 'parmscan:'
+    say ' igte r3,g32,r2'
+    say ' brt parmdone,r3'
+    say ' strchar r4,g31,g32'
+    say ' iadd g32,g32,1'
+    say ' ieq r3,r4,44'
+    say ' brt separator,r3'
+    say ' ine r3,r4,61'
+    say ' brt parmchar,r3'
+    say 'separator:'
+    say ' igte r3,g32,r2'
+    say ' brt parmdone,r3'
+    say ' strchar r5,g31,g32'
+    say ' ine r3,r4,r5'
+    say ' brt parmdone,r3'
+    say ' iadd g32,g32,1'
+    say 'parmchar:'
+    say ' appendchar r1,r4'
+    say ' br parmscan'
+    say 'parmdone:'
+    say ' ret r1'
+  end
+  if wordpos('CLOCK',libraryused) > 0 then do
+    say 'clock() .locals=3'
+    say ' mtime r1'
+    say ' idiv r2,r1,10000'
+    say ' ret r2'
+  end
+  if wordpos('CPUTIME',libraryused) > 0 then do
+    say 'cputime() .locals=5'
+    say ' xtime r1,"T"'
+    say ' isub r1,r1,g30'
+    say ' xtime r2,"C"'
+    say ' itof r3,r1'
+    say ' itof r4,r2'
+    say ' fmult r3,r3,100.0'
+    say ' fdiv r3,r3,r4'
+    say ' ret r3'
+  end
+  if wordpos('TIMER',libraryused) > 0 then do
+    say 'timer() .locals=5'
+    say ' xtime r1,"U"'
+    say ' ine r2,g29,-1'
+    say ' brt tick,r2'
+    say ' copy g29,r1'
+    say 'tick:'
+    say ' isub r2,r1,g29'
+    say ' igte r3,r2,0'
+    say ' brt ticks,r3'
+    say ' iadd r2,r2,86400000000'
+    say 'ticks:'
+    say ' imult r2,r2,24'
+    say ' idiv r2,r2,625'
+    say ' ret r2'
+  end
+  if wordpos('TIMEOFDAY',libraryused) > 0 then do
+    say 'timeofday() .locals=9'
+    say ' mtime r1'
+    say ' idiv r1,r1,10000'
+    say ' load r2,""'
+    say ' load r3,360000'
+    say ' load r4,58'
+    say 'todpart:'
+    say ' idiv r5,r1,r3'
+    say ' imod r1,r1,r3'
+    say ' idiv r6,r5,10'
+    say ' iadd r6,r6,48'
+    say ' appendchar r2,r6'
+    say ' imod r6,r5,10'
+    say ' iadd r6,r6,48'
+    say ' appendchar r2,r6'
+    say ' ieq r7,r3,1'
+    say ' brt toddone,r7'
+    say ' ieq r7,r3,100'
+    say ' brt todfrac,r7'
+    say ' idiv r3,r3,60'
+    say ' br todsep'
+    say 'todfrac:'
+    say ' load r4,46'
+    say ' load r3,1'
+    say 'todsep:'
+    say ' appendchar r2,r4'
+    say ' br todpart'
+    say 'toddone:'
+    say ' ret r2'
+  end
+  return
