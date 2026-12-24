@@ -1,0 +1,16 @@
+simulation begin
+    process class worker(id); integer id;
+    begin
+        outint(id,1);
+        if current.nextev == none then outtext("!")
+    end;
+    ref(worker) a,b,c,d;
+    a :- new worker(1); b :- new worker(2);
+    c :- new worker(3); d :- new worker(4);
+    activate a at 5; activate b after a;
+    activate c before b; activate d before a;
+    if d.nextev == a and a.nextev == c and c.nextev == b
+        and b.nextev == none then outtext("Y");
+    reactivate b before c;
+    hold(6); outimage
+end

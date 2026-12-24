@@ -1,0 +1,18 @@
+simulation begin
+    process class worker(id); integer id;
+    begin
+        outint(id,1);
+        if nextev == main then outtext("M");
+        if id=1 then begin
+            reactivate current after main;
+            outtext("R")
+        end
+    end;
+    ref(worker) a,b,c;
+    a :- new worker(1); b :- new worker(2); c :- new worker(3);
+    activate b after current;
+    activate a before current;
+    if current.nextev == a then outtext("A");
+    activate c before b;
+    hold(1); outimage
+end

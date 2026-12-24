@@ -1,0 +1,14 @@
+begin
+    integer k;
+    procedure add(n,x); name x; integer n,x;
+    begin
+        if n>0 then add(n-1,x);
+        x:=x+n
+    end;
+    integer procedure total(n,x); name x; integer n,x;
+    begin
+        if n=0 then total:=x else total:=x+total(n-1,x+1)
+    end;
+    k:=1; add(4,k);
+    outint(k,2); outint(total(3,k),3); outimage
+end

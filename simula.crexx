@@ -5,7 +5,7 @@ arg argv = .string[]
 call compile argv[1]
 return
 
-compile: procedure expose src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates expanding realused system bodies driveused context states methodstates waitmethods withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string
   src = charin(path,16777216)
   if length(src) >= 16777216 then do
@@ -16,12 +16,18 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
   ln = 1
   code = ''
   count = 1
-  globals = 25
+  globals = 29
   innerchain = ''
   finishedidx = 0
   finishedln = 0
   methodstates = ''
-  waitmethods = ''
+  /* g25 is the executing coroutine, g26 its procedure depth and g27
+     the requested transfer. g20 propagates suspension up the VM stack. */
+  sourcecase = upper(src)
+  resumable = pos('DETACH',sourcecase) > 0 | pos('RESUME',sourcecase) > 0 | pos('SIMULATION',sourcecase) > 0
+  call emit 'load g25,0'
+  call emit 'load g26,0'
+  call emit 'load g20,0'
   withinmethod = 0
   normalused = 0
   system = ''
@@ -30,13 +36,15 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
   states = ''
   context = ''
   call emit 'load g14,0.0'
-  call emit 'load g17,0'
+  call emit 'load g17,1000000000'
+  call emit 'load g28,1000000000'
   call emit 'load g18,0'
   call emit 'load g4,0'
   inputused = 0
   realused = 0
   templates = ''
-  expanding = ''
+  thunks = ''
+  lastfield = ''
   call emit 'load g0,0'
   serial = 0
   defined = ''
@@ -54,6 +62,13 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
     names = 'LINK HEAD'
     slots = 'Kg22:0 Kg23:0'
     if system = 'SIMULATION' then do
+      /* Process 1 represents the main block during HOLD. */
+      call emit 'load g4,1'
+      call emit 'load g18,1'
+      do jmain = 5 to 21
+        if wordpos(jmain,'5 9 10 11 12 13 15 16 19 21') > 0 then call emit 'minattrs g' || jmain || ',1'
+      end
+      call emit 'attrseti g5,1,24'
       names = 'PROCESS @g24' names
       slots = 'Kg24:0 Kg22:0' slots
     end
@@ -76,6 +91,7 @@ compile: procedure expose src idx ln tok kind code count names slots funcs curre
     say ' load g8,0'
   end
   say code || ' exit 0' || '0a'x || funcs
+  if templates <> '' then call nameruntime
   if inputused then call inputruntime
   if realused then call realruntime
   if normalused then call normalruntime
@@ -708,7 +724,12 @@ statement: procedure expose tok current retval kind names slots defined used idx
   end
   else do
     target = lookup()
-    if left(target,1) = 'N' then target = evaluateactual(target,1)
+    namelocation = ''
+    if left(target,1) = 'N' then do
+      target = evaluateactual(target,1)
+      namelocation = substr(target,pos('~',target)+1)
+      target = left(target,pos('~',target)-1)
+    end
     if left(target,1) = 'M' then do
       implicit = implicitcall(target)
       if left(implicit,1) = 'R' & tok = '.' then call objectstmt implicit
@@ -767,6 +788,9 @@ statement: procedure expose tok current retval kind names slots defined used idx
     if t = 'F' then value = promote(value)
     if t = 'I' & left(value,1) = 'F' then value = rounded(value)
     call checktype value,t
+    /* A suspended right-hand side can unwind the register link. The
+       destination reference survives in the saved procedure frame. */
+    if namelocation <> '' then call emit 'reflink' reg(target) || ',' || namelocation
     if offset <> '' then call emit 'attrset' || component(target) reg(target) || ',' || offset || ',' || reg(value)
     else if byvalue & t = 'S' then call textassign target,value
     else call emit 'copy' reg(target) || ',' || reg(value)
@@ -798,6 +822,7 @@ integerout: procedure
 forloop: procedure expose tok
   call need 'FOR'
   v = lookup()
+  if left(v,1) = 'N' then v = evaluateactual(v,1)
   t = left(v,1)
   if wordpos(t,'I F B C S') = 0 then call fail 'Expected scalar loop variable'
   if t = 'S' & tok = ':-' then call scan
@@ -1025,7 +1050,7 @@ routine: procedure = .string expose names slots tok kind idx ln templates
   record = pname || ':' || idx || ':' || ln || ':' || tok || ':' || translate(strip(params),':',' ')
   if pos('N',modes) > 0 then do
     if methodinfo = 1 then call fail 'NAME in methods is unsupported'
-    templates = templates entry || ':' || modes || ':' || record
+    templates = templates entry || ':' || modes
   end
   if methodinfo = 1 then return record
   /* Record bodies now, resolve identifiers with the complete block
@@ -1057,17 +1082,6 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
       slots = subword(slots,1,n-1) word(slots,n) || '@' || count subword(slots,n+1)
     end
   end
-  /* Mark the complete declaration environment before compiling siblings.
-     NAME expansions may be invoked inside blocks shadowing these names. */
-  do m = 1 to words(pending)
-    if templates = '' then leave
-    decl = word(pending,m)
-    location = wordpos(left(decl,pos(':',decl)-1),names)
-    key = word(translate(entryof(word(slots,location)),' ','@'),1)
-    if pos(key || ':',templates) = 0 then iterate
-    names = '#scope' || key names
-    slots = '-' slots
-  end
   do k = 1 to words(pending)
     call compilebody word(pending,k),0
     if tok <> ';' then call fail 'Expected semicolon after procedure'
@@ -1078,11 +1092,11 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose current retval names slots idx ln tok kind count code funcs methodstates waitmethods withinmethod
+compilebody: procedure expose current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
   arg record = .string, methodinfo = .int
   outerstates = methodstates
   outermethod = withinmethod
-  withinmethod = methodinfo
+  withinmethod = 1
   methodstates = ''
   rec = translate(record,' ',':')
   pname = word(rec,1)
@@ -1105,25 +1119,31 @@ compilebody: procedure expose current retval names slots idx ln tok kind count c
   body = code
   code = ''
   count = 1
+  aliases = ''
   if enclosing <> '' then do
     entry = left(entry,pos('@',entry)-1)
     count = watermark
     do j = 2 to watermark
-      call emit 'link r' || j || ',a' || (arity+j-1)
+      aliases = aliases || ' link r' || j || ',a' || (arity+j-1) || '0a'x
     end
   end
   if methodinfo = 1 then do
     receiver = fresh('I')
     call emit 'copy' reg(receiver) || ',a1'
   end
+  modes = namemodes(entry)
   do i = 1 to arity
     formal = substr(signature,i,1)
     item = fresh(upper(formal))
     if upper(formal) = 'R' then item = item || ':' || metadata('#' || i || entry)
     names = word(params,i) names
-    if formal = lower(formal) then do
+    if substr(modes,i,1) = 'N' then do
+      slots = 'N' || item slots
+      aliases = aliases || ' link ' || reg(item) || ',a' || (i+methodinfo) || '0a'x
+    end
+    else if formal = lower(formal) then do
       slots = 'A' || item slots
-      call emit 'link' reg(item) || ',a' || (i+methodinfo)
+      aliases = aliases || ' link ' || reg(item) || ',a' || (i+methodinfo) || '0a'x
     end
     else do
       slots = item slots
@@ -1143,9 +1163,9 @@ compilebody: procedure expose current retval names slots idx ln tok kind count c
   if typ = 'V' then call emit 'ret'
   else call emit 'ret' reg(retval)
   if methodstates <> '' then do
-    waitmethods = waitmethods current
-    call methodframe
+    call methodframe aliases
   end
+  else code = aliases || code
   withinmethod = outermethod
   methodstates = outerstates
   funcs = funcs || entry || ' .locals=' || (count+1) || '0a'x || code
@@ -1157,16 +1177,14 @@ compilebody: procedure expose current retval names slots idx ln tok kind count c
   retval = savedret
   return
 
-invoke: procedure = .string expose templates
+invoke: procedure = .string expose code
   arg spec = .string, receiver = .string
   arity = pos(':',spec)-3
   entry = substr(spec,arity+4)
   key = word(translate(entry,' ','@'),1)
   dest = fresh(substr(spec,2,1))
-  do k = 1 to words(templates)
-    definition = word(templates,k)
-    if left(definition,pos(':',definition)-1) = key then return expandname(spec,definition)
-  end
+  modes = namemodes(key)
+  descriptors = ''
   route = translate(receiver,' ','!')
   arguments = word(route,1)
   frame = 1
@@ -1181,7 +1199,14 @@ invoke: procedure = .string expose templates
     do i = 1 to arity
       if i > 1 then call need ','
       t = substr(spec,i+2,1)
-      if t = lower(t) then do
+      if substr(modes,i,1) = 'N' then do
+        caller = code
+        code = ''
+        value = makethunk(t)
+        descriptors = descriptors || code
+        code = caller
+      end
+      else if t = lower(t) then do
         arrayarg = lookup()
         call checktype arrayarg,'A'
         value = substr(arrayarg,2)
@@ -1201,6 +1226,8 @@ invoke: procedure = .string expose templates
   do j = 2 to frame
     arguments = arguments 'r' || j
   end
+  guarded = begincall()
+  code = code || descriptors
   nargs = words(arguments)
   suffix = ''
   op = 'call'
@@ -1222,7 +1249,36 @@ invoke: procedure = .string expose templates
   prefix = op reg(dest) || ','
   if words(route) = 3 then call virtualcall route,spec,prefix,suffix
   else call emit prefix || entry || suffix
+  call endcall guarded
   return dest
+
+begincall: procedure = .boolean expose resumable withinmethod context methodstates states
+  /* Restart at the call instruction, after evaluating actuals. */
+  guarded = resumable & (withinmethod | context <> '')
+  restart = ''
+  if guarded then do
+    restart = fresh('L')
+    if withinmethod then methodstates = methodstates restart
+    else states = states restart
+    call emit restart || ':'
+    call emit 'iadd g26,g26,1'
+  end
+  return guarded
+
+endcall: procedure expose withinmethod methodstates states
+  arg guarded = .boolean
+  if guarded then do
+    ready = fresh('L')
+    call emit 'isub g26,g26,1'
+    call emit 'brf' ready || ',g20'
+    if withinmethod then call savepoint words(methodstates)
+    else do
+      call emit 'attrseti g10,r2,' || words(states)
+      call emit 'ret g27'
+    end
+    call emit ready || ':'
+  end
+  return
 
 /* g4 allocates instance numbers across all classes. g5 associates
    each instance with a class tag for virtual dispatch. */
@@ -1404,6 +1460,7 @@ newobject: procedure = .string expose tok system bodies
   call emit 'copy' counter || ',g4'
   call emit 'minattrs g5,g4'
   call emit 'attrseti g5,g4,' || tag
+  call emit 'minattrs g19,g4'
   call emit 'minattrs g9,g4'
   call emit 'minattrs g10,g4'
   call emit 'attrseti g10,g4,0'
@@ -1420,7 +1477,6 @@ newobject: procedure = .string expose tok system bodies
   if system = 'SIMULATION' then do
     call emit 'minattrs g15,g4'
     call emit 'minattrs g16,g4'
-    call emit 'minattrs g19,g4'
     call emit 'minattrs g21,g4'
   end
   if arity > 0 then call need '('
@@ -1927,7 +1983,7 @@ resolved: procedure = .string expose names slots
   call fail 'Unknown member'
   return ''
 
-dispatch: procedure expose names slots waitmethods states context
+dispatch: procedure expose names slots resumable states context
   arg cls = .string, name = .string, methodinfo = .string, receiver = .string
   node = cls
   do while node <> ''
@@ -1935,21 +1991,7 @@ dispatch: procedure expose names slots waitmethods states context
     node = parentclass(node)
   end
   if node = '' then do
-    if wordpos(methodinfo,waitmethods) > 0 then do
-      if subtype(context,'Kg24:0') = 0 then call fail 'Suspending method requires a process caller'
-      restart = fresh('L')
-      states = states restart
-      call emit restart || ':'
-      call emit 'load g20,0'
-    end
     unused = invoke(methodinfo,receiver)
-    if wordpos(methodinfo,waitmethods) > 0 then do
-      ready = fresh('L')
-      call emit 'brf' ready || ',g20'
-      call emit 'attrseti g10,r2,' || words(states)
-      call emit 'ret 0'
-      call emit ready || ':'
-    end
     return
   end
   ignored = invoke(methodinfo,receiver || '!' || cls || '!' || name)
@@ -2063,135 +2105,105 @@ editsub: procedure
 /* Specialize a NAME call in the caller's activation. A deferred actual
    records its source position and lexical environment size. No code
    for that actual runs until the formal is used. */
-expandname: procedure = .string expose idx ln tok kind names slots tokenstart current retval expanding
-  arg spec = .string, definition = .string
-  info = translate(definition,' ',':')
-  entry = word(info,1)
-  if wordpos(entry,expanding) > 0 then call fail 'Recursive scalar NAME call'
-  modes = word(info,2)
-  params = subword(info,7)
-  bindings = ''
-  value = ''
-  call need '('
-  do i = 1 to words(params)
-    if i > 1 then call need ','
-    t = substr(spec,i+2,1)
-    if substr(modes,i,1) = 'N' then do
-      value = 'N' || t || ':' || tokenstart || ':' || ln || ':' || words(names)
-      depth = 0
-      do forever
-        if kind = 'EOF' | tok = ';' then call fail 'Unterminated NAME argument'
-        if depth = 0 & (tok = ',' | tok = ')') then leave
-        if tok = '(' then depth = depth+1
-        if tok = ')' then depth = depth-1
-        call scan
-      end
-    end
-    else do
-      x = expression(1)
-      if t = 'F' then x = promote(x)
-      call checktype x,t
-      value = fresh(t)
-      call emit 'copy' reg(value) || ',' || reg(x)
-    end
-    bindings = bindings value
+namemodes: procedure = .string expose templates
+  arg entry = .string
+  do k = 1 to words(templates)
+    definition = word(templates,k)
+    if left(definition,pos(':',definition)-1) = entry then return substr(definition,pos(':',definition)+1)
   end
-  call need ')'
-  oldidx = idx
-  oldln = ln
-  oldtok = tok
-  oldkind = kind
-  oldstart = tokenstart
-  oldcurrent = current
-  oldret = retval
-  oldnames = names
-  oldslots = slots
-  stack = expanding
-  expanding = entry expanding
-  idx = word(info,4)+0
-  ln = word(info,5)+0
-  tok = word(info,6)
-  kind = 'ID'
-  current = spec
-  retval = fresh(substr(spec,2,1))
-  /* Keep the caller at the tail for evaluateactual. Resolve free names
-     in the procedure body against its declaration environment first. */
-  scope = wordpos('#scope' || entry,names)
-  if scope > 0 then do
-    names = subword(names,scope) names
-    slots = subword(slots,scope) slots
-  end
-  names = params names
-  slots = bindings slots
-  call statement
-  result = retval
-  expanding = stack
-  names = oldnames
-  slots = oldslots
-  retval = oldret
-  current = oldcurrent
-  idx = oldidx
-  ln = oldln
-  tok = oldtok
-  kind = oldkind
-  tokenstart = oldstart
-  return result
+  return ''
 
-evaluateactual: procedure = .string expose idx ln tok kind names slots tokenstart
-  arg spec = .string, writable = .int
-  oldidx = idx
-  oldln = ln
-  oldtok = tok
-  oldkind = kind
-  oldstart = tokenstart
-  oldnames = names
-  oldslots = slots
-  info = translate(spec,' ',':')
-  t = substr(spec,2,1)
-  idx = word(info,2)+0
-  ln = word(info,3)+0
-  first = words(names)-word(info,4)+1
-  names = subword(names,first)
-  slots = subword(slots,first)
-  call scan
-  x = ''
-  if writable then do
-    x = lookup()
-    if left(x,1) = 'N' then x = evaluateactual(x,1)
-    if left(x,1) = 'A' then do
-      offset = subscript(x)
-      arr = substr(x,2)
-      if left(arr,1) = 'R' then x = readfield(offset,arr)
-      else do
-        call checktype arr,t
-        x = fresh(t)
-        call emit 'attrlink' reg(x) || ',' || reg(arr) || ',' || offset
-      end
-    end
-    if left(x,1) = 'R' & tok = '.' then do
-      call scan
-      field = resolved(refclass(x),tok)
-      call scan
-      call checktype field,t
-      receiver = reg(x)
-      x = fresh(t)
-      call emit 'ichkrng' receiver || ',1,g4'
-      call emit 'attrlink' reg(x) || ',' || reg(field) || ',' || receiver
-    end
+/* Each NAME actual has a small RXAS procedure and a descriptor holding
+   references to its lexical frame. Recursive calls create independent
+   descriptors. Forwarding a formal preserves its original descriptor. */
+makethunk: procedure = .string expose tok idx kind tokenstart ln names slots count code funcs thunks withinmethod context lastfield methodstates
+  arg t = .string
+  start = tokenstart
+  line = ln
+  binding = ''
+  if kind = 'ID' then do
+    n = wordpos(tok,names)
+    if n > 0 then binding = word(slots,n)
   end
-  else do
-    x = expression(1)
-    if t = 'F' then x = promote(x)
+  if left(binding,2) = 'N' || t then do
+    call scan
+    if tok = ',' | tok = ')' then return substr(binding,2)
+    idx = start
+    ln = line
+    call scan
   end
-  if tok <> ',' & tok <> ')' then call fail 'NAME argument is not assignable'
+  watermark = count
+  descriptor = fresh('I')
+  capture = reg(fresh('I'))
+  entry = fresh('p')
+  thunks = thunks entry
+  call emit 'load' reg(descriptor) || ',' || substr(entry,2)
+  call emit 'minattrs' reg(descriptor) || ',' || watermark
+  j = 0
+  do j = 2 to watermark
+    call emit 'attrlink' capture || ',' || reg(descriptor) || ',' || j
+    call emit 'refmake' capture || ',r' || j
+  end
+  caller = code
+  code = ''
+  outer = withinmethod
+  scope = context
+  oldstates = methodstates
+  methodstates = ''
+  withinmethod = 1
+  context = ''
+  do j = 2 to watermark
+    call emit 'attrlink' capture || ',a1,' || j
+    call emit 'reflink r' || j || ',' || capture
+  end
+  aliases = code
+  code = ''
+  lastfield = ''
+  x = expression(1)
+  if t = 'F' then x = promote(x)
   call checktype x,t
-  names = oldnames
-  slots = oldslots
-  idx = oldidx
-  ln = oldln
-  tok = oldtok
-  kind = oldkind
-  tokenstart = oldstart
+  if x = word(lastfield,1) then do
+    addrreg = reg(fresh('I'))
+    call emit 'attrlink' addrreg || ',' || word(lastfield,3) || ',' || word(lastfield,2)
+    call emit 'refmake a2,' || addrreg
+  end
+  else if x = binding then call emit 'refmake a2,' || reg(x)
+  call emit 'ret' reg(x)
+  if methodstates <> '' then call methodframe aliases
+  else code = aliases || code
+  methodstates = oldstates
+  funcs = funcs || entry || '() .locals=' || (count+1) || '0a'x || code
+  count = watermark+2
+  code = caller
+  context = scope
+  withinmethod = outer
+  return descriptor
+
+nameruntime: procedure expose thunks
+  say 'thunk() .locals=4'
+  do j = 1 to words(thunks)
+    entry = word(thunks,j)
+    say ' ieq r1,a1,' || substr(entry,2)
+    say ' brf skip' || entry || ',r1'
+    say ' call2 r2,' || entry || '(),a1,a2'
+    say ' ret r2'
+    say 'skip' || entry || ':'
+  end
+  say ' exit 1'
+  return
+
+evaluateactual: procedure = .string
+  arg spec = .string, writable = .int
+  location = reg(fresh('I'))
+  x = fresh(substr(spec,2,1))
+  call emit 'null' location
+  guarded = begincall()
+  call emit 'call2' reg(x) || ',thunk(),' || reg(substr(spec,2)) || ',' || location
+  call endcall guarded
+  if writable then do
+    call emit 'reflink' reg(x) || ',' || location
+    return x || '~' || location
+  end
   return x
 
 realout: procedure expose tok realused
@@ -2311,13 +2323,14 @@ refclass: procedure = .string
   if pos('~',obj) > 0 & pos(':',obj) = 0 then return metadata(substr(obj,pos('~',obj)+1))
   return substr(obj,pos(':',obj)+1)
 
-readfield: procedure = .string
+readfield: procedure = .string expose lastfield
   arg owner = .string, field = .string
   if left(field,1) = 'A' then return fieldarray(owner,field)
   item = fresh(left(field,1))
   call emit 'attrget' || component(field) reg(item) || ',' || owner || ',' || reg(field)
   if left(field,1) = 'R' then item = item || ':' || refclass(field)
   if left(field,1) = 'S' then call textframe item
+  lastfield = item owner reg(field)
   return item
 
 refarray: procedure expose names slots tok
@@ -2413,7 +2426,7 @@ refattribute: procedure = .string expose system
   cls = refclass(obj)
   call emit 'ichkrng' r || ',1,g4'
   if system <> '' & wordpos(attr,'FIRST LAST SUC PRED EMPTY CARDINAL') > 0 then return setquery(obj,attr)
-  if system = 'SIMULATION' & wordpos(attr,'IDLE TERMINATED EVTIME') > 0 then return processquery(obj,attr)
+  if system = 'SIMULATION' & wordpos(attr,'IDLE TERMINATED EVTIME NEXTEV') > 0 then return processquery(obj,attr)
   field = resolved(cls,attr)
   if left(field,1) = 'P' then do
     if substr(field,2,1) = 'V' then call fail 'Procedure has no result'
@@ -2643,8 +2656,30 @@ operating: procedure expose names slots tok code count funcs current context sta
   states = ''
   return
 
-suspend: procedure expose states context
+savepoint: procedure
+  arg point = .int
+  stack = reg(fresh('I'))
+  frame = reg(fresh('I'))
+  call emit 'attrlink' stack || ',g19,g25'
+  call emit 'attrlink' frame || ',' || stack || ',g26'
+  call emit 'attrlink' stack || ',' || frame || ',1'
+  call emit 'load' stack || ',' || point
+  call emit 'ret 0'
+  return
+
+suspend: procedure expose states context withinmethod methodstates
   arg nextobj = .string
+  if withinmethod then do
+    label = fresh('L')
+    methodstates = methodstates label
+    call emit 'ichkrng g25,1,g4'
+    if nextobj = '0' then call emit 'load g27,0'
+    else call emit 'copy g27,' || nextobj
+    call emit 'load g20,1'
+    call savepoint words(methodstates)
+    call emit label || ':'
+    return
+  end
   if context = '' then call fail 'Suspension requires a class body'
   point = fresh('L')
   states = states point
@@ -2654,9 +2689,13 @@ suspend: procedure expose states context
   return
 
 driveruntime: procedure expose bodies
-  say 'drive() .locals=7'
+  say 'drive() .locals=9'
+  say ' copy r5,g25'
+  say ' copy r6,g26'
+  say ' load g26,0'
   say ' copy r1,a1'
   say 'dispatchnext:'
+  say ' copy g25,r1'
   say ' ichkrng r1,1,g4'
   say ' attrgeti r2,r1,g5'
   do j = 1 to words(bodies)
@@ -2673,17 +2712,26 @@ driveruntime: procedure expose bodies
   say ' say "Object has no operating rule"'
   say ' exit 1'
   say 'dispatchdone:'
+  say ' copy g25,r5'
+  say ' copy g26,r6'
+  say ' load g20,0'
   say ' ret'
   return
 
 issimfn: procedure = .boolean expose system
   arg name = .string
-  return system = 'SIMULATION' & wordpos(name,'TIME CURRENT') > 0
+  return system = 'SIMULATION' & wordpos(name,'TIME CURRENT MAIN NEXTEV') > 0
 
 simvalue: procedure = .string expose tok
   fn = tok
   call scan
   if fn = 'TIME' then return 'Fg14'
+  if fn = 'NEXTEV' then return processquery('Rg18:Kg24:0',fn)
+  if fn = 'MAIN' then do
+    mainref = fresh('R')
+    call emit 'load' reg(mainref) || ',1'
+    return mainref || ':Kg24:0'
+  end
   return 'Rg18:Kg24:0'
 
 issimstmt: procedure = .boolean expose system
@@ -2695,7 +2743,11 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
   cmd = tok
   call scan
   sink = reg(fresh('I'))
-  if cmd = 'DETACH' | cmd = 'PASSIVATE' then do
+  if cmd = 'PASSIVATE' then do
+    call yieldprocess
+    return
+  end
+  if cmd = 'DETACH' then do
     call suspend '0'
     return
   end
@@ -2709,13 +2761,29 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
   if cmd = 'RESUME' | cmd = 'CALL' then do
     driveused = 1
     call checktype val,'R'
-    if context = '' | cmd = 'CALL' then call emit 'call1' sink || ',drive(),' || reg(val)
+    if withinmethod & cmd = 'RESUME' then do
+      direct = fresh('L')
+      call emit 'brf' direct || ',g25'
+      call suspend reg(val)
+      finished = fresh('L')
+      call emit 'br' finished
+      call emit direct || ':'
+      call emit 'call1' sink || ',drive(),' || reg(val)
+      call emit finished || ':'
+    end
+    else if context = '' | cmd = 'CALL' then call emit 'call1' sink || ',drive(),' || reg(val)
     else call suspend reg(val)
     return
   end
   if cmd = 'CANCEL' then do
     call qualify val,'Kg24:0'
+    cancelled = fresh('L')
+    call emit 'brf' cancelled || ',' || reg(val)
     call emit 'attrseti g16,' || reg(val) || ',0'
+    call emit 'ine' sink || ',' || reg(val) || ',g18'
+    call emit 'brt' cancelled || ',' || sink
+    call yieldprocess
+    call emit cancelled || ':'
     return
   end
   if cmd = 'WAIT' then do
@@ -2724,21 +2792,26 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
     direction = reg(fresh('I'))
     call emit 'load' direction || ',0'
     call emit 'call3' sink || ',insertitem(),g18,' || reg(val) || ',' || direction
-    if withinmethod = 1 then do
-      point = fresh('L')
-      methodstates = methodstates point
-      call emit 'attrseti g21,g18,' || words(methodstates)
-      call emit 'load g20,1'
-      call emit 'ret'
-      call emit point || ':'
-    end
-    else call suspend '0'
+    call suspend '0'
     return
   end
   val = promote(val)
   due = reg(fresh('F'))
   call emit 'fadd' due || ',g14,' || reg(val)
-  if context = '' then call emit 'call1' sink || ',advance(),' || due
+  if withinmethod then do
+    mainhold = fresh('L')
+    held = fresh('L')
+    call emit 'brf' mainhold || ',g25'
+    ordering = reg(fresh('I'))
+    call emit 'load' ordering || ',0'
+    call emit 'call3' sink || ',schedule(),g18,' || due || ',' || ordering
+    call suspend '0'
+    call emit 'br' held
+    call emit mainhold || ':'
+    call emit 'call1' sink || ',advance(),' || due
+    call emit held || ':'
+  end
+  else if context = '' then call emit 'call1' sink || ',advance(),' || due
   else do
     if subtype(context,'Kg24:0') = 0 then call fail 'HOLD requires a process'
     mode = reg(fresh('I'))
@@ -2746,6 +2819,24 @@ simstatement: procedure expose tok context driveused methodstates withinmethod
     call emit 'call3' sink || ',schedule(),r2,' || due || ',' || mode
     call suspend '0'
   end
+  return
+
+/* An immediate activation queues the interrupted process behind the
+   new one. Return to the event loop even from inside a procedure. */
+yieldprocess: procedure expose withinmethod context
+  if withinmethod | context <> '' then do
+    mainblock = fresh('L')
+    finished = fresh('L')
+    test = reg(fresh('B'))
+    call emit 'ieq' test || ',g18,1'
+    call emit 'brt' mainblock || ',' || test
+    call suspend '0'
+    call emit 'br' finished
+    call emit mainblock || ':'
+    call emit 'call' reg(fresh('I')) || ',runqueue()'
+    call emit finished || ':'
+  end
+  else call emit 'call' reg(fresh('I')) || ',runqueue()'
   return
 
 activateprocess: procedure expose tok context
@@ -2757,7 +2848,15 @@ activateprocess: procedure expose tok context
   mode = reg(fresh('I'))
   sink = reg(fresh('I'))
   immediate = 1
-  if tok = 'DELAY' | tok = 'AT' then do
+  relative = tok = 'BEFORE' | tok = 'AFTER'
+  anchor = ''
+  if relative then do
+    immediate = tok = 'BEFORE'
+    call scan
+    anchor = expression(1)
+    call qualify anchor,'Kg24:0'
+  end
+  else if tok = 'DELAY' | tok = 'AT' then do
     timing = tok
     call scan
     x = promote(expression(1))
@@ -2773,14 +2872,37 @@ activateprocess: procedure expose tok context
   done = fresh('L')
   call emit 'ieq' sink || ',' || reg(obj) || ',0'
   call emit 'brt' done || ',' || sink
+  if relative then do
+    call emit 'ieq' sink || ',' || reg(obj) || ',' || reg(anchor)
+    call emit 'brt' done || ',' || sink
+  end
   if cmd = 'ACTIVATE' then do
+    call emit 'ieq' sink || ',' || reg(obj) || ',g18'
+    call emit 'brt' done || ',' || sink
     call emit 'attrgeti' sink || ',' || reg(obj) || ',g16'
     call emit 'ine' sink || ',' || sink || ',0'
     call emit 'brt' done || ',' || sink
   end
   call emit 'load' mode || ',' || immediate
-  call emit 'call3' sink || ',schedule(),' || reg(obj) || ',' || due || ',' || mode
-  if immediate then call emit 'call1' sink || ',preempt(),' || reg(obj)
+  if relative then do
+    call emit 'call3' sink || ',adjacent(),' || reg(obj) || ',' || reg(anchor) || ',' || mode
+  end
+  else call emit 'call3' sink || ',schedule(),' || reg(obj) || ',' || due || ',' || mode
+  if cmd = 'REACTIVATE' then do
+    other = fresh('L')
+    same = reg(fresh('B'))
+    call emit 'ine' same || ',' || reg(obj) || ',g18'
+    call emit 'brt' other || ',' || same
+    call yieldprocess
+    call emit 'br' done
+    call emit other || ':'
+  end
+  if immediate then do
+    if relative then call emit 'brf' done || ',' || sink
+    call emit 'call1' sink || ',preempt(),' || reg(obj)
+    call emit 'brf' done || ',' || sink
+    call yieldprocess
+  end
   call emit done || ':'
   return
 
@@ -2789,7 +2911,16 @@ processquery: procedure = .string
   call qualify obj,'Kg24:0'
   value = fresh('B')
   r = reg(value)
+  if attr = 'NEXTEV' then do
+    call emit 'call1' r || ',successor(),' || reg(obj)
+    return 'R' || substr(value,2) || ':Kg24:0'
+  end
   if attr = 'EVTIME' then do
+    valid = reg(fresh('I'))
+    call emit 'attrgeti' valid || ',' || reg(obj) || ',g16'
+    call emit 'ieq' r || ',' || reg(obj) || ',g18'
+    call emit 'iadd' valid || ',' || valid || ',' || r
+    call emit 'ichkrng' valid || ',1,g17'
     call emit 'attrgetf' r || ',' || reg(obj) || ',g15'
     return 'F' || substr(value,2)
   end
@@ -2820,7 +2951,8 @@ eventruntime: procedure
   say ' iadd g17,g17,1'
   say ' copy r3,g17'
   say ' brf normalorder,a3'
-  say ' isub r3,0,r3'
+  say ' isub g28,g28,1'
+  say ' copy r3,g28'
   say 'normalorder:'
   say ' attrseti g16,a1,r3'
   say 'scheduleend:'
@@ -2832,77 +2964,153 @@ eventruntime: procedure
   say ' attrgetf r3,a1,g15'
   say ' fgt r2,r3,g14'
   say ' brt preemptdone,r2'
-  say ' copy r4,g18'
-  say ' attrseti g16,a1,0'
-  say ' copy g18,a1'
-  say ' call1 r5,drive(),g18'
-  say ' copy g18,r4'
+  say ' load r4,0'
+  say ' call3 r5,adjacent(),g18,a1,r4'
+  say ' ret 1'
   say 'preemptdone:'
-  say ' ret'
-  say 'advance() .locals=12'
-  say ' copy r1,a1'
-  say ' flt r2,r1,g14'
-  say ' brt advancereturn,r2'
+  say ' ret 0'
+  /* Insert beside an anchor by opening a gap in its tie ordering.
+     Sequence zero denotes an idle process. */
+  say 'adjacent() .locals=9'
+  say ' ieq r1,a1,a2'
+  say ' brt unchanged,r1'
+  say ' attrgeti r1,a1,g10'
+  say ' ieq r1,r1,-1'
+  say ' brt unchanged,r1'
+  say ' ieq r1,a2,0'
+  say ' brt idleanchor,r1'
+  say ' ieq r1,a2,g18'
+  say ' brf queuedanchor,r1'
+  say ' call3 r2,schedule(),a1,g14,r1'
+  say ' ret a3'
+  say 'queuedanchor:'
+  say ' attrgeti r2,a2,g16'
+  say ' ieq r1,r2,0'
+  say ' brt idleanchor,r1'
+  say ' attrgetf r3,a2,g15'
+  say ' brt openposition,a3'
+  say ' iadd r2,r2,1'
+  say 'openposition:'
   say ' iadd g17,g17,1'
-  say ' copy r10,g17'
-  say 'selectevent:'
+  say ' load r4,0'
+  say 'shiftkeys:'
+  say ' iadd r4,r4,1'
+  say ' igt r5,r4,g4'
+  say ' brt insertkey,r5'
+  say ' attrgeti r6,r4,g16'
+  say ' ilt r5,r6,r2'
+  say ' brt shiftkeys,r5'
+  say ' iadd r6,r6,1'
+  say ' attrseti g16,r4,r6'
+  say ' br shiftkeys'
+  say 'insertkey:'
+  say ' attrsetf g15,a1,r3'
+  say ' attrseti g16,a1,r2'
+  say ' ret 0'
+  say 'idleanchor:'
+  say ' attrseti g16,a1,0'
+  say 'unchanged:'
+  say ' ret 0'
+  /* Find the least (time, sequence) after the requested process.
+     A zero argument selects the first pending event. */
+  say 'successor() .locals=12'
+  say ' load r1,0'
   say ' load r2,0'
-  say ' copy r3,r1'
-  say ' copy r4,r10'
+  say ' load r3,0'
+  say ' copy r4,g14'
   say ' load r5,0'
-  say 'scanqueue:'
-  say ' iadd r5,r5,1'
-  say ' igt r6,r5,g4'
-  say ' brt selected,r6'
-  say ' attrgeti r7,r5,g16'
+  say ' ieq r6,a1,0'
+  say ' brt nextscan,r6'
+  say ' ieq r6,a1,g18'
+  say ' brt nextscan,r6'
+  say ' attrgeti r5,a1,g16'
+  say ' ieq r6,r5,0'
+  say ' brt nextdone,r6'
+  say ' attrgetf r4,a1,g15'
+  say 'nextscan:'
+  say ' iadd r2,r2,1'
+  say ' igt r6,r2,g4'
+  say ' brt nextdone,r6'
+  say ' attrgeti r7,r2,g16'
   say ' ieq r6,r7,0'
-  say ' brt scanqueue,r6'
-  say ' attrgetf r8,r5,g15'
-  say ' fgt r6,r8,r3'
-  say ' brt scanqueue,r6'
-  say ' flt r6,r8,r3'
-  say ' brt earlier,r6'
-  say ' igte r6,r7,r4'
-  say ' brt scanqueue,r6'
-  say 'earlier:'
-  say ' copy r2,r5'
-  say ' copy r3,r8'
-  say ' copy r4,r7'
-  say ' br scanqueue'
-  say 'selected:'
-  say ' copy g14,r3'
-  say ' ieq r6,r2,0'
-  say ' brt advancereturn,r6'
-  say ' attrseti g16,r2,0'
-  say ' copy g18,r2'
-  say ' call1 r9,drive(),r2'
+  say ' brt nextscan,r6'
+  say ' attrgetf r8,r2,g15'
+  say ' flt r6,r8,r4'
+  say ' brt nextscan,r6'
+  say ' fgt r6,r8,r4'
+  say ' brt candidate,r6'
+  say ' ilte r6,r7,r5'
+  say ' brt nextscan,r6'
+  say 'candidate:'
+  say ' ieq r6,r1,0'
+  say ' brt chooseevent,r6'
+  say ' fgt r6,r8,r9'
+  say ' brt nextscan,r6'
+  say ' flt r6,r8,r9'
+  say ' brt chooseevent,r6'
+  say ' igte r6,r7,r3'
+  say ' brt nextscan,r6'
+  say 'chooseevent:'
+  say ' copy r1,r2'
+  say ' copy r3,r7'
+  say ' copy r9,r8'
+  say ' br nextscan'
+  say 'nextdone:'
+  say ' ret r1'
+  say 'advance() .locals=7'
+  say ' load r1,1'
+  say ' load r2,0'
+  say ' call3 r3,schedule(),r1,a1,r2'
+  say ' call r3,runqueue()'
+  say ' ret'
+  say 'runqueue() .locals=7'
+  say ' load r2,0'
+  say 'selectevent:'
   say ' load g18,0'
+  say ' call1 r4,successor(),r2'
+  say ' ichkrng r4,1,g4'
+  say ' attrgetf g14,r4,g15'
+  say ' attrseti g16,r4,0'
+  say ' copy g18,r4'
+  say ' ieq r5,r4,1'
+  say ' brt advancereturn,r5'
+  say ' call1 r3,drive(),r4'
   say ' br selectevent'
   say 'advancereturn:'
   say ' ret'
   return
 
-/* A directly called resource method can WAIT. Keep its saved activation
-   on the waiting process, not on the shared resource object. */
+/* Persist one frame per dynamic call depth. Slot 1 is the continuation.
+   Ordinary calls outside an operating rule retain normal VM locals. */
 methodframe: procedure expose code count methodstates
-  j = 0
+  arg aliases = .string
   body = code
   code = ''
+  last = count
+  j = 0
+  stack = reg(fresh('I'))
   frame = reg(fresh('I'))
   state = reg(fresh('I'))
   flag = reg(fresh('B'))
-  call emit 'attrlink' frame || ',g19,g18'
-  call emit 'minattrs' frame || ',' || (count-4)
-  do j = 2 to count-3
-    call emit 'attrlink r' || j || ',' || frame || ',' || (j-1)
+  normal = fresh('L')
+  call emit 'brf' normal || ',g25'
+  call emit 'attrlink' stack || ',g19,g25'
+  call emit 'minattrs' stack || ',g26'
+  call emit 'attrlink' frame || ',' || stack || ',g26'
+  call emit 'minattrs' frame || ',' || last
+  do j = 2 to last
+    call emit 'attrlink r' || j || ',' || frame || ',' || j
   end
-  call emit 'attrgeti' state || ',g18,g21'
-  call emit 'attrseti g21,g18,0'
+  call emit 'attrlink' stack || ',' || frame || ',1'
+  call emit 'copy' state || ',' || stack
+  call emit 'load' stack || ',0'
+  code = code || aliases
   do j = 1 to words(methodstates)
     call emit 'ieq' flag || ',' || state || ',' || j
     call emit 'brt' word(methodstates,j) || ',' || flag
   end
-  code = code || body
+  call emit normal || ':'
+  code = code || aliases || body
   return
 
 drawnormal: procedure = .string expose normalused

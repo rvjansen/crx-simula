@@ -1,0 +1,23 @@
+begin
+    integer procedure later(n); integer n;
+    begin detach; later := n+1 end;
+    procedure outer(n); integer n;
+    begin
+        integer m;
+        procedure change(x,y); name x,y; integer x,y;
+        begin
+            x := x+1;
+            detach;
+            m := m+1;
+            x := y;
+            outint(x,1);
+            x := x+1
+        end;
+        m := n;
+        change(m,later(m));
+        outint(m,1)
+    end;
+    class runner; begin outer(3) end;
+    ref(runner) a;
+    a :- new runner; resume(a); resume(a); outimage
+end

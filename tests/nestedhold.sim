@@ -1,0 +1,15 @@
+simulation begin
+    class service;
+    begin
+        integer procedure pause(n); integer n;
+        begin hold(n); pause:=n+1 end;
+        procedure run(n); integer n;
+        begin outint(10*n+pause(n),2) end;
+    end;
+    ref(service) s;
+    process class worker(id); integer id;
+    begin s.run(id) end;
+    s :- new service;
+    activate new worker(3); activate new worker(1);
+    hold(5); outimage
+end

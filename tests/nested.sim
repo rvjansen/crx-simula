@@ -1,0 +1,14 @@
+begin
+    procedure descend(n); integer n;
+    begin
+        integer saved;
+        saved := n;
+        if n > 0 then descend(n-1) else detach;
+        outint(saved,1)
+    end;
+    class runner(id); integer id;
+    begin outint(id,1); descend(3); outint(id,1) end;
+    ref(runner) a,b;
+    a :- new runner(7); b :- new runner(8);
+    resume(b); resume(a); outimage
+end

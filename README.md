@@ -93,6 +93,8 @@ The complete report is regenerated as `build/compatibility.tsv`.
   nested scopes and forward references within block declarations.
   Explicit scalar [NAME parameters](tests/name.sim) re-evaluate actuals
   in the caller's scope on each use, including writes to indexed variables.
+  [Recursive calls](tests/recname.sim) can forward a NAME parameter or
+  pass an expression that refers to an earlier activation.
 - [Classes](tests/prefix.sim) support inherited parameters and fields,
   operating rules with INNER, typed methods, visible virtual overrides,
   reference fields and arrays, THIS, QUA, IS, IN and INSPECT.
@@ -100,9 +102,14 @@ The complete report is regenerated as `build/compatibility.tsv`.
   PRECEDE, CLEAR, SUC, PRED, FIRST, LAST, EMPTY and CARDINAL.
 - [Coroutines](tests/compat/sources/sieve-of-eratosthenes-2.simula)
   retain per-object execution state across DETACH, CALL and RESUME.
+  Each coroutine has a stack of saved procedure and method activations.
+  [Nested calls](tests/nested.sim) and [NAME expressions](tests/continuation.sim)
+  can suspend and resume without repeating earlier argument evaluations.
 - [SIMULATION](tests/events.sim) supports PROCESS, ACTIVATE and REACTIVATE
-  with AT, DELAY and PRIOR, HOLD, CANCEL, WAIT, PASSIVATE, CURRENT, TIME,
-  IDLE, EVTIME and TERMINATED. The [village example](tests/compat/sources/village.simula)
+  with AT, DELAY, PRIOR, [BEFORE and AFTER](tests/order.sim), HOLD, CANCEL,
+  WAIT, PASSIVATE, CURRENT, MAIN, TIME, IDLE, EVTIME, NEXTEV and TERMINATED.
+  [Immediate activation](tests/preempt.sim) keeps the interrupted process
+  on the event list. The [village example](tests/compat/sources/village.simula)
   uses NORMAL and a FIFO queue to share one fishing rod.
 - Text operations include BLANKS, COPY, SUB, STRIP, LENGTH, SETPOS,
   GETCHAR, PUTCHAR and PUTINT. Input includes ININT, LASTITEM, SYSIN.IMAGE
@@ -114,13 +121,12 @@ The complete report is regenerated as `build/compatibility.tsv`.
 
 ## Compatibility limits
 
-Scalar NAME uses call-site expansion. Recursive NAME calls, NAME in
-methods and procedure parameters remain unsupported. Virtual dispatch
-requires overrides visible when compiling the call. Coroutine suspension
-works in operating rules and WAIT in a directly called resource method.
-Arbitrary nested suspension, full coroutine sequencing, BEFORE/AFTER
-scheduling and NEXTEV remain open. External files and full IBM numeric
-formatting remain open. Labels are resolved at procedure scope.
+NAME in method declarations and formal procedure parameters remain
+unsupported. Virtual dispatch requires overrides visible when compiling
+the call. Suspended activations use VM storage and resume through their
+original call sites. Full IBM coroutine sequencing and nonlocal jumps
+across suspended frames remain unverified. External files and full IBM
+numeric formatting remain open. Labels are resolved at procedure scope.
 Text descriptors do not fully share mutations through aliases or SUB
 views. Text ordering follows the VM. Allocated instances persist to exit.
 
