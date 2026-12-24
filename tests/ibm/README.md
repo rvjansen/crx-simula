@@ -26,9 +26,16 @@ A failing local conformance check stops the comparison.
 
 ## Follow-up experiments
 
-`make ibmprobes` compares 23 programs with [job 535](probes/release12.txt).
-Jobs 533 and 534 were preliminary runs. Use the original 20 conformance
+`make ibmprobes` compares 29 programs with [job 536](probes/release12.txt).
+The first 23 records reproduce job 535 exactly. Jobs 533 and 534 were
+preliminary runs. Use the original 20 conformance
 tests to track the earlier differences independently.
+
+`make ibmformat` checks all 16 numeric programs that produced IBM output.
+Both targets fail on an ibm370 output mismatch for these cases, including
+field padding. The two remaining numeric programs use the double ampersand
+exponent that Release 12.00 rejects. Native mode has a 15-place OUTFIX limit,
+so the 16-place assigned test checks for its range error separately.
 
 * Both systems print 2 for `virtual: integer procedure score;` and
   `virtual: procedure score;` with a matching INTEGER implementation.

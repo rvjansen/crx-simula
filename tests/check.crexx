@@ -20,7 +20,7 @@ dispatch: procedure expose testroot work htab nl label refdata
   if suite = 'compat' then call corpus
   else if suite = 'conformance' | suite = 'differential' then call conformance suite
   else if suite = 'jesimport' then call jesimport
-  else if suite = 'ibmprobes' then call ibmprobes
+  else if suite = 'ibmprobes' | suite = 'ibmformat' then call ibmprobes suite
   else if suite = 'cases' then call probes
   else if suite = 'seven' then call seven
   else if suite = 'precision' | suite = 'hercules' then call measure (suite = 'hercules')
@@ -753,6 +753,8 @@ jesimport: procedure expose nl label
   return
 
 ibmprobes: procedure expose nl work
+  arg suite = .string
+  checked = 0
   root = 'tests/ibm/probes/'
   manifest = root || 'manifest.txt'
   records = root || 'release12.txt'
@@ -765,8 +767,12 @@ ibmprobes: procedure expose nl work
     if first < 2 | last < first then call fail 'Invalid probe record'
     expected = substr(row,first,last-first)
     modes = 'native'
-    if wordpos(key,'loop cancel sum fixed scientific rounding loop-long sum-long above below literal half') > 0 then modes = 'native ibm370 decimal'
-    say 'IBM' row
+    if wordpos(key,'loop cancel sum fixed scientific rounding loop-long sum-long above below literal half assigned mixed accumulate scale carry sci-half') > 0 then modes = 'native ibm370 decimal'
+    if suite = 'ibmformat' then do
+      if modes = 'native' | word(row,3) = '-' then iterate
+      modes = 'ibm370'
+    end
+    else say 'IBM' row
     do n = 1 to words(modes)
       mode = word(modes,n)
       call startcase key || '-' || mode
@@ -779,10 +785,24 @@ ibmprobes: procedure expose nl work
         iterate
       end
       call compilecase source,'--mode' mode
+      if key = 'assigned' & mode = 'native' then do
+        /* This deck requests 16 fractional places. Native permits 15. */
+        call equal execute('',8),''
+        if pos('SIGNAL OUT_OF_RANGE',readfile(work || '/error')) = 0 then call fail 'Expected native precision limit'
+        say 'DIFF native OUTFIX precision limit'
+        iterate
+      end
       output = execute('',0)
+      if mode = 'ibm370' & word(row,3) == '0000' then do
+        call equal output,expected || nl
+        checked = checked+1
+      end
+      if suite = 'ibmformat' then iterate
       if word(row,3) == '0000' & output == expected || nl then say 'MATCH' mode
       else say 'DIFF' mode '|' || changestr(nl,output,'') || '|'
     end
   end
   if lines(records) > 0 then call fail 'Unused probe records'
+  if checked = 0 then call fail 'No IBM numeric results checked'
+  say checked 'IBM numeric outputs matched Release 12.00'
   return

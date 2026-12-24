@@ -1040,7 +1040,7 @@ promote: procedure = .string
   return tmp
 
 /* Precedence climbing, with the result in a typed VM register. */
-expression: procedure = .string expose tok kind
+expression: procedure = .string expose tok kind backend
   arg minimum = .int
   dest = ''
   lhs = ''
@@ -1073,6 +1073,12 @@ expression: procedure = .string expose tok kind
         zero = '0'
         if realtype(t) then zero = '0.0'
         call emit lower(t) || 'sub' reg(lhs) || ',' || zero || ',' || reg(x)
+        if t = 'F' & pos(':',x) > 0 then do
+          literal = substr(x,pos(':',x)+1)
+          if left(literal,1) = '-' then literal = substr(literal,2)
+          else literal = '-' || literal
+          lhs = lhs || ':' || literal
+        end
       end
     end
   end
@@ -1156,6 +1162,9 @@ expression: procedure = .string expose tok kind
     lhs = fresh(kind)
     if kind = 'Q' then call emit 'qload' reg(lhs) || ',' || tok
     else call emit 'load' reg(lhs) || ',' || tok
+    /* A literal can still be loaded at long precision until an operation
+       or a store fixes its type. reg() strips the source spelling. */
+    if kind = 'F' & backend = 'ibm370' then lhs = lhs || ':' || tok
     if kind = 'S' then call textframe lhs
     call scan
   end
@@ -1575,6 +1584,7 @@ formatfield: procedure = .string expose realused backend
   else do
     realused = 1
     x = promote(x)
+    if backend = 'ibm370' then x = asreal(x,'Q')
     mode = reg(fresh('I'))
     call emit 'load' mode || ',' || (fn = 'OUTREAL')
     call emit 'call4' buf || ',editreal(),' || reg(x) || ',' || reg(precision) || ',' || width || ',' || mode
@@ -5931,6 +5941,12 @@ realtype: procedure = .boolean
 
 asreal: procedure = .string expose backend
   arg value = .string, t = .string
+  dest = .string
+  if t = 'Q' & left(value,1) = 'F' & pos(':',value) > 0 then do
+    dest = fresh('Q')
+    call emit 'qload' reg(dest) || ',' || substr(value,pos(':',value)+1)
+    return dest
+  end
   if left(value,1) = t then return value
   item = promote(value)
   if backend = 'ibm370' & (t = 'F' | left(value,1) = 'I') then do
@@ -6111,7 +6127,7 @@ hexruntime: procedure
 /* Extract decimal digits at working precision, then round the printed
    field using one guard digit. No conversion through binary or integer
    mantissas, even when the requested width exceeds 64-bit capacity. */
-decimaloutput: procedure
+decimaloutput: procedure expose backend
   say 'editreal() .locals=24'
   say ' copy r1,a1'
   say ' copy r2,a2'
@@ -6120,12 +6136,48 @@ decimaloutput: procedure
   say ' brf dabsdone,r3'
   say ' dsub r1,0.0d,r1'
   say 'dabsdone:'
+  if backend = 'ibm370' then do
+    /* ZYQPUTFI adds a long HFP half unit before scaling and truncates
+       the resulting digits. Zero places uses the integer path. Preserve
+       the extended decimal editor beyond the RTS limit of 15 places. */
+    say ' load r15,0'
+    say ' brt hscaledinput,a4'
+    say ' brf hscaledinput,r2'
+    say ' igt r5,r2,15'
+    say ' brt hscaledinput,r5'
+    say ' load r15,1'
+    say ' load r16,0.5d'
+    say ' copy r17,r2'
+    say 'hhalf:'
+    say ' ddiv r16,r16,10.0d'
+    say ' isub r17,r17,1'
+    say ' brt hhalf,r17'
+    say ' call2 r16,hchop(),r16,g47'
+    say ' call3 r1,hadd(),r1,r16,g47'
+    say 'hscaledinput:'
+  end
   say ' load r4,0'
   say ' deq r5,r1,0.0d'
   say ' brt dplaces,r5'
   say 'dhigh:'
   say ' dlt r5,r1,10.0d'
   say ' brt dlow,r5'
+  if backend = 'ibm370' then do
+    /* For exponent one ZYQSCALE corrects the decimal exponent by
+       multiplying by the truncated hexadecimal reciprocal of ten. */
+    say ' brf hdivide,a4'
+    say ' dgte r5,r1,16.0d'
+    say ' brt hdivide,r5'
+    say ' deq r5,r1,10.0d'
+    say ' brt hdivide,r5'
+    say ' load r16,0.1d'
+    say ' call2 r16,hchop(),r16,g47'
+    say ' dmult r1,r1,r16'
+    say ' call2 r1,hchop(),r1,g47'
+    say ' iadd r4,r4,1'
+    say ' br dplaces'
+    say 'hdivide:'
+  end
   say ' ddiv r1,r1,10.0d'
   say ' iadd r4,r4,1'
   say ' ichkrng r4,0,9999'
@@ -6138,6 +6190,23 @@ decimaloutput: procedure
   say ' ichkrng r4,-9999,9999'
   say ' br dlow'
   say 'dplaces:'
+  if backend = 'ibm370' then do
+    /* The fixed editor packs at most fifteen significant digits. */
+    say ' brf hfieldready,r15'
+    say ' iadd r17,r4,r2'
+    say ' ilt r5,r17,15'
+    say ' brt hfieldready,r5'
+    say ' load r16,0.000000000000005d'
+    say ' call3 r1,hadd(),r1,r16,g47'
+    say ' dmult r1,r1,100000000000000.0d'
+    say ' didiv r1,r1,1.0d'
+    say ' ddiv r1,r1,100000000000000.0d'
+    say ' dlt r5,r1,10.0d'
+    say ' brt hfieldready,r5'
+    say ' load r1,1.0d'
+    say ' iadd r4,r4,1'
+    say 'hfieldready:'
+  end
   say ' copy r6,r4'
   say ' brf dfixed,a4'
   say ' ichkrng r2,1,1000'
@@ -6171,6 +6240,7 @@ decimaloutput: procedure
   say ' br ddigit'
   say 'dround:'
   say ' load r14,0'
+  if backend = 'ibm370' then say ' brt dbuild,r15'
   say ' ilt r5,r12,5'
   say ' brt dbuild,r5'
   say 'dcarry:'

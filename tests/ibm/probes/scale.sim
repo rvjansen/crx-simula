@@ -1,0 +1,5 @@
+begin
+  outfix(0.25,1,6); outfix(2.25,1,6); outfix(12.25,1,6);
+  outfix(16.25,1,6); outfix(100.25,1,6); outfix(1234.25,1,8);
+  outfix(0.0625,3,7); outfix(1.0625,3,7); outimage
+end

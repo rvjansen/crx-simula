@@ -77,9 +77,9 @@ hex digit. A fixed decimal digit count cannot reproduce these boundaries.
 The test supplies explicit HFP constants. The 27th short sum was
 `4126666C` against `41266666`. The long sum was `412666666666666C`
 against `4126666666666666`. These are instruction-level measurements.
-The surviving SIMULA compiler's literal conversion, register scheduling,
-temporary precision and library output routines still need validation
-with compiled programs. Lamprecht's Appendix A also discusses differences
+The Release 12.00 tests below cover literal conversion and selected output
+fields. Register scheduling and temporary precision remain open.
+Lamprecht's Appendix A also discusses differences
 between machines. The mathematically inclusive 28-row sequence is useful
 for teaching but is not a universal historical transcript.
 
@@ -105,7 +105,7 @@ must support the working precision. Avoid the host `db` provider here.
 ## Release 12.00 programs
 
 Run `make ibmprobes` for the [programs](../tests/ibm/probes) and
-[printer results](../tests/ibm/probes/release12.txt) from MVS job 535.
+[printer results](../tests/ibm/probes/release12.txt) from MVS job 536.
 Each pair below gives REAL followed by LONG REAL. The table omits field
 padding. The comparison checks it.
 
@@ -113,20 +113,28 @@ padding. The comparison checks it.
 |---|---|---|---|---|
 | Cancellation at 2²⁰ | 0.00, 0.25 | 0.25, 0.25 | 0.00, 0.25 | 0.25, 0.25 |
 | Loop rows with decimal literals | 27, 27 | 27, 27 | 27, 27 | 28, 28 |
-| 27 additions from −3 | 2.4000053, 2.400000000000000 | 2.4000000, 2.400000000000001 | 2.4000053, 2.399999678134918 | 2.4000000, 2.400000000000000 |
+| 27 additions from −3 | 2.4000053, 2.400000000000000 | 2.4000000, 2.400000000000001 | 2.4000053, 2.400000000000000 | 2.4000000, 2.400000000000000 |
 
 Release 12.00 rejected the double ampersand exponent with SIM103.
 The table uses loop-long and sum-long, which spell out decimal places.
-In ibm370 mode the local scanner treats a plain decimal literal as REAL,
-so assigning the result to LONG REAL can carry a short-precision error.
-Direct OUTFIX of 0.2 with ten fractional places printed 0.2000000000
-on IBM and 0.1999999881 in ibm370 mode.
+In ibm370 mode the compiler keeps the spelling of a decimal literal until
+the operation or destination determines its precision. Direct OUTFIX of
+0.2 with ten fractional places prints 0.2000000000 on both systems.
+Storing it in REAL first produces 0.1999999881. The accumulate test
+also scales the difference between the long sum and 2.4 by a billion.
+Both systems print 0.00000133, revealing the residual hidden by formatting.
 
 All three modes matched the fixed and scientific field examples and the
 values just above and below halfway. At one decimal place IBM printed
-1.2, −1.2 and 1.7 for 1.25, −1.25 and 1.75. All local modes printed
-1.3, −1.3 and 1.8. At zero decimal places both systems rounded 2.5 to 3.
-These observations do not establish a general IBM rounding rule.
+1.2, −1.2 and 1.7 for 1.25, −1.25 and 1.75. IBM mode matches those results.
+Native and decimal modes print 1.3, −1.3 and 1.8. At zero decimal places
+all systems rounded 2.5 to 3.
 
-Use ibm370 for short REAL precision loss and cancellation. Check literal
-precision and formatting separately when reproducing printed results.
+The IBM fixed editor models ZYQPUTFI by adding a half unit in long
+hexadecimal arithmetic before extracting digits for 1 to 15 places.
+The reduced precision of this addition affects ties. Scientific output
+models the truncated reciprocal used by ZYQSCALE when scaling values such
+as 12.5. The routines approximate the original scaling and packing steps.
+Requests beyond 15 fractional places use the extended decimal editor.
+`make ibmformat` checks the 16 successful numeric programs byte for byte
+against the extracted printer fields.

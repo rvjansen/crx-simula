@@ -1,0 +1,8 @@
+begin real x; long real y; integer i;
+  x:=-3; y:=-3;
+  for i:=1 step 1 until 27 do begin
+    x:=x+0.2; y:=y+0.2
+  end;
+  outfix(x,7,12); outfix(y,15,20);
+  outfix((y-2.4)*1000000000,8,18); outimage
+end

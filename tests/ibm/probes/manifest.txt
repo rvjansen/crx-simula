@@ -21,3 +21,9 @@ below
 literal
 half
 literal-rank
+assigned
+mixed
+accumulate
+scale
+carry
+sci-half

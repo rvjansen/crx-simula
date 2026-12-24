@@ -68,9 +68,10 @@ rxvm build/hello
 ```
 
 `--digits` accepts 1 through 1000 in decimal mode. Use the default cREXX
-decimal provider for both decimal and IBM modes. In IBM mode use a long
-literal such as `0.2&&0` for a LONG REAL step. Assigning a short literal to
-a long variable preserves its original rounding. See the
+decimal provider for both decimal and IBM modes. In IBM mode a plain
+literal such as `0.2` retains long precision in a LONG REAL assignment,
+a LONG REAL step or an operation with a LONG REAL variable. A value
+already stored in REAL retains its short rounding when widened. See the
 [measurements and limitations](doc/floating-point.md).
 
 ## IBM source conventions
@@ -104,8 +105,10 @@ sequence numbers. Extract the Simula source from JCL first.
 Run `make differential` to compare the 20 conformance cases with
 [Release 12.00 results from MVS](tests/ibm/README.md). The first run
 matched 13 outcomes and found seven differences, including four in letter case.
-Run `make ibmprobes` for the 23 follow-up cases, including comparisons
+Run `make ibmprobes` for the 29 follow-up cases, including comparisons
 of native, ibm370 and decimal output with the original runtime.
+`make ibmformat` checks the 16 numeric results from the IBM compiler
+in ibm370 mode. This check is also part of `make test`.
 
 Run `make conformance` for the [Common Base Language checks](tests/conformance/README.md).
 `make test` includes them. Both targets require GNU `timeout` or `gtimeout`

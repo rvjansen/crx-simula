@@ -1,0 +1,4 @@
+begin
+  outfix(9.999,2,7); outfix(0.999,2,7); outfix(-0.001,2,7);
+  outfix(1.250001,1,6); outfix(1.249999,1,6); outimage
+end

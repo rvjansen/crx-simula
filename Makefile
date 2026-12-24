@@ -13,10 +13,11 @@ build/%.rxbin: build/%.rxas
 	rxas $<
 
 .SECONDARY:
-test: build/simula.rxbin conformance
+test: build/simula.rxbin conformance ibmformat
 	sh tests/run.sh
 
-conformance differential ibmprobes: build/simula.rxbin build/check.rxbin
+.PHONY: ibmformat
+conformance differential ibmprobes ibmformat: build/simula.rxbin build/check.rxbin
 	sh tests/check $@
 
 jesimport: build/check.rxbin

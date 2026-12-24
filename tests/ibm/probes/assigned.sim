@@ -1,0 +1,6 @@
+begin real x; long real y;
+  x:=0.2; y:=0.2;
+  outfix(x,10,14); outfix(y,16,20);
+  x:=0.200000000000000; y:=0.200000000000000;
+  outfix(x,10,14); outfix(y,16,20); outimage
+end
