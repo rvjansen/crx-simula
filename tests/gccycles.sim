@@ -1,0 +1,27 @@
+begin
+  class node;
+  begin
+    ref(node) other;
+    text labeltext;
+    integer number;
+  end;
+  ref(node) a,b;
+  ref(node) array roots(1:2);
+  text slice, base;
+  integer i;
+  base :- copy("ABCDE");
+  slice :- base.sub(2,3);
+  roots(1) :- new node;
+  roots(1).labeltext :- base;
+  base :- notext;
+  for i := 1 step 1 until 3000 do begin
+    a :- new node; b :- new node;
+    if a.number <> 0 then outtext("dirty");
+    a.number := i;
+    a.other :- b; b.other :- a;
+    b.labeltext :- copy("waste")
+  end;
+  slice.putchar('Z');
+  outtext(roots(1).labeltext); outint(b.other.number,5);
+  outimage
+end

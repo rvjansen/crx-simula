@@ -1,0 +1,74 @@
+# Runtime storage management
+
+Recompile existing programs to enable automatic collection. The runtime
+uses the cREXX attribute instructions.
+
+    make storage
+    ./simc tests/gcload.sim build/customers.rxas
+    rxas build/customers
+    SIMULA_GC_STATS=1 rxvm build/customers
+
+The environment setting requests one final collection and appends the
+statistics to standard output. Leave it unset when comparing application
+output. Allocation pressure still triggers collection.
+
+## How it works
+
+An object reference is an integer slot shared by its class tag, field
+vectors and continuation storage. TEXT descriptors have a separate frame
+number, offset and cursor. Neither identifier changes during collection.
+Free stacks let later allocations reuse slots without moving live objects.
+Vector capacity can remain at its high-water mark.
+
+The first collection becomes due after 256 object, nonempty TEXT or
+captured-frame allocations. The next threshold is 256 plus the retained
+object and TEXT counts. Checks run between main-program statements,
+including loop iterations. The compiler skips checks inside procedures,
+object bodies and blocks with an implicit receiver. A simulation must
+return to the main program for collection to run.
+
+The collector traces declared main-program references, arrays, TEXT
+descriptors and scheduled processes. An iterative worklist follows
+reference fields, enclosing objects, SIMSET links and TEXT views.
+Unreachable cycles can be reclaimed. Sweeping clears old field values,
+saved continuations and dead backing strings. File objects keep their
+slots for the lifetime of the program.
+
+Saved VM registers and references into procedure activations can hold
+additional pointers. If tracing reaches a suspended object or an object
+with a captured activation, collection defers the sweep of **all** pools.
+It retries at up to four following safe points before backing off.
+Once no such object is reachable, captured frames can be released as a
+group. Long-lived suspended processes, conservative roots for nested
+blocks and large live queues can therefore increase storage use.
+There is no moving compaction.
+
+## Reading the counters
+
+* `collections` counts completed sweeps. `deferred` counts skipped sweeps.
+* `objects`, `texts` and `frames` count allocations. Object allocations
+  exclude the main process and dedicated file slots.
+* `object_slots` and `text_slots` are high-water marks. `frame_peak` is
+  the largest captured-frame pool observed at collection.
+* The three `_live` counts include retained storage. If the last attempt
+  deferred, they can include unreachable entries. The main simulation
+  process occupies one object slot.
+* `threshold` is the next pressure threshold. Zero means an immediate retry.
+
+## Local measurements
+
+The [customer test](../tests/gcload.sim) runs 100 buyers per batch.
+Each waits for one simulated minute before paying for one to five packs
+of feed. The main program advances three minutes per batch. For the
+smaller run the batch count was changed from 1,000 to 100. Both runs
+used the default arithmetic mode on macOS ARM64. Peak RSS was measured
+with `/usr/bin/time -l` on rxvm, without statistics enabled.
+
+| Buyers | Object slots | Peak RSS in bytes |
+|---:|---:|---:|
+| 10,000 | 456 | 10,911,744 |
+| 100,000 | 456 | 10,944,512 |
+
+These are local workload measurements. The IBM comparison covers the
+smaller pet store applications. The storage tests check program output,
+survivor counts and allocation bounds independently of IBM runtime details.

@@ -1,0 +1,21 @@
+simulation begin
+  comment A hundred customers arrive in each of a thousand batches.
+    Each buys one to five packs of feed for 175 cents per pack.;
+  integer batch, k, served, cents;
+  process class buyer(qty); integer qty;
+  begin
+    hold(1);
+    served := served+1;
+    cents := cents+175*qty
+  end;
+  ref(buyer) b;
+  for batch := 1 step 1 until 1000 do begin
+    for k := 1 step 1 until 100 do begin
+      b :- new buyer(1+mod(k,5));
+      activate b delay 1
+    end;
+    hold(3)
+  end;
+  b :- none;
+  outint(served,6); outint(cents,9); outimage
+end

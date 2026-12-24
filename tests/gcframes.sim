@@ -1,0 +1,25 @@
+begin
+  class base; begin end;
+  ref(base) saved;
+  integer i, total;
+  procedure create(n); integer n;
+  begin
+    text t;
+    base class worker;
+    begin
+      detach;
+      total := total+n;
+      if t = "live" then total := total+1
+    end;
+    t :- copy("live");
+    saved :- new worker
+  end;
+  create(7);
+  for i := 1 step 1 until 500 do new base;
+  resume(saved);
+  saved :- none;
+  for i := 1 step 1 until 2000 do begin
+    create(1); resume(saved); saved :- none
+  end;
+  outint(total,4); outimage
+end

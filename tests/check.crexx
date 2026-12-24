@@ -23,6 +23,7 @@ dispatch: procedure expose testroot work htab nl label refdata
   else if suite = 'petimport' then call petimport 'petstore','PETS'
   else if suite = 'rushimport' then call petimport 'petrush','RUSH'
   else if suite = 'petstore' | suite = 'petrush' then call petstore suite
+  else if suite = 'storage' then call storagechecks
   else if suite = 'ibmprobes' | suite = 'ibmformat' then call ibmprobes suite
   else if suite = 'cases' then call probes
   else if suite = 'seven' then call seven
@@ -681,6 +682,42 @@ hercules: procedure expose work nl
   end
   say 'Hercules verified 28 sums and both cancellations'
   return
+metric: procedure = .int expose nl
+  arg report = .string, key = .string
+  prefix = nl || 'GC ' || key || '='
+  start = pos(prefix,report)
+  if start = 0 then call fail 'Missing statistic' key
+  start = start+length(prefix)
+  value = substr(report,start,pos(nl,report,start)-start)
+  if value = '' | verify(value,'0123456789') <> 0 then call fail 'Invalid statistic' key
+  return value+0
+
+storagechecks: procedure expose work nl
+  do n = 1 to 4
+    key = word('gccycles gcsets gcframes gcload',n)
+    call startcase key
+    call compilecase 'tests/' || key || '.sim',''
+    call must 'cd' work '&& SIMULA_GC_STATS=1 timeout 30 rxvm program.rxbin >output'
+    report = readfile(work || '/output')
+    expected = 'AZCDE 3000'
+    if n = 2 then expected = '400 1 400'
+    if n = 3 then expected = '4008'
+    if n = 4 then expected = '100000 52500000'
+    call equal substr(report,1,pos(nl || 'GC ',report)-1),expected
+    slots = metric(report,'object_slots')
+    if metric(report,'collections') < 2 then call fail 'No automatic sweep'
+    if metric(report,'object_live') <> word('3 401 0 1',n) then call fail 'Wrong surviving object count'
+    if slots > word('512 1500 1000 800',n) then call fail 'Excess object slots' slots
+    if metric(report,'text_slots') > 512 then call fail 'Text slots not recycled'
+    if n = 1 & metric(report,'text_live') <> 2 then call fail 'Wrong text frame count'
+    if n = 3 then do
+      if metric(report,'deferred') = 0 then call fail 'Captured frame was not protected'
+      if metric(report,'frame_peak') > 256 | metric(report,'frame_live') <> 0 then call fail 'Captured frames not reclaimed'
+    end
+    say 'PASS' key metric(report,'objects') 'allocations,' slots 'object slots'
+  end
+  return
+
 /* One SIMCG step with a multi-line report on a single printer page. */
 petimport: procedure expose nl
   arg program = .string, step = .string

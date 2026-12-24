@@ -1,0 +1,18 @@
+simset begin
+  link class entry(n); integer n;
+  begin end;
+  ref(head) h;
+  ref(entry) e;
+  integer i;
+  h :- new head;
+  for i := 1 step 1 until 400 do begin
+    e :- new entry(i); e.into(h)
+  end;
+  e :- none;
+  for i := 1 step 1 until 2000 do new entry(0);
+  outint(h.cardinal,3);
+  e :- h.first qua entry;
+  outint(e.n,2);
+  e :- h.last qua entry;
+  outint(e.n,4); outimage
+end

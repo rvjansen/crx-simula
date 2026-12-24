@@ -44,7 +44,7 @@ usage: procedure
 say 'usage: simc [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string
   objectname = ''
   linked = ''
@@ -67,7 +67,9 @@ compile: procedure expose retained objectname objects linked objectoptions unit 
   ln = 1
   code = ''
   count = 1
-  globals = 82
+  globals = 101
+  gcroots = ''
+  gcclasses = ''
   retained = 1
   textused = 0
   thunkexit = ''
@@ -106,6 +108,9 @@ compile: procedure expose retained objectname objects linked objectoptions unit 
   call emit 'load g28,1000000000'
   call emit 'load g18,0'
   call emit 'load g4,0'
+  call emit 'load g91,256'
+  call emit 'getenv g98,"SIMULA_GC_STATS"'
+  call emit 'seq g98,g98,"1"'
   inputused = 0
   realused = 0
   templates = ''
@@ -160,7 +165,7 @@ compile: procedure expose retained objectname objects linked objectoptions unit 
     if exports = '' then call fail 'No module exports'
     if objectname <> '' then do
       if words(exports) <> 1 | linked <> '' then call fail 'Compile one external procedure at a time'
-      if globals <> 82 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if globals <> 101 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
       if inputused then objectoptions = objectoptions 'INPUT'
       if realused then objectoptions = objectoptions 'REAL'
       if normalused then objectoptions = objectoptions 'NORMAL'
@@ -204,6 +209,9 @@ compile: procedure expose retained objectname objects linked objectoptions unit 
   end
   code = code || statements
   call emit 'call finishout()'
+  call emit 'brf gcfinish,g98'
+  call emit 'call gcstats()'
+  call emit 'gcfinish:'
   call emit 'exit g70'
   if transfers then call jumpdispatch
   if globals > 0 then say '.globals=' || globals
@@ -228,6 +236,15 @@ compile: procedure expose retained objectname objects linked objectoptions unit 
     say ' load g8,0'
   end
   say code || funcs
+  /* The packaged beta.3 assembler can still run scalar programs without
+     the later attribute instructions used by the Simula heap. */
+  if gcclasses <> '' | textused | pos(',g81',funcs) > 0 then call gcruntime
+  else do
+    say 'collect() .locals=1'
+    say ' ret'
+    say 'gcstats() .locals=1'
+    say ' ret'
+  end
   if textused then call textruntime
   call callbackruntime
   call ioruntime
@@ -629,10 +646,12 @@ reg: procedure = .string
   if substr(raw,2,1) = 'g' then return substr(raw,2)
   return 'r' || substr(raw,2)
 
-storage: procedure = .string expose current
-  arg t = .string
+storage: procedure = .string expose current gcroots
+  arg t = .string, array = .string
   if current <> '' then return fresh(t)
-  return classstorage(t)
+  item = classstorage(t)
+  if t = 'R' | t = 'S' then gcroots = gcroots array || item
+  return item
 
 checktype: procedure
   arg item = .string, typ = .string
@@ -833,7 +852,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       names = tok names
       call scan
       call need ':='
-      choices = storage('W')
+      choices = storage('W','')
       slots = choices slots
       do forever
         if kind <> 'ID' then call fail 'Expected label'
@@ -886,7 +905,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
         if kind <> 'ID' | wordpos(tok,localnames) > 0 then call fail 'Invalid reference declaration'
         localnames = tok localnames
         names = tok names
-        refvar = storage('R')
+        refvar = storage('R','')
         slots = refvar || ':' || cls slots
         call emit 'load' reg(refvar) || ',0'
         call scan
@@ -927,7 +946,8 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
       declared = tok
-      item = storage(typ)
+      if isarray then item = storage(typ,'A')
+      else item = storage(typ,'')
       call scan
       if isarray then do
         call need '('
@@ -1261,6 +1281,15 @@ expression: procedure = .string expose tok kind backend
   return lhs
 
 statement: procedure expose tok current retval kind names slots defined idx ln
+  /* No live expression temporaries or active procedure calls here.
+     INSPECT and prefixed blocks can retain an anonymous receiver. */
+  if current = '' & pos('#this',names) = 0 then do
+    skipgc = fresh('L')
+    call emit 'ilt g99,g90,g91'
+    call emit 'brt' skipgc || ',g99'
+    call emit 'call collect()'
+    call emit skipgc || ':'
+  end
   cmd = tok
   value = ''
   if cmd = 'GOTO' | cmd = 'GO' then do
@@ -1916,7 +1945,7 @@ blocklabels: procedure expose transfers names slots tok idx kind tokenstart ln d
       seen = seen previous
       lab = fresh('L')
       destinations = destinations lab
-      descriptor = storage('J')
+      descriptor = storage('J','')
       names = '#label' || previous names
       slots = descriptor || '~' || lab slots
       call emit 'setattrs' reg(descriptor) || ',2'
@@ -2303,6 +2332,8 @@ compilebody: procedure expose retained context jumpowner destinations transfers 
     code = ''
     frameid = reg(fresh('I'))
     heap = reg(fresh('I'))
+    call emit 'iadd g96,g96,1'
+    call emit 'iadd g90,g90,1'
     call emit 'getattrs' frameid || ',g81'
     call emit 'iadd' frameid || ',' || frameid || ',1'
     call emit 'minattrs g81,' || frameid
@@ -2804,7 +2835,7 @@ classlinks: procedure = .string expose context
   end
   return links
 
-newobject: procedure = .string expose tok system names
+newobject: procedure = .string expose tok system names gcclasses
   if tok = 'NEW' then call scan
   cls = lookup()
   call checktype cls,'K'
@@ -2813,46 +2844,51 @@ newobject: procedure = .string expose tok system names
   item = fresh('R') || ':' || cls
   counter = reg(item)
   arity = word(desc,2)+0
-  call emit 'iadd g4,g4,1'
-  call emit 'copy' counter || ',g4'
-  call emit 'minattrs g5,g4'
-  call emit 'attrseti g5,g4,' || tag
+  if wordpos(cls,gcclasses) = 0 then gcclasses = gcclasses cls
+  if filetype(cls) > 0 then do
+    /* File handles have separate lifetimes and retain dedicated slots. */
+    call emit 'iadd g4,g4,1'
+    call emit 'copy' counter || ',g4'
+  end
+  else call emit 'call' counter || ',gcobject()'
+  call emit 'minattrs g5,' || counter
+  call emit 'attrseti g5,' || counter || ',' || tag
   enclosing = outerclass(cls)
   if enclosing <> '' then do
     ownerref = metadata('#this' || classkey(enclosing))
-    call emit 'minattrs g80,g4'
-    call emit 'attrseti g80,g4,' || reg(ownerref)
+    call emit 'minattrs g80,' || counter
+    call emit 'attrseti g80,' || counter || ',' || reg(ownerref)
   end
   last = classframe(cls)
   if last > 1 then do
     env = reg(fresh('I'))
     cellref = reg(fresh('I'))
-    call emit 'minattrs g79,g4'
-    call emit 'attrlink' env || ',g79,g4'
+    call emit 'minattrs g79,' || counter
+    call emit 'attrlink' env || ',g79,' || counter
     call emit 'minattrs' env || ',' || last
     do k = 2 to last
       call emit 'attrlink' cellref || ',' || env || ',' || k
       call emit 'refmake' cellref || ',r' || k
     end
   end
-  call emit 'minattrs g19,g4'
-  call emit 'minattrs g9,g4'
-  call emit 'minattrs g10,g4'
-  call emit 'attrseti g10,g4,0'
+  call emit 'minattrs g19,' || counter
+  call emit 'minattrs g9,' || counter
+  call emit 'minattrs g10,' || counter
+  call emit 'attrseti g10,' || counter || ',0'
   if system <> '' then do
     do j = 11 to 13
-      call emit 'minattrs g' || j || ',g4'
+      call emit 'minattrs g' || j || ',' || counter
     end
     if subtype(cls,'Kg23:0') then do
-      call emit 'attrseti g11,g4,g4'
-      call emit 'attrseti g12,g4,g4'
-      call emit 'attrseti g13,g4,1'
+      call emit 'attrseti g11,' || counter || ',' || counter
+      call emit 'attrseti g12,' || counter || ',' || counter
+      call emit 'attrseti g13,' || counter || ',1'
     end
   end
   if system = 'SIMULATION' then do
-    call emit 'minattrs g15,g4'
-    call emit 'minattrs g16,g4'
-    call emit 'minattrs g21,g4'
+    call emit 'minattrs g15,' || counter
+    call emit 'minattrs g16,' || counter
+    call emit 'minattrs g21,' || counter
   end
   if filetype(cls) > 0 then do
     call usefiles
@@ -3057,17 +3093,26 @@ textrefresh: procedure expose textused
   return
 
 textruntime: procedure
-  say 'txnew() .locals=2'
+  say 'txnew() .locals=3'
   say ' setattrs a1,3'
   say ' attrseti a1,1,0'
   say ' attrseti a1,2,0'
   say ' attrseti a1,3,0'
   say ' strlen r1,a1'
   say ' brf txempty,r1'
+  say ' iadd g90,g90,1'
+  say ' iadd g95,g95,1'
+  say ' brf txgrow,g89'
+  say ' attrgeti r2,g89,g88'
+  say ' isub g89,g89,1'
+  say ' br txstore'
+  say 'txgrow:'
   say ' iadd g0,g0,1'
   say ' minattrs g78,g0'
-  say ' attrsets g78,g0,a1'
-  say ' attrseti a1,2,g0'
+  say ' copy r2,g0'
+  say 'txstore:'
+  say ' attrsets g78,r2,a1'
+  say ' attrseti a1,2,r2'
   say 'txempty:'
   say ' ret'
 
@@ -4112,7 +4157,7 @@ refarray: procedure expose names slots tok
   call checktype hi,'I'
   call need ')'
   call need ';'
-  arr = storage('R')
+  arr = storage('R','A')
   n = reg(fresh('I'))
   call emit 'isub' n || ',' || reg(hi) || ',' || reg(lo)
   call emit 'ichkrng' n || ',0,9999999'
@@ -7065,4 +7110,245 @@ ioruntime: procedure expose libraryused
   say ' call2 r8,writeoctet(),r1,r7'
   say 'recordwritten:'
   say ' ret r8'
+  return
+
+/* Non-moving collector. g82/83 and g88/89 are free stacks and their
+   lengths, g84/85 mark objects and texts, g86/87 the tracing worklist.
+   g90/91 count allocations and set the next collection threshold.
+   g92..97 count sweeps, deferrals, allocations and peak captured frames.
+   g98 enables statistics, g99 is scratch at main-program safe points,
+   g100 counts consecutive retries before backing off. */
+gcruntime: procedure expose gcroots gcclasses system
+  j = .int
+  say 'gcobject() .locals=2'
+  say ' iadd g90,g90,1'
+  say ' iadd g94,g94,1'
+  say ' brf gcgrow,g83'
+  say ' attrgeti r1,g83,g82'
+  say ' isub g83,g83,1'
+  say ' ret r1'
+  say 'gcgrow:'
+  say ' iadd g4,g4,1'
+  say ' ret g4'
+
+  say 'gcmark() .locals=2'
+  say ' brf gcmarked,a1'
+  say ' attrgeti r1,a1,g84'
+  say ' brt gcmarked,r1'
+  say ' attrseti g84,a1,1'
+  say ' iadd g87,g87,1'
+  say ' attrseti g86,g87,a1'
+  say 'gcmarked:'
+  say ' ret'
+  say 'gctext() .locals=3'
+  say ' getattrs r1,a1'
+  say ' ilt r2,r1,3'
+  say ' brt gctextend,r2'
+  say ' attrgeti r1,2,a1'
+  say ' brf gctextend,r1'
+  say ' attrseti g85,r1,1'
+  say 'gctextend:'
+  say ' ret'
+
+  /* Array cells start after the dimension count and bound pairs. */
+  do j = 1 to 2
+    fn = word('gcmark gctext',j)
+    say fn || 'array() .locals=6'
+    say ' getattrs r1,a1'
+    say ' brf' fn || 'done,r1'
+    say ' attrgeti r2,1,a1'
+    say ' imult r2,r2,2'
+    say ' iadd r2,r2,1'
+    say fn || 'next:'
+    say ' iadd r2,r2,1'
+    say ' igt r3,r2,r1'
+    say ' brt' fn || 'done,r3'
+    say ' attrlink r4,a1,r2'
+    say ' call1 r5,' || fn || '(),r4'
+    say ' br' fn || 'next'
+    say fn || 'done:'
+    say ' ret'
+  end
+
+  say 'collect() .locals=12'
+  say ' load g90,0'
+  say ' getattrs r8,g81'
+  say ' ilt r2,r8,g97'
+  say ' brt gcpeak,r2'
+  say ' copy g97,r8'
+  say 'gcpeak:'
+  say ' setattrs g84,0'
+  say ' minattrs g84,g4'
+  say ' setattrs g85,0'
+  say ' minattrs g85,g0'
+  say ' minattrs g86,g4'
+  say ' load g87,0'
+  say ' minattrs g79,g4'
+  say ' minattrs g80,g4'
+  do j = 1 to words(gcroots)
+    call gcedge word(gcroots,j),0
+  end
+  if system = 'SIMULATION' then do
+    say ' load r1,1'
+    say ' call1 r3,gcmark(),r1'
+    say ' copy r1,g34'
+    say 'gcqueue:'
+    say ' brf gctrace,r1'
+    say ' attrgeti r2,r1,g33'
+    say ' call1 r3,gcmark(),r2'
+    say ' isub r1,r1,1'
+    say ' br gcqueue'
+  end
+  say 'gctrace:'
+  say ' brf gcsweep,g87'
+  say ' attrgeti r1,g87,g86'
+  say ' isub g87,g87,1'
+  say ' ieq r2,r1,g52'
+  say ' brt gctrace,r2'
+  /* Saved VM registers and refmake aliases can contain hidden edges.
+     Never recycle a slot while a reachable opaque frame may name it. */
+  say ' attrgeti r2,r1,g10'
+  say ' igt r2,r2,0'
+  say ' brt gcdefer,r2'
+  say ' attrlink r4,g79,r1'
+  say ' getattrs r2,r4'
+  say ' brt gcdefer,r2'
+  say ' attrgeti r2,r1,g80'
+  say ' call1 r3,gcmark(),r2'
+  if system <> '' then do
+    say ' attrgeti r2,r1,g11'
+    say ' call1 r3,gcmark(),r2'
+    say ' attrgeti r2,r1,g12'
+    say ' call1 r3,gcmark(),r2'
+  end
+  say ' attrgeti r5,r1,g5'
+  call gcfields 0
+  say ' br gctrace'
+
+  say 'gcsweep:'
+  say ' load g100,0'
+  say ' iadd g92,g92,1'
+  say ' minattrs g82,g4'
+  say ' load g83,0'
+  say ' copy r1,g4'
+  say 'gcscan:'
+  say ' brf gcframes,r1'
+  say ' ieq r2,r1,g52'
+  say ' brt gcnext,r2'
+  say ' attrgeti r2,r1,g84'
+  say ' brt gcnext,r2'
+  say ' attrgeti r5,r1,g5'
+  say ' brf gcfree,r5'
+  do j = 36 to 65
+    if j <= 39 | j >= 63 then do
+      say ' ieq r2,r5,' || j
+      say ' brt gcnext,r2'
+    end
+  end
+  call gcfields 1
+  say ' attrseti g5,r1,0'
+  say ' attrseti g80,r1,0'
+  do j = 1 to 3
+    say ' attrlink r4,g' || word('9 19 79',j) || ',r1'
+    say ' setattrs r4,0'
+  end
+  if system <> '' then do j = 11 to 13
+    say ' attrseti g' || j || ',r1,0'
+  end
+  say 'gcfree:'
+  say ' iadd g83,g83,1'
+  say ' attrseti g82,g83,r1'
+  say 'gcnext:'
+  say ' isub r1,r1,1'
+  say ' br gcscan'
+  say 'gcframes:'
+  say ' setattrs g81,0'
+  say ' minattrs g88,g0'
+  say ' load g89,0'
+  say ' copy r1,g0'
+  say 'gctxscan:'
+  say ' brf gcend,r1'
+  say ' attrgeti r2,r1,g85'
+  say ' brt gctxnext,r2'
+  say ' attrsets g78,r1,""'
+  say ' iadd g89,g89,1'
+  say ' attrseti g88,g89,r1'
+  say 'gctxnext:'
+  say ' isub r1,r1,1'
+  say ' br gctxscan'
+  say 'gcdefer:'
+  say ' iadd g93,g93,1'
+  /* A resume and release often follow immediately after allocation.
+     Retry briefly so a regular allocation pattern cannot always hit
+     the same suspended call. Bound the cost for long-lived frames. */
+  say ' iadd g100,g100,1'
+  say ' igt r2,g100,4'
+  say ' brt gcbackoff,r2'
+  say ' load g91,0'
+  say ' ret'
+  say 'gcbackoff:'
+  say ' load g100,0'
+  say 'gcend:'
+  say ' isub r6,g4,g83'
+  say ' isub r7,g0,g89'
+  say ' iadd g91,r6,r7'
+  say ' iadd g91,g91,256'
+  say ' ret'
+
+  say 'gcstats() .locals=4'
+  say ' call collect()'
+  do j = 1 to 12
+    label = word('collections deferred objects object_slots object_live texts text_slots text_live frames frame_peak frame_live threshold',j)
+    src = word('g92 g93 g94 g4 objects g95 g0 texts g96 g97 frames g91',j)
+    if src = 'objects' then say ' isub r1,g4,g83'
+    else if src = 'texts' then say ' isub r1,g0,g89'
+    else if src = 'frames' then say ' getattrs r1,g81'
+    else say ' copy r1,' || src
+    say ' itos r1'
+    say ' sayx "GC ' || label || '="'
+    say ' say r1'
+  end
+  say ' ret'
+  return
+
+gcedge: procedure
+  arg field = .string, member = .int
+  suffix = ''
+  if left(field,1) = 'A' then do
+    field = substr(field,2)
+    suffix = 'array'
+  end
+  fn = 'gcmark'
+  if left(field,1) = 'S' then fn = 'gctext'
+  else if left(field,1) <> 'R' then return
+  source = reg(field)
+  if member then do
+    say ' attrlink r4,' || source || ',r1'
+    source = 'r4'
+  end
+  say ' call1 r3,' || fn || suffix || '(),' || source
+  return
+
+gcfields: procedure expose gcclasses
+  arg clear = .int
+  do j = 1 to words(gcclasses)
+    parts = translate(word(gcclasses,j),' ',':')
+    tag = substr(word(parts,1),3)
+    if words(parts) <= 2 then iterate
+    skip = 'gcskip' || clear || '_' || tag
+    say ' ine r2,r5,' || tag
+    say ' brt' skip || ',r2'
+    do k = 3 to words(parts)
+      field = word(parts,k)
+      if clear then do
+        if left(field,1) = 'A' then field = substr(field,2)
+        say ' attrlink r4,' || reg(field) || ',r1'
+        say ' setattrs r4,0'
+        if left(field,1) = 'S' | left(field,1) = 'C' then say ' load r4,""'
+        else say ' load r4,0'
+      end
+      else call gcedge field,1
+    end
+    say skip || ':'
+  end
   return
