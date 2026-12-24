@@ -161,5 +161,7 @@ Arithmetic uses VM integers and floating point, including for SHORT
 INTEGER and LONG REAL. IBM overflow, hexadecimal floats, antithetic
 random draws and printer image semantics are not emulated. Input is
 decoded text. The scanner reads sources smaller than 16 MiB into memory.
-The tests compare local VM output against expected results. No IBM
-execution comparison has been performed.
+The [floating-point assessment](doc/floating-point.md) compares cREXX
+binary and decimal arithmetic with System/370 instructions under
+Hercules. Full program output from the IBM SIMULA compiler remains
+unverified.
