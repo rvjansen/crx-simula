@@ -1,0 +1,76 @@
+simulation begin
+  comment One checkout, FIFO service, no partial sales.
+          Time is minutes from opening. Prices are in cents.;
+  ref(head) line;
+  boolean busy;
+  integer sales, lost, revenue, waited, peak;
+  class product(title,price,stock);
+    text title; integer price,stock;
+  begin end;
+  ref(product) flakes,seed;
+
+  procedure stamp(who); integer who;
+  begin outtext("T"); outfix(time,0,3); outtext(" C");
+    outint(who,1)
+  end;
+
+  process class buyer(id,item,qty,duration);
+    integer id,qty,duration; ref(product) item;
+  begin
+    integer arrived,delaytime,cost;
+    ref(process) following;
+    arrived := time;
+    stamp(id); outtext(" WANTS "); outint(qty,1);
+    outchar(' '); outtext(item.title); outimage;
+    if busy then begin
+      if line.cardinal >= peak then peak := line.cardinal+1;
+      wait(line)
+    end;
+    busy := true;
+    delaytime := time-arrived;
+    waited := waited+delaytime;
+    hold(duration);
+    stamp(id); outtext(" WAIT"); outint(delaytime,3);
+    if item.stock >= qty then begin
+      item.stock := item.stock-qty;
+      cost := qty*item.price;
+      sales := sales+1; revenue := revenue+cost;
+      outtext(" PAID"); outint(cost,5)
+    end else begin
+      lost := lost+1; outtext(" NO SALE")
+    end;
+    outtext(" LEFT"); outint(item.stock,3); outimage;
+    if line.empty then busy := false else begin
+      following :- line.first qua process;
+      following.out; activate following after current
+    end
+  end;
+
+  process class delivery;
+  begin
+    flakes.stock := flakes.stock+5;
+    outtext("T"); outfix(time,0,3);
+    outtext(" DELIVERY FLAKES +5"); outimage
+  end;
+  ref(buyer) b;
+  ref(delivery) van;
+
+  line :- new head;
+  flakes :- new product(copy("FLAKES"),325,4);
+  seed :- new product(copy("SEED"),480,3);
+  b :- new buyer(1,flakes,2,3); activate b at 1;
+  b :- new buyer(2,seed,2,2); activate b at 2;
+  b :- new buyer(3,flakes,3,2); activate b at 2;
+  b :- new buyer(4,seed,1,1); activate b at 4;
+  b :- new buyer(5,flakes,4,2); activate b at 7;
+  van :- new delivery; activate van at 10;
+  b :- new buyer(6,seed,1,1); activate b at 10;
+  b :- new buyer(7,flakes,3,2); activate b at 15;
+  b :- new buyer(8,flakes,1,1); activate b at 16;
+  hold(20);
+  outtext("SALES"); outint(sales,2); outtext(" LOST");
+  outint(lost,2); outtext(" CENTS"); outint(revenue,6); outimage;
+  outtext("PEAK"); outint(peak,2); outtext(" TOTAL WAIT");
+  outint(waited,3); outtext(" IN LINE"); outint(line.cardinal,2);
+  outimage
+end

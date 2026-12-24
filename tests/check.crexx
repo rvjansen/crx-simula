@@ -20,6 +20,8 @@ dispatch: procedure expose testroot work htab nl label refdata
   if suite = 'compat' then call corpus
   else if suite = 'conformance' | suite = 'differential' then call conformance suite
   else if suite = 'jesimport' then call jesimport
+  else if suite = 'petimport' then call petimport
+  else if suite = 'petstore' then call petstore
   else if suite = 'ibmprobes' | suite = 'ibmformat' then call ibmprobes suite
   else if suite = 'cases' then call probes
   else if suite = 'seven' then call seven
@@ -678,6 +680,52 @@ hercules: procedure expose work nl
   end
   say 'Hercules verified 28 sums and both cancellations'
   return
+/* One SIMCG step with a multi-line report on a single printer page. */
+petimport: procedure expose nl
+  file = 'build/petstore-jes.txt'
+  compiled = 0
+  ran = 0
+  phase = 0
+  report = ''
+  do while lines(file) > 0
+    row = linein(file)
+    if left(row,1) == '0c'x then row = substr(row,2)
+    if word(row,2) = 'JOB' & word(row,5) = 'PETS' & word(row,8) = 'RC=' then do
+      if word(row,9) \== '0000' then call fail row
+      if word(row,6) = 'SIM' then compiled = compiled+1
+      if word(row,6) = 'GO' then ran = ran+1
+    end
+    if pos('ZYQ994',row) > 0 & pos('PROCESSING OPTIONS',row) > 0 then do
+      if phase <> 0 then call fail 'Expected one program'
+      phase = 1
+    end
+    else if phase = 1 then do
+      if pos('END OF SIMULA PROGRAM EXECUTION',row) > 0 then do
+        if pos('RETURN CODE IS #00000000',row) = 0 then call fail row
+        phase = 2
+      end
+      else do
+        if left(row,13) \== copies(' ',13) then call fail 'Unexpected printer margin'
+        report = report || substr(row,14) || nl
+      end
+    end
+  end
+  if compiled <> 1 | ran <> 1 | phase <> 2 then call fail 'Incomplete PETS listing'
+  if left(report,1) <> 'T' | pos(nl || 'PEAK',report) = 0 then call fail 'Missing store report'
+  call writefile 'build/petstore.ibm',report
+  return
+
+petstore: procedure expose nl
+  expected = readfile('tests/ibm/petstore.txt')
+  do n = 1 to 3
+    mode = word('ibm370 native decimal',n)
+    call startcase 'petstore-' || mode
+    call compilecase 'examples/petstore.sim','--cards --mode' mode
+    call equal execute('',0),expected
+    say 'PASS petstore' mode countstr(nl,expected) 'lines matched Release 12.00'
+  end
+  return
+
 /* v1403, pdftotext -fixed 6.84. Each test prints at most one line. */
 jesimport: procedure expose nl label
   file = 'build/jes2.txt'

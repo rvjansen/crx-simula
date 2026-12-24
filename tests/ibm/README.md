@@ -12,6 +12,39 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## Pet store application
+
+[Pet store](../../examples/petstore.sim) is an original deterministic
+SIMULATION program. Eight buyers share one checkout. WAIT puts each
+waiting process into a SIMSET FIFO queue. At checkout the buyer either
+pays for the entire order or leaves without buying. The next buyer is
+removed from the queue and activated after the current process.
+
+The [19-line reference](petstore.txt) comes from TK5R job 538 on
+24 December 2026. Release 12.00 reported no diagnostics. SIM and GO
+both returned 0000. At minute 4 the fourth arrival precedes the first
+checkout completion, making the peak queue three. A delivery at minute
+10 allows customer 5 to buy four packs of flakes at minute 11.
+The inventory check is nine packs of flakes at 325 cents and three
+packs of seed at 480 cents, totalling 4365 cents. Five buyers completed
+purchases and three left without buying. Their combined wait was 14 minutes.
+
+Run `make petstore` to check the entire trace locally. To repeat the
+mainframe run, supply the job name and select its CRXPETS PDF in JES2.
+
+```sh
+mkdir -p build
+sh tests/ibm/petstore.sh "$JOBNAME" >build/petstore.jcl
+sub build/petstore.jcl
+make petimport PDF="$PDF"
+diff -u tests/ibm/petstore.txt build/petstore.ibm
+```
+
+The importer checks both step codes and the runtime footer. It extracts
+one report page using the v1403 margins and preserves field spacing.
+The comparison uses uppercase text, integer minutes and prices in cents
+to make scheduling and stock changes reproducible across platforms.
+
 ## First observations
 
 * 10 outputs matched exactly. Both compilers rejected prefix-cycle and

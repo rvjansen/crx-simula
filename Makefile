@@ -13,12 +13,17 @@ build/%.rxbin: build/%.rxas
 	rxas $<
 
 .SECONDARY:
-test: build/simula.rxbin conformance ibmformat
+test: build/simula.rxbin conformance ibmformat petstore
 	sh tests/run.sh
 
-.PHONY: ibmformat
-conformance differential ibmprobes ibmformat: build/simula.rxbin build/check.rxbin
+.PHONY: ibmformat petstore petimport
+differential: petstore
+conformance differential ibmprobes ibmformat petstore: build/simula.rxbin build/check.rxbin
 	sh tests/check $@
+
+petimport: build/check.rxbin
+	pdftotext -fixed 6.84 "$(PDF)" build/petstore-jes.txt
+	sh tests/check petimport
 
 jesimport: build/check.rxbin
 	pdftotext -fixed 6.84 "$(PDF)" build/jes2.txt

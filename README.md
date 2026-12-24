@@ -102,6 +102,12 @@ sequence numbers. Extract the Simula source from JCL first.
 
 ## Compatibility testing
 
+The [pet store simulation](examples/petstore.sim) models eight customers,
+one checkout and a delivery during business hours. Run `make petstore`
+to compare the complete event log and closing totals in all three arithmetic
+modes with [IBM job 538](tests/ibm/petstore.txt). This offline check runs
+as part of both `make test` and `make differential`.
+
 Run `make differential` to compare the 20 conformance cases with
 [Release 12.00 results from MVS](tests/ibm/README.md). The first run
 matched 13 outcomes and found seven differences, including four in letter case.
@@ -275,4 +281,5 @@ random draws and hardware printer channels are not emulated. Source
 input is decoded text. The scanner reads sources smaller than 16 MiB into memory.
 The [floating-point assessment](doc/floating-point.md) compares cREXX
 binary and decimal arithmetic with System/370 instructions under
-Hercules. The IBM comparison currently covers the conformance cases only.
+Hercules. Comparisons with the IBM compiler cover the conformance cases,
+focused probes and the pet store application.
