@@ -105,8 +105,13 @@ sequence numbers. Extract the Simula source from JCL first.
 The [pet store simulation](examples/petstore.sim) models eight customers,
 one checkout and a delivery during business hours. Run `make petstore`
 to compare the complete event log and closing totals in all three arithmetic
-modes with [IBM job 538](tests/ibm/petstore.txt). This offline check runs
-as part of both `make test` and `make differential`.
+modes with [IBM job 538](tests/ibm/petstore.txt).
+
+Run `make petrush` for the [two-counter simulation](examples/petrush.sim).
+Twenty customers can leave the queue if they wait too long. Both counters
+compete for one scale. The test compares all 43 lines with
+[IBM job 539](tests/ibm/petrush.txt). Both applications run offline as
+part of `make test` and `make differential`.
 
 Run `make differential` to compare the 20 conformance cases with
 [Release 12.00 results from MVS](tests/ibm/README.md). The first run
@@ -282,4 +287,4 @@ input is decoded text. The scanner reads sources smaller than 16 MiB into memory
 The [floating-point assessment](doc/floating-point.md) compares cREXX
 binary and decimal arithmetic with System/370 instructions under
 Hercules. Comparisons with the IBM compiler cover the conformance cases,
-focused probes and the pet store application.
+focused probes and two pet store simulations.

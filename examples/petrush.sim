@@ -1,0 +1,101 @@
+simulation begin
+  comment Two counters sell loose feed using one shared scale.
+    Units are minutes, kilograms and cents. Seeded integer draws
+    keep the same workload across arithmetic modes.;
+  integer seed, id, due, limit, kilos, served, lost, revenue;
+  integer firstcnt, secondcnt, peak, qtime, stime, weighed;
+  boolean onebusy, twobusy, weighing;
+  ref(head) line, scales;
+
+  integer procedure sampleint(n); integer n;
+  begin
+    seed := mod(75*seed,65537);
+    sampleint := mod(seed,n)
+  end;
+
+  procedure stamp(who); integer who;
+  begin
+    outtext("T"); outfix(time,0,3);
+    outtext(" C"); outint(who,2)
+  end;
+
+  process class buyer(number,patience,kg);
+    integer number,patience,kg;
+  begin
+    integer till, arrived, delaytime, ready, blocked;
+    ref(process) me, nextscale;
+    ref(buyer) successor;
+    me :- current;
+    arrived := time;
+    stamp(number); outtext(" KG"); outint(kg,2);
+    outtext(" LIMIT"); outint(patience,2); outimage;
+    if not onebusy then begin
+      onebusy := true; till := 1
+    end else if not twobusy then begin
+      twobusy := true; till := 2
+    end else begin
+      me.into(line);
+      if line.cardinal > peak then peak := line.cardinal;
+      comment Checkout can replace this timeout by reactivation.;
+      hold(patience);
+      if till=0 then me.out
+    end;
+    delaytime := time-arrived;
+    qtime := qtime+delaytime;
+    if till=0 then begin
+      lost := lost+1;
+      stamp(number); outtext(" LEFT"); outint(delaytime,3);
+      outimage
+    end else begin
+      comment Collect feed, weigh it, then take payment.;
+      hold(1);
+      ready := time;
+      if weighing then wait(scales);
+      weighing := true;
+      blocked := time-ready;
+      stime := stime+blocked;
+      hold(1+kg//3);
+      if scales.empty then weighing := false else begin
+        nextscale :- scales.first qua process;
+        nextscale.out; activate nextscale after current
+      end;
+      hold(1);
+      served := served+1;
+      if till=1 then firstcnt := firstcnt+1
+      else secondcnt := secondcnt+1;
+      weighed := weighed+kg;
+      revenue := revenue+kg*175;
+      stamp(number); outtext(" TILL"); outint(till,2);
+      outtext(" WAIT"); outint(delaytime,3);
+      outtext(" SCALE"); outint(blocked,3);
+      outtext(" PAID"); outint(kg*175,5); outimage;
+      if line.empty then begin
+        if till=1 then onebusy := false else twobusy := false
+      end else begin
+        successor :- line.first qua buyer;
+        successor.out; successor.till := till;
+        reactivate successor after current
+      end
+    end
+  end;
+  ref(buyer) b;
+
+  seed := 37;
+  line :- new head; scales :- new head;
+  for id := 1 step 1 until 20 do begin
+    due := due+sampleint(4);
+    limit := 2+sampleint(6);
+    kilos := 1+sampleint(6);
+    b :- new buyer(id,limit,kilos); activate b at due
+  end;
+  hold(200);
+  outtext("SERVED"); outint(served,3); outtext(" LEFT");
+  outint(lost,3); outtext(" TILLS"); outint(firstcnt,3);
+  outint(secondcnt,3); outimage;
+  outtext("KG"); outint(weighed,4); outtext(" CENTS");
+  outint(revenue,6); outimage;
+  outtext("PEAK"); outint(peak,3); outtext(" WAIT");
+  outint(qtime,4); outtext(" SCALE"); outint(stime,4);
+  outtext(" QUEUED"); outint(line.cardinal+scales.cardinal,3);
+  outimage
+end

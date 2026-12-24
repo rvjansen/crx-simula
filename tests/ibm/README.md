@@ -57,6 +57,38 @@ to make scheduling and stock changes reproducible across platforms.
 * IBM diagnosed the Boolean assignment to an integer with SIM703 and
   allowed GO with compiler RC 4. The local compiler rejects it.
 
+## Two counters sharing one scale
+
+[Pet rush](../../examples/petrush.sim) schedules 20 arrivals before the
+simulation starts. Each customer draws an interarrival time of 0–3 minutes,
+a patience limit of 2–7 minutes and a purchase of 1–6 kg. The integer
+generator starts at 37 and multiplies by 75 modulo 65537 for each draw.
+The same draws reach all three arithmetic modes and the IBM compiler.
+
+An arrival finding both counters busy joins a FIFO queue and schedules a
+timeout with HOLD. A free counter transfers its number to the first buyer
+and uses REACTIVATE to replace that timeout. Buyers who time out remove
+themselves. Both counters stay occupied while waiting for the scale,
+which has its own FIFO queue. At minute 25 customer 15 leaves before
+customer 11 finishes payment at the same simulated time.
+
+[Job 539](petrush.txt) compiled without diagnostics on TK5R on 24 December
+2026. SIM and GO both returned 0000. The counters served 8 and 7 customers,
+and 5 left. Selling 57 kg at 175 cents per kg produced 9975 cents.
+The 42 minutes of checkout waiting include the five abandoned visits.
+Waiting for the scale added another 6 minutes. Both queues ended empty.
+
+Run `make petrush` for an offline comparison. To repeat the IBM run,
+select the CRXRUSH PDF after submission.
+
+```sh
+mkdir -p build
+sh tests/ibm/petstore.sh "$JOBNAME" petrush >build/petrush.jcl
+sub build/petrush.jcl
+make rushimport PDF="$PDF"
+diff -u tests/ibm/petrush.txt build/petrush.ibm
+```
+
 ## Follow-up experiments
 
 `make ibmprobes` compares 29 programs with [job 536](probes/release12.txt).

@@ -20,8 +20,9 @@ dispatch: procedure expose testroot work htab nl label refdata
   if suite = 'compat' then call corpus
   else if suite = 'conformance' | suite = 'differential' then call conformance suite
   else if suite = 'jesimport' then call jesimport
-  else if suite = 'petimport' then call petimport
-  else if suite = 'petstore' then call petstore
+  else if suite = 'petimport' then call petimport 'petstore','PETS'
+  else if suite = 'rushimport' then call petimport 'petrush','RUSH'
+  else if suite = 'petstore' | suite = 'petrush' then call petstore suite
   else if suite = 'ibmprobes' | suite = 'ibmformat' then call ibmprobes suite
   else if suite = 'cases' then call probes
   else if suite = 'seven' then call seven
@@ -682,7 +683,8 @@ hercules: procedure expose work nl
   return
 /* One SIMCG step with a multi-line report on a single printer page. */
 petimport: procedure expose nl
-  file = 'build/petstore-jes.txt'
+  arg program = .string, step = .string
+  file = 'build/' || program || '-jes.txt'
   compiled = 0
   ran = 0
   phase = 0
@@ -690,7 +692,7 @@ petimport: procedure expose nl
   do while lines(file) > 0
     row = linein(file)
     if left(row,1) == '0c'x then row = substr(row,2)
-    if word(row,2) = 'JOB' & word(row,5) = 'PETS' & word(row,8) = 'RC=' then do
+    if word(row,2) = 'JOB' & word(row,5) = step & word(row,8) = 'RC=' then do
       if word(row,9) \== '0000' then call fail row
       if word(row,6) = 'SIM' then compiled = compiled+1
       if word(row,6) = 'GO' then ran = ran+1
@@ -710,19 +712,20 @@ petimport: procedure expose nl
       end
     end
   end
-  if compiled <> 1 | ran <> 1 | phase <> 2 then call fail 'Incomplete PETS listing'
+  if compiled <> 1 | ran <> 1 | phase <> 2 then call fail 'Incomplete' step 'listing'
   if left(report,1) <> 'T' | pos(nl || 'PEAK',report) = 0 then call fail 'Missing store report'
-  call writefile 'build/petstore.ibm',report
+  call writefile 'build/' || program || '.ibm',report
   return
 
 petstore: procedure expose nl
-  expected = readfile('tests/ibm/petstore.txt')
+  arg program = .string
+  expected = readfile('tests/ibm/' || program || '.txt')
   do n = 1 to 3
     mode = word('ibm370 native decimal',n)
-    call startcase 'petstore-' || mode
-    call compilecase 'examples/petstore.sim','--cards --mode' mode
+    call startcase program || '-' || mode
+    call compilecase 'examples/' || program || '.sim','--cards --mode' mode
     call equal execute('',0),expected
-    say 'PASS petstore' mode countstr(nl,expected) 'lines matched Release 12.00'
+    say 'PASS' program mode countstr(nl,expected) 'lines matched Release 12.00'
   end
   return
 
