@@ -1,0 +1,9 @@
+begin
+  real array a(0:1);
+  procedure change(x); value x; real array x;
+  begin
+    x(0) := x(0)+1.5;
+    outfix(x(0),1,4)
+  end;
+  a(0):=2.0; change(a); outfix(a(0),1,4); outimage
+end

@@ -27,8 +27,8 @@ the output checks. Keep the initial baseline for historical comparison.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 65 originals match the expected output, 39 are rejected,
-and six have narrower checks. Stored reference results check the full
+local cREXX VM, 67 originals match the expected output, 35 are rejected,
+and eight have narrower checks. Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
 with IBM floating point.
@@ -37,6 +37,10 @@ with IBM floating point.
   both longest ordered words.
 - The unmodified `mandelbrot-set` assembles. Its escape condition can
   recurse indefinitely. Run the corrected card program described below.
+- `24-game` and `24-game-solve` assemble. Both use ASCII CHAR(32) as a
+  space. The smoke suite substitutes a space literal in a build copy of
+  the solver and checks all 168 solutions for input `6 6 6 6`. The count
+  includes 24 permutations of the four positions.
 - `15-puzzle-game` assembles. Its interactive move sequence is untested.
 - `average-loop-length` assembles. The full run requests 20 million trials
   and is excluded from the timed output checks.

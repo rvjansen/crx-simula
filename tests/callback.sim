@@ -1,0 +1,8 @@
+begin
+  procedure run(f); procedure f is procedure f(x); name x; integer x;;
+  begin integer n; n:=7; f(n); outint(n,1) end;
+  procedure relay(g); procedure g is procedure g(y); name y; integer y;;
+    run(g);
+  procedure inc(v); name v; integer v; v:=v+1;
+  relay(inc); outimage
+end

@@ -1,8 +1,8 @@
 source	status	diagnostic
 100-doors.simula	passed	-
 15-puzzle-game.simula	assembled	Needs an output check
-24-game-solve.simula	rejected	Line 23: Expected parameter type near [LABEL]
-24-game.simula	rejected	Line 21: Expected parameter type near [LABEL]
+24-game-solve.simula	assembled	Needs an output check
+24-game.simula	assembled	Needs an output check
 4-rings-or-4-squares-puzzle.simula	passed	-
 99-bottles-of-beer-1.simula	passed	-
 99-bottles-of-beer-2.simula	passed	-
@@ -14,7 +14,7 @@ accumulator-factory.simula	passed	-
 ackermann-function.simula	passed	-
 anagrams-deranged-anagrams.simula	rejected	Line 7: Unknown identifier or unsupported construct near [CLASS]
 anagrams.simula	rejected	Line 2: Expected BEGIN near [CIM]
-apply-a-callback-to-an-array.simula	rejected	Line 6: Expected parameter type near [PROCEDURE]
+apply-a-callback-to-an-array.simula	passed	-
 array-concatenation.simula	rejected	Line 31: Unknown identifier or unsupported construct near [LINEARFILLFR]
 array-length-1.simula	passed	-
 array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
@@ -27,7 +27,7 @@ babbage-problem.simula	passed	-
 balanced-brackets.simula	passed	-
 binary-digits.simula	passed	-
 binary-search.simula	rejected	Line 26: Duplicate declaration near [BINARYSEARCH]
-bitwise-operations.simula	rejected	Line 25: Expected parameter type near [PROCEDURE]
+bitwise-operations.simula	passed	-
 brace-expansion-1.simula	rejected	Line 1: Expected BEGIN near [CLASS]
 brace-expansion-2.simula	rejected	Line 1: Expected BEGIN near [EXTERNAL]
 brownian-tree.simula	passed	-
@@ -40,7 +40,7 @@ comments-2.simula	rejected	Line 2: Expected BEGIN near []
 comments-3.simula	rejected	Line 2: Expected BEGIN near []
 conditional-structures-1.simula	passed	-
 conditional-structures-2.simula	passed	-
-conways-game-of-life.simula	rejected	Line 27: Expected parameter type near [PROCEDURE]
+conways-game-of-life.simula	rejected	Line 28: Unsupported reference conditional near [ELSE]
 copy-a-string.simula	passed	-
 count-in-octal.simula	assembled	Prints through MAXINT; see bounded card test
 count-occurrences-of-a-substring.simula	passed	-

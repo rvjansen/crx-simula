@@ -103,7 +103,7 @@ Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
 compiles all 110 supplied sources and separately exercises 20 variants
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 65 exact output matches for originals, up from 11 initially.
+include 67 exact output matches for originals, up from 11 initially.
 The complete report is regenerated as `build/compatibility.tsv`.
 
 The [Mandelbrot example](examples/mandelbrot.sim) renders 800 × 600 pixels
@@ -130,19 +130,26 @@ archive and tests 20 programs using two class libraries. Try
 - BEGIN/END blocks, shadowing, initialized constants, IF expressions and
   statements, WHILE, FOR lists, STEP/UNTIL, FOR/WHILE, labels, simple
   SWITCH declarations and GOTO within the current procedure.
+  [LABEL and SWITCH parameters](tests/jumps.sim) can transfer control
+  back to a live caller through recursive procedure and method calls.
 - INTEGER, REAL, BOOLEAN, CHARACTER and TEXT. Arithmetic includes MOD,
   REM, MIN, MAX and the elementary mathematical functions. Boolean
   AND, OR, IMP and EQV are eager. The explicit AND THEN
   and OR ELSE extensions short-circuit.
 - [Arrays](examples/array.sim) with dynamic, multidimensional bounds,
   runtime range checks, LOWERBOUND, UPPERBOUND and a limit of ten
-  million elements. Array parameters link to their caller's storage.
+  million elements. Arrays share storage by default. [VALUE arrays](tests/parameters.sim)
+  of simple value types copy the bounds and elements at the call site.
 - [Procedures](examples/recursive.sim) support scalar parameters, recursion,
   nested scopes and forward references within block declarations.
   Explicit scalar [NAME parameters](tests/name.sim) re-evaluate actuals
   in the caller's scope on each use, including writes to indexed variables.
   [Recursive calls](tests/recname.sim) can forward a NAME parameter or
   pass an expression that refers to an earlier activation.
+  Procedure parameters support typed results, nested callbacks and
+  forwarding. An explicit [IS profile](tests/callback.sim) specifies
+  the callback arguments and modes, including scalar NAME parameters.
+  [Reference results](tests/refcallback.sim) retain their class qualification.
 - [Classes](tests/prefix.sim) support inherited parameters and fields,
   operating rules with INNER, typed methods, visible virtual overrides,
   reference fields and arrays, THIS, QUA, IS, IN and INSPECT.
@@ -180,8 +187,11 @@ numeric limits, extrema and program termination.
 
 ## Compatibility limits
 
-NAME in method declarations and formal procedure parameters remain
-unsupported. Virtual dispatch requires overrides visible when compiling
+For callbacks without an IS profile the compiler infers scalar argument
+types at each call and checks the signature at runtime. Use an IS profile
+for array or NAME arguments. Label actuals currently require a label
+identifier, and switch actuals require a named switch. Virtual dispatch
+requires overrides visible when compiling
 the call. Suspended activations use VM storage and resume through their
 original call sites. Full IBM coroutine sequencing and nonlocal jumps
 across suspended frames remain unverified. Direct files are memory-backed.

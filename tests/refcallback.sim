@@ -1,0 +1,7 @@
+begin
+  class number(n); integer n; begin end;
+  ref(number) procedure identity(a); ref(number) a; identity :- a;
+  procedure apply(f); procedure f is ref(number) procedure f(x); ref(number) x;;
+  begin ref(number) b; b :- f(new number(7)); outint(b.n,1) end;
+  apply(identity); outimage
+end

@@ -1,0 +1,18 @@
+begin
+  integer array a(-1:1,2:3);
+  procedure change(x); value x; integer array x;
+  begin
+    x(-1,3) := 9;
+    outint(lowerbound(x,1),2); outint(upperbound(x,2),1);
+    outint(x(-1,3),1)
+  end;
+  integer procedure apply(f,x); integer procedure f; integer x;
+    apply := f(x);
+  integer procedure outer(n); integer n;
+  begin
+    integer procedure add(x); integer x; add := n+x;
+    outer := apply(add,4)
+  end;
+  a(-1,3) := 5; change(a); outint(a(-1,3),1);
+  outint(outer(3),1); outimage
+end

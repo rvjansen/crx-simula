@@ -34,7 +34,7 @@ usage: procedure
 say 'usage: simc [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined used inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int
   backend = selected
   workingdigits = requested
@@ -48,7 +48,12 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
   ln = 1
   code = ''
   count = 1
-  globals = 73
+  globals = 78
+  thunkexit = ''
+  callbacks = ''
+  bindings = ''
+  destinations = ''
+  jumpowner = 'g76'
   libraryused = ''
   innerchain = ''
   finishedidx = 0
@@ -57,6 +62,12 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
   /* g25 is the executing coroutine, g26 its procedure depth and g27
      the requested transfer. g20 propagates suspension up the VM stack. */
   sourcecase = upper(src)
+  transfers = pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
+  if transfers then do
+    call emit 'load g73,0'
+    call emit 'load g75,0'
+    call emit 'load g76,0'
+  end
   resumable = pos('DETACH',sourcecase) > 0 | pos('RESUME',sourcecase) > 0 | pos('SIMULATION',sourcecase) > 0
   call emit 'load g25,0'
   call emit 'load g26,0'
@@ -152,6 +163,9 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
     else call emit 'load g53,32767'
   end
   code = code || statements
+  call emit 'call finishout()'
+  call emit 'exit g70'
+  if transfers then call jumpdispatch
   if globals > 0 then say '.globals=' || globals
   say 'main() .locals=' || (count+1)
   if backend <> 'native' then say ' setnumdgts' workingdigits
@@ -173,10 +187,10 @@ compile: procedure expose backend workingdigits src idx ln tok kind code count n
     say ' load g7,0'
     say ' load g8,0'
   end
-  call emit 'call finishout()'
-  say code || ' exit g70' || '0a'x || funcs
+  say code || funcs
+  call callbackruntime
   call ioruntime
-  if templates <> '' then call nameruntime
+  if thunks <> '' then call nameruntime
   call libraryruntime
   if inputused then call inputruntime
   if backend <> 'native' then call decimalruntime
@@ -919,12 +933,34 @@ statement: procedure expose tok current retval kind names slots defined used idx
     j = wordpos(tok,names)
     sw = ''
     if j > 0 then sw = word(slots,j)
-    if left(sw,1) = 'W' then do
+    if left(sw,1) = 'J' then do
+      call scan
+      call emit 'attrgeti g74,1,' || reg(sw)
+      call emit 'attrgeti g73,2,' || reg(sw)
+      call emit 'ret'
+    end
+    else if left(sw,1) = 'W' then do
       call scan
       call need '('
       indexval = expression(1)
       call checktype indexval,'I'
       call need ')'
+      if left(sw,2) <> 'W:' then do
+        bound = reg(fresh('I'))
+        switchdone = fresh('L')
+        switchtest = reg(fresh('B'))
+        call emit 'getattrs' bound || ',' || reg(sw)
+        call emit 'ilt' switchtest || ',' || reg(indexval) || ',1'
+        call emit 'brt' switchdone || ',' || switchtest
+        call emit 'igte' switchtest || ',' || reg(indexval) || ',' || bound
+        call emit 'brt' switchdone || ',' || switchtest
+        call emit 'iadd' bound || ',' || reg(indexval) || ',1'
+        call emit 'attrgeti g74,1,' || reg(sw)
+        call emit 'attrgeti g73,' || bound || ',' || reg(sw)
+        call emit 'ret'
+        call emit switchdone || ':'
+        return
+      end
       targets = translate(substr(sw,3),' ',':')
       flag = reg(fresh('B'))
       do k = 1 to words(targets)
@@ -1107,6 +1143,7 @@ statement: procedure expose tok current retval kind names slots defined used idx
     end
     t = left(target,1)
     if t = 'S' & tok = '.' then do
+      if offset <> '' then target = readfield(offset,target)
       call textedit target
       return
     end
@@ -1130,7 +1167,12 @@ statement: procedure expose tok current retval kind names slots defined used idx
     /* A suspended right-hand side can unwind the register link. The
        destination reference survives in the saved procedure frame. */
     if namelocation <> '' then call emit 'reflink' reg(target) || ',' || namelocation
-    if offset <> '' then call emit 'attrset' || component(target) reg(target) || ',' || offset || ',' || reg(value)
+    if offset <> '' & t = 'S' then do
+      cell = reg(fresh('S'))
+      call emit 'attrlink' cell || ',' || reg(target) || ',' || offset
+      call emit 'copy' cell || ',' || reg(value)
+    end
+    else if offset <> '' then call emit 'attrset' || component(target) reg(target) || ',' || offset || ',' || reg(value)
     else if byvalue & t = 'S' then call textassign target,value
     else call emit 'copy' reg(target) || ',' || reg(value)
   end
@@ -1408,6 +1450,173 @@ arraybound: procedure = .string expose tok
   call emit 'attrgeti' r || ',' || r || ',' || arr
   return item
 
+/* A procedure actual carries an entry number and references to its
+   lexically enclosing registers. The dispatcher restores the hidden
+   arguments expected by the same entry used for a direct call. */
+procprofile: procedure = .string expose names slots tok
+  arg parameter = .string, declared = .string
+  call need 'IS'
+  typ = 'V'
+  target = ''
+  if tok = 'REF' then do
+    call scan
+    call need '('
+    target = lookup()
+    call need ')'
+    typ = 'R'
+  end
+  else if tok <> 'PROCEDURE' then do
+    wide = tok = 'LONG'
+    if wide | tok = 'SHORT' then call scan
+    k = wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER')
+    if k = 0 then call fail 'Expected procedure result type'
+    typ = substr('IFBSC',k,1)
+    if wide then typ = longtype()
+    call scan
+  end
+  if declared <> 'V' & declared <> typ then call fail 'Procedure result mismatch'
+  call need 'PROCEDURE'
+  if tok <> parameter then call fail 'Procedure parameter name mismatch'
+  proto = routine(typ,2)
+  profile = word(slots,1)
+  names = subword(names,2)
+  slots = subword(slots,2)
+  if typ = 'R' then do
+    names = '#result' || proto names
+    slots = target slots
+  end
+  return profile
+
+bindproc: procedure = .string expose bindings
+  arg profile = .string
+  actual = lookup()
+  call checktype actual,'P'
+  entry = entryof(actual)
+  key = word(translate(entry,' ','@'),1)
+  if left(entry,2) = 'cb' then key = substr(entry,pos('~',entry)+1)
+  if substr(profile,2,1) <> substr(actual,2,1) then call fail 'Procedure result mismatch'
+  if left(entryof(profile),1) <> '*' then do
+    if left(profile,pos(':',profile)) <> left(actual,pos(':',actual)) then call fail 'Procedure signature mismatch'
+    prototype = entryof(profile)
+    if namemodes(prototype) <> namemodes(key) then call fail 'Procedure mode mismatch'
+    do p = 2 to pos(':',profile)-1
+      if upper(substr(profile,p,1)) = 'R' then do
+        part = '#' || (p-2)
+        if p = 2 then part = '#result'
+        if metadata(part || prototype) <> metadata(part || key) then call fail 'Procedure qualification mismatch'
+      end
+    end
+  end
+  else if substr(profile,2,1) = 'R' then do
+    if metadata('#result' || entryof(profile)) <> metadata('#result' || key) then call fail 'Procedure qualification mismatch'
+  end
+  if left(entry,2) = 'cb' then return 'I' || substr(entry,4,pos('~',entry)-4)
+  if wordpos(actual,bindings) = 0 then bindings = bindings actual
+  desc = fresh('I')
+  call emit 'load' reg(desc) || ',' || substr(key,2,pos('(',key)-2)
+  if pos('@',entry) > 0 then do
+    frame = substr(entry,pos('@',entry)+1)+0
+    capture = reg(fresh('I'))
+    call emit 'minattrs' reg(desc) || ',' || frame
+    do j = 2 to frame
+      call emit 'attrlink' capture || ',' || reg(desc) || ',' || j
+      call emit 'refmake' capture || ',r' || j
+    end
+  end
+  return desc
+
+callbackruntime: procedure expose callbacks bindings
+  do i = 1 to words(callbacks)
+    spec = word(callbacks,i)
+    signature = left(spec,pos(':',spec)-1)
+    arity = length(signature)-2
+    route = translate(entryof(spec),' ','~')
+    body = ''
+    high = 5
+    do k = 1 to words(bindings)
+      actual = word(bindings,k)
+      if left(actual,pos(':',actual)-1) <> signature then iterate
+      parts = translate(entryof(actual),' ','@')
+      key = word(parts,1)
+      if namemodes(key) <> namemodes(word(route,2)) then iterate
+      frame = 1
+      if words(parts) = 2 then frame = word(parts,2)+0
+      n = arity+frame-1
+      if n+5 > high then high = n+5
+      skip = fresh('L')
+      body = body || ' ieq r1,a1,' || substr(key,2,pos('(',key)-2) || '0a'x || ' brf ' || skip || ',r1' || '0a'x
+      suffix = ''
+      if n > 0 then do
+        body = body || ' load r3,' || n || '0a'x
+        j = 0
+        do j = 1 to arity
+          body = body || ' link r' || (3+j) || ',a' || (1+j) || '0a'x
+        end
+        do j = 2 to frame
+          body = body || ' attrlink r1,a1,' || j || '0a'x || ' reflink r' || (2+arity+j) || ',r1' || '0a'x
+        end
+        suffix = ',r3'
+      end
+      body = body || ' call r2,' || key || suffix || '0a'x || ' ret'
+      if substr(signature,2,1) <> 'V' then body = body || ' r2'
+      body = body || '0a'x || skip || ':' || '0a'x
+    end
+    say word(route,1) ' .locals=' || high
+    say body || ' say "Procedure signature mismatch"'
+    say ' exit 1'
+  end
+  return
+
+duplicatearray: procedure = .string
+  arg value = .string
+  dup = fresh(left(value,1))
+  call emit 'copy' reg(dup) || ',' || reg(value)
+  return dup
+
+/* A label or switch descriptor contains the activation number in
+   slot 1 followed by one or more local branch numbers. */
+bindjump: procedure = .string expose tok kind used destinations jumpowner names slots
+  arg t = .string
+  if kind <> 'ID' then call fail 'Expected label or switch'
+  actual = ''
+  n = wordpos(tok,names)
+  if n > 0 then actual = word(slots,n)
+  targets = jumplabel(tok)
+  call scan
+  if left(actual,1) = t & left(actual,2) <> 'W:' then return actual
+  if t = 'W' then do
+    if left(actual,2) <> 'W:' then call fail 'Expected switch'
+    targets = translate(substr(actual,3),' ',':')
+  end
+  else if actual <> '' then call fail 'Expected label'
+  desc = fresh(t)
+  call emit 'setattrs' reg(desc) || ',' || (1+words(targets))
+  call emit 'attrseti' reg(desc) || ',1,' || jumpowner
+  do j = 1 to words(targets)
+    target = word(targets,j)
+    used = used target
+    if wordpos(target,destinations) = 0 then destinations = destinations target
+    call emit 'attrseti' reg(desc) || ',' || (j+1) || ',' || wordpos(target,destinations)
+  end
+  return desc
+
+jumpdispatch: procedure expose jumpowner destinations current
+  call emit jumplabel('_transfer') || ':'
+  flag = 'g77'
+  call emit 'ieq' flag || ',g74,' || jumpowner
+  call emit 'brf' jumplabel('_unwind') || ',' || flag
+  call emit 'copy g74,g73'
+  call emit 'load g73,0'
+  do j = 1 to words(destinations)
+    call emit 'ieq' flag || ',g74,' || j
+    call emit 'brt' word(destinations,j) || ',' || flag
+  end
+  call emit 'exit 1'
+  call emit jumplabel('_unwind') || ':'
+  if current = '' then call emit 'exit 1'
+  else call emit 'ret'
+  return
+
 /* Signatures are P, result type, argument types, colon, RXAS entry. */
 routine: procedure = .string expose names slots tok kind idx ln templates
   arg typ = .string, methodinfo = .int
@@ -1465,16 +1674,27 @@ routine: procedure = .string expose names slots tok kind idx ln templates
         k = 6
       end
       else if tok = 'ARRAY' then k = 2
+      else if tok = 'PROCEDURE' then k = 7
+      else if tok = 'LABEL' | tok = 'SWITCH' then do
+        k = 8
+        if tok = 'SWITCH' then k = 9
+        call scan
+      end
       else do
         if k = 0 then call fail 'Expected parameter type'
         call scan
       end
-      paramtype = substr('IFBSCR',k,1)
+      paramtype = substr('IFBSCRVJW',k,1)
       if wide then do
         if k <> 2 then call fail 'Expected REAL'
         paramtype = longtype()
       end
-      if tok = 'ARRAY' then do
+      resulttype = paramtype
+      if tok = 'PROCEDURE' then do
+        paramtype = 'U'
+        call scan
+      end
+      else if tok = 'ARRAY' then do
         paramtype = lower(paramtype)
         call scan
       end
@@ -1482,15 +1702,33 @@ routine: procedure = .string expose names slots tok kind idx ln templates
         i = wordpos(tok,params)
         if i = 0 | wordpos(tok,specified) > 0 then call fail 'Invalid parameter specification'
         if wordpos(tok,byname) > 0 & wordpos(tok,byvalue) > 0 then call fail 'Conflicting parameter modes'
-        if paramtype = upper(paramtype) & wordpos(tok,byname) > 0 then modes = left(modes,i-1) || 'N' || substr(modes,i+1)
-        if paramtype = lower(paramtype) & wordpos(tok,byvalue) > 0 then call fail 'VALUE arrays unsupported'
+        if pos(paramtype,'UJW') > 0 then do
+          if wordpos(tok,byvalue) > 0 then call fail 'Invalid VALUE parameter'
+        end
+        else if paramtype = upper(paramtype) & wordpos(tok,byname) > 0 then modes = left(modes,i-1) || 'N' || substr(modes,i+1)
+        if paramtype = lower(paramtype) & wordpos(tok,byvalue) > 0 then do
+          if pos(paramtype,'rs') > 0 then call fail 'Invalid VALUE array type'
+          modes = left(modes,i-1) || 'D' || substr(modes,i+1)
+        end
         if qualifier <> '' then do
           names = '#' || i || entry names
           slots = qualifier slots
         end
         signature = left(signature,i-1) || paramtype || substr(signature,i+1)
+        parameter = tok
         specified = specified tok
         call scan
+        if paramtype = 'U' then do
+          profile = 'P' || resulttype || ':*'
+          if tok = 'IS' then profile = procprofile(parameter,resulttype)
+          else if resulttype = 'R' then do
+            profile = 'PR:*' || fresh('p')
+            names = '#result' || entryof(profile) names
+            slots = qualifier slots
+          end
+          names = '#proc' || i || entry names
+          slots = profile slots
+        end
         if tok <> ',' then leave
         call scan
       end
@@ -1499,14 +1737,10 @@ routine: procedure = .string expose names slots tok kind idx ln templates
   end
   names = pname names
   slots = 'P' || typ || signature || ':' || entry slots
+  if pos('N',modes) > 0 | pos('D',modes) > 0 then templates = templates entry || ':' || modes
   if methodinfo = 2 then return entry
   if kind <> 'ID' then call fail 'Expected procedure body'
   record = pname || ':' || idx || ':' || ln || ':' || tok || ':' || translate(strip(params),':',' ')
-  if pos('N',modes) > 0 then do
-    if methodinfo = 1 then call fail 'NAME in methods is unsupported'
-    templates = templates entry || ':' || modes
-  end
-  if methodinfo = 1 then return record
   /* Record bodies now, resolve identifiers with the complete block
      environment after all declarations have been read. */
   depth = 0
@@ -1546,7 +1780,7 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
+compilebody: procedure expose jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
   arg record = .string, methodinfo = .int
   outerstates = methodstates
   outermethod = withinmethod
@@ -1590,19 +1824,29 @@ compilebody: procedure expose current retval names slots idx ln tok kind count c
     formal = substr(signature,i,1)
     item = fresh(upper(formal))
     if upper(formal) = 'R' then item = item || ':' || metadata('#' || i || entry)
+    localreg = reg(item)
+    profile = ''
+    if formal = 'U' then profile = metadata('#proc' || i || entry)
     names = word(params,i) names
-    if substr(modes,i,1) = 'N' then do
-      slots = 'N' || item slots
-      aliases = aliases || ' link ' || reg(item) || ',a' || (i+methodinfo) || '0a'x
-    end
-    else if formal = lower(formal) then do
-      slots = 'A' || item slots
-      aliases = aliases || ' link ' || reg(item) || ',a' || (i+methodinfo) || '0a'x
+    if pos(formal,'UJW') > 0 | substr(modes,i,1) = 'N' | formal = lower(formal) then do
+      if formal = 'U' then item = left(profile,pos(':',profile)) || 'cb' || reg(item) || '~' || entryof(profile)
+      else if formal = lower(formal) then item = 'A' || item
+      else if substr(modes,i,1) = 'N' then item = 'N' || item
+      slots = item slots
+      aliases = aliases || ' link ' || localreg || ',a' || (i+methodinfo) || '0a'x
     end
     else do
       slots = item slots
       call emit 'copy' reg(item) || ',a' || (i+methodinfo)
     end
+  end
+  oldowner = jumpowner
+  oldtargets = destinations
+  destinations = ''
+  if transfers then do
+    jumpowner = reg(fresh('I'))
+    call emit 'iadd g75,g75,1'
+    call emit 'copy' jumpowner || ',g75'
   end
   if typ <> 'V' then do
     retval = fresh(typ)
@@ -1616,6 +1860,9 @@ compilebody: procedure expose current retval names slots idx ln tok kind count c
   call statement
   if typ = 'V' then call emit 'ret'
   else call emit 'ret' reg(retval)
+  if transfers then call jumpdispatch
+  destinations = oldtargets
+  jumpowner = oldowner
   if methodstates <> '' then do
     call methodframe aliases
   end
@@ -1631,14 +1878,31 @@ compilebody: procedure expose current retval names slots idx ln tok kind count c
   retval = savedret
   return
 
-invoke: procedure = .string expose code
+checktransfer: procedure expose transfers thunkexit
+  if transfers then do
+    if thunkexit = '' then call emit 'brt' jumplabel('_transfer') || ',g73'
+    else call emit 'brt' thunkexit || ',g73'
+  end
+  return
+
+invoke: procedure = .string expose code tok callbacks names
   arg spec = .string, receiver = .string
   arity = pos(':',spec)-3
   entry = substr(spec,arity+4)
+  indirect = left(entry,2) = 'cb'
+  inferred = 0
+  if indirect then do
+    receiver = substr(entry,3,pos('~',entry)-3)
+    entry = substr(entry,pos('~',entry)+1)
+    inferred = left(entry,1) = '*'
+  end
   key = word(translate(entry,' ','@'),1)
   dest = fresh(substr(spec,2,1))
   modes = namemodes(key)
   descriptors = ''
+  /* A recursive method name also denotes its result variable. Its
+     direct procedure binding still needs the implicit receiver. */
+  if receiver = '' & wordpos('#method' || key,names) > 0 then receiver = 'r2'
   route = translate(receiver,' ','!')
   arguments = word(route,1)
   frame = 1
@@ -1648,12 +1912,25 @@ invoke: procedure = .string expose code
   end
   if left(dest,1) = 'R' then dest = dest || ':' || metadata('#result' || entry)
   value = ''
-  if arity > 0 then do
+  if inferred & tok = '(' then do
+    call scan
+    do forever
+      value = expression(1)
+      spec = left(spec,pos(':',spec)-1) || left(value,1) || ':' || entry
+      arguments = arguments reg(value)
+      if tok <> ',' then leave
+      call scan
+    end
+    call need ')'
+  end
+  else if arity > 0 then do
     call need '('
     do i = 1 to arity
       if i > 1 then call need ','
       t = substr(spec,i+2,1)
-      if substr(modes,i,1) = 'N' then do
+      if t = 'U' then value = bindproc(metadata('#proc' || i || key))
+      else if t = 'J' | t = 'W' then value = bindjump(t)
+      else if substr(modes,i,1) = 'N' then do
         caller = code
         code = ''
         value = makethunk(t)
@@ -1665,6 +1942,7 @@ invoke: procedure = .string expose code
         call checktype arrayarg,'A'
         value = substr(arrayarg,2)
         call checktype value,upper(t)
+        if substr(modes,i,1) = 'D' then value = duplicatearray(value)
       end
       else do
         value = expression(1)
@@ -1679,6 +1957,10 @@ invoke: procedure = .string expose code
   j = 0
   do j = 2 to frame
     arguments = arguments 'r' || j
+  end
+  if indirect then do
+    entry = fresh('p') || '()'
+    callbacks = callbacks left(spec,pos(':',spec)) || entry || '~' || key
   end
   guarded = begincall()
   code = code || descriptors
@@ -1704,6 +1986,7 @@ invoke: procedure = .string expose code
   if words(route) = 3 then call virtualcall route,spec,prefix,suffix
   else call emit prefix || entry || suffix
   call endcall guarded
+  call checktransfer
   return dest
 
 begincall: procedure = .boolean expose resumable withinmethod context methodstates states
@@ -2930,7 +3213,7 @@ namemodes: procedure = .string expose templates
 /* Each NAME actual has a small RXAS procedure and a descriptor holding
    references to its lexical frame. Recursive calls create independent
    descriptors. Forwarding a formal preserves its original descriptor. */
-makethunk: procedure = .string expose tok idx kind tokenstart ln names slots count code funcs thunks withinmethod context lastfield methodstates
+makethunk: procedure = .string expose transfers thunkexit tok idx kind tokenstart ln names slots count code funcs thunks withinmethod context lastfield methodstates
   arg t = .string
   start = tokenstart
   line = ln
@@ -2973,6 +3256,8 @@ makethunk: procedure = .string expose tok idx kind tokenstart ln names slots cou
   aliases = code
   code = ''
   lastfield = ''
+  oldexit = thunkexit
+  if transfers then thunkexit = fresh('L')
   x = expression(1)
   if realtype(t) then x = asreal(x,t)
   call checktype x,t
@@ -2983,6 +3268,11 @@ makethunk: procedure = .string expose tok idx kind tokenstart ln names slots cou
   end
   else if x = binding then call emit 'refmake a2,' || reg(x)
   call emit 'ret' reg(x)
+  if transfers then do
+    call emit thunkexit || ':'
+    call emit 'ret'
+  end
+  thunkexit = oldexit
   if methodstates <> '' then call methodframe aliases
   else code = aliases || code
   methodstates = oldstates
@@ -3014,6 +3304,7 @@ evaluateactual: procedure = .string
   guarded = begincall()
   call emit 'call2' reg(x) || ',thunk(),' || reg(substr(spec,2)) || ',' || location
   call endcall guarded
+  call checktransfer
   if writable then do
     call emit 'reflink' reg(x) || ',' || location
     return x || '~' || location
@@ -3116,10 +3407,22 @@ refclass: procedure = .string
   if pos('~',obj) > 0 & pos(':',obj) = 0 then return metadata(substr(obj,pos('~',obj)+1))
   return substr(obj,pos(':',obj)+1)
 
-readfield: procedure = .string expose lastfield
+readfield: procedure = .string expose lastfield tok
   arg owner = .string, field = .string
   if left(field,1) = 'A' then return fieldarray(owner,field)
   item = fresh(left(field,1))
+  /* GETCHAR and SETPOS advance the cursor in the object's descriptor.
+     Recreating a text frame on every access rereads the first character. */
+  if left(field,1) = 'S' & tok = '.' then do
+    ready = fresh('L')
+    size = reg(fresh('I'))
+    call emit 'attrlink' reg(item) || ',' || reg(field) || ',' || owner
+    call emit 'getattrs' size || ',' || reg(item)
+    call emit 'brt' ready || ',' || size
+    call textframe item
+    call emit ready || ':'
+    return item
+  end
   call emit 'attrget' || component(field) reg(item) || ',' || owner || ',' || reg(field)
   if left(field,1) = 'R' then item = item || ':' || refclass(field)
   if left(field,1) = 'S' then call textframe item
@@ -3392,7 +3695,7 @@ setruntime: procedure
 /* Each instance owns a register frame in g9 and a program counter
    in g10. A transfer returns a new object index to the dispatch loop,
    so alternating RESUMEs never grow the VM call stack. */
-operating: procedure expose names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
+operating: procedure expose jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
   arg cls = .string
   j = 0
   savednames = names
@@ -3412,6 +3715,14 @@ operating: procedure expose names slots tok code count funcs current context sta
   states = ''
   count = 2
   code = ''
+  oldowner = jumpowner
+  oldtargets = destinations
+  destinations = ''
+  if transfers then do
+    jumpowner = reg(fresh('I'))
+    call emit 'iadd g75,g75,1'
+    call emit 'copy' jumpowner || ',g75'
+  end
   lasttok = tok
   call nextrule
   idx = finishedidx
@@ -3424,6 +3735,9 @@ operating: procedure expose names slots tok code count funcs current context sta
   end
   call emit 'attrseti g10,r2,-1'
   call emit 'ret 0'
+  if transfers then call jumpdispatch
+  destinations = oldtargets
+  jumpowner = oldowner
   body = code
   code = ''
   frame = reg(fresh('I'))
@@ -4134,12 +4448,12 @@ compilemethods: procedure expose names slots idx ln tok kind context
     record = word(methods,j)
     pname = left(record,pos(':',record)-1)
     methodslot = resolved(cls,pname)
-    names = pname names
-    slots = methodslot slots
+    names = pname '#method' || entryof(methodslot) names
+    slots = methodslot methodslot slots
     call compilebody record,1
     if tok <> ';' then call fail 'Expected semicolon after method'
-    names = subword(names,2)
-    slots = subword(slots,2)
+    names = subword(names,3)
+    slots = subword(slots,3)
   end
   names = before
   slots = previous

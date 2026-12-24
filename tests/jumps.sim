@@ -1,0 +1,14 @@
+begin
+  switch choices := bad,good;
+  procedure jump(l); label l; go to l;
+  procedure choose(s,i); switch s; integer i;
+  begin
+    if i > 0 then choose(s,i-1) else goto s(2);
+    outtext("wrong")
+  end;
+  choose(choices,2);
+  bad: outtext("bad");
+  good: jump(done);
+  outtext("wrong");
+  done: outtext("ok"); outimage
+end

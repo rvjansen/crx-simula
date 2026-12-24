@@ -17,6 +17,22 @@ check tests/mainframe.sim '240 1930
  2 -1 -2  1
  1 2 4 6 9
 10'
+check tests/parameters.sim '-13957'
+check tests/callback.sim '8'
+check tests/refcallback.sim '7'
+check tests/value-real.sim ' 3.5 2.0'
+check tests/jumps.sim 'ok'
+check tests/methodjump.sim '4'
+# The solver assumes ASCII SPACE. Keep the original unchanged and exercise
+# all permutations, recursive method calls and divide-by-zero label exits.
+sed "s/SPACE := CHAR(32)/SPACE := ' '/" tests/compat/sources/24-game-solve.simula >build/solve-ebcdic.sim
+./simc build/solve-ebcdic.sim build/solve-ebcdic.rxas
+rxas build/solve-ebcdic
+echo '6 6 6 6' | rxvm build/solve-ebcdic.rxbin >build/solve-ebcdic.actual
+test "$(tail -1 build/solve-ebcdic.actual)" = '168 SOLUTIONS FOUND'
+test "$(grep -c '=    24.0000$' build/solve-ebcdic.actual)" = 168
+test "$(wc -l <build/solve-ebcdic.actual | tr -d ' ')" = 170
+echo 'PASS 24-game solver with EBCDIC space'
 check tests/identity.sim '12345'
 check examples/array.sim ' 4 1 0 1 4'
 check tests/control.sim 'Hi "there"
@@ -35,6 +51,10 @@ reject() {
     grep -F "$2" build/error.log
     test "$(cat build/bad.rxas)" = sentinel
 }
+reject 'begin procedure p(f); procedure f is procedure f(x); integer x;; begin end; procedure q; begin end; p(q) end' 'Procedure signature mismatch'
+reject 'begin procedure p(f); integer procedure f; begin end; procedure q; begin end; p(q) end' 'Procedure result mismatch'
+reject 'begin procedure p(a); value a; text array a; begin end end' 'Invalid VALUE array type'
+reject 'begin procedure p(l); label l; goto l; p(missing) end' 'Undefined label'
 reject 'begin if 1 =/= 2 then outimage end' 'Expected object references'
 reject 'begin if none = none then outimage end' 'Use == or =/='
 reject 'begin integer x=4; x:=5 end' 'Cannot assign to constant'

@@ -1,0 +1,18 @@
+begin
+  class walker;
+  begin
+    integer depth;
+    procedure visit(n,finish); integer n; label finish;
+    begin
+      depth := depth+1;
+      if n=0 then goto finish;
+      visit(n-1,finish);
+      outtext("wrong")
+    end;
+  end;
+  ref(walker) w;
+  w :- new walker;
+  w.visit(3,done);
+  outtext("wrong");
+  done: outint(w.depth,1); outimage
+end
