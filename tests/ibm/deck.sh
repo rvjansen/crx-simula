@@ -17,6 +17,7 @@ if [ "${2-}" = settime ]; then root=tests/enquiries; tag=SETTIME; fi
 if [ "${2-}" = bits ]; then root=tests/enquiries; tag=BITS; fi
 if [ "${2-}" = files ]; then root=tests/enquiries/files; tag=FILES; fi
 if [ "${2-}" = printers ]; then root=tests/ibm/printers; tag=PRINTER; fi
+if [ "${2-}" = sequential ]; then root=tests/ibm/sequential; tag=SEQ; fi
 manifest=$root/manifest.txt
 if [ "$tag" = SETTIME ]; then manifest=$root/settime.txt; fi
 if [ "$tag" = BITS ]; then manifest=$root/bits.txt; fi
@@ -28,7 +29,12 @@ while read -r key page rest; do
     printf '//SIM.SYSGO DD DSN=&&OBJ%03d\n//SIM.SYSIN DD *\n' "$n"
     LC_ALL=C awk 'length>72 || /^\/[*\/]/ {exit 1} {print}' "$root/$key.sim"
     printf '/*\n//GO.SYSLIN DD DSN=&&OBJ%03d\n' "$n"
-    if [ -f "$root/$key.in" ]; then
+    if [ "$tag" = SEQ ] && [ -f "$root/$key.in" ]; then
+        echo '//GO.SYSIN DD DUMMY'
+        echo '//GO.DATA DD *'
+        cat "$root/$key.in"
+        echo '/*'
+    elif [ -f "$root/$key.in" ]; then
         echo '//GO.SYSIN DD *'
         LC_ALL=C awk 'length>80 || /^\/[*\/]/ {exit 1} {print}' "$root/$key.in"
         echo '/*'

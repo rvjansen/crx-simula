@@ -1,0 +1,6 @@
+begin
+  ref(infile) f;
+  f :- new infile("DATA"); f.open(blanks(80));
+  f.inimage; outint(f.pos,3); outchar(f.inchar);
+  f.close; outtext("OK"); outimage
+end

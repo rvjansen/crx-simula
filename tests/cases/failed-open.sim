@@ -1,0 +1,12 @@
+begin
+  ref(infile) f; ref(outfile) g;
+  f :- new infile("missing");
+  if f.open(blanks(20)) then outtext("bad");
+  if f.endfile and f.lastitem and not f.more then outtext("empty");
+  outint(f.pos,2); outint(f.length,2);
+  g :- new outfile("missing"); g.open(blanks(20));
+  g.outtext("Hi"); g.close;
+  outint(g.pos,2); outint(g.length,2);
+  f.open(blanks(20)); f.inimage; outtext(f.intext(2)); f.close;
+  outimage
+end

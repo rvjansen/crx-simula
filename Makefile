@@ -13,12 +13,12 @@ build/%.rxbin: build/%.rxas
 	rxas $<
 
 .SECONDARY:
-test: build/simula.rxbin enquiries conformance ibmformat petstore petrush storage designators lifetimes runtime dispatch printers
+test: build/simula.rxbin enquiries conformance ibmformat petstore petrush storage designators lifetimes runtime dispatch printers sequential
 	sh tests/run.sh
 
-.PHONY: ibmformat petstore petimport petrush rushimport storage control designators lifetimes runtime dispatch printers
-differential: petstore petrush control designators lifetimes runtime dispatch printers
-conformance differential ibmprobes ibmformat petstore petrush storage control designators lifetimes runtime dispatch printers: build/simula.rxbin build/check.rxbin
+.PHONY: ibmformat petstore petimport petrush rushimport storage control designators lifetimes runtime dispatch printers sequential
+differential: petstore petrush control designators lifetimes runtime dispatch printers sequential
+conformance differential ibmprobes ibmformat petstore petrush storage control designators lifetimes runtime dispatch printers sequential: build/simula.rxbin build/check.rxbin
 	sh tests/check $@
 
 petimport: build/check.rxbin

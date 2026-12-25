@@ -1,0 +1,20 @@
+pos 95
+length 95
+more 95
+endfile 95
+image 95
+read 95
+char 95
+last 95
+close 95
+write 95
+text 95
+outpos 95
+outclose 95
+start 96 DATA
+data 96 DATA
+marker 96 DATA
+after 96 DATA
+closed 96 DATA
+endstate 96 DATA
+number 96 DATA

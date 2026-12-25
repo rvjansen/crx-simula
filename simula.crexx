@@ -2317,6 +2317,7 @@ fileattrs: procedure
     if f <= 45 | (f >= 53 & f <= 62) | f >= 66 then call emit 'minattrs g' || f || ',g4'
   end
   call emit 'attrseti g41,g4,0'
+  call emit 'attrseti g53,g4,0'
   call emit 'attrsets g44,g4,""'
   call emit 'attrseti g45,g4,0'
   call emit 'attrseti g58,g4,0'
@@ -3975,6 +3976,10 @@ newobject: procedure = .string expose tok system names gcclasses transfers
     call usefiles
     call fileattrs
     call emit 'attrseti g61,g4,' || filetype(cls)
+    if filetype(cls) = 1 then do
+      call emit 'attrseti g43,g4,1'
+      call emit 'attrseti g62,g4,1'
+    end
     if filetype(cls) = 5 then do
       call emit 'attrseti g54,g4,0'
       call emit 'attrseti g57,g4,60'
@@ -7127,6 +7132,21 @@ lookahead: procedure
   call emit 'attrseti g43,' || obj || ',' || eof
   return
 
+/* Release 12 allows image enquiries on closed sequential files. Data
+   transfers require an open handle and CLOSE has its own diagnostic. */
+sequentialhandle: procedure = .string
+  arg obj = .string, ft = .int, attr = .string
+  call usefiles
+  h = reg(fresh('I'))
+  call emit 'attrgeti' h || ',' || obj || ',g41'
+  ready = fresh('L')
+  call emit 'brt' ready || ',' || h
+  if attr = 'CLOSE' then call emit 'call filespec()'
+  else if ft = 5 then call emit 'call fileoperation()'
+  else call emit 'call fileprotection()'
+  call emit ready || ':'
+  return h
+
 filevalue: procedure = .string expose inputused
   arg obj = .string, ft = .int, attr = .string
   x = fresh('B')
@@ -7153,8 +7173,13 @@ filevalue: procedure = .string expose inputused
     call emit 'attrgeti' r || ',' || obj || ',g54'
     return 'I' || substr(x,2)
   end
+  if ft <= 2 & wordpos(attr,'IMAGE POS LENGTH MORE') > 0 then return imagequery(obj,attr)
   if ft = 5 & attr = 'POS' then return imagequery(obj,attr)
-  h = filehandle(obj,0)
+  h = .string
+  if ft <= 2 then do
+    if ft <> 1 | wordpos(attr,'ENDFILE LASTITEM') = 0 then h = sequentialhandle(obj,ft,attr)
+  end
+  else h = filehandle(obj,0)
   if ft = 5 & attr = 'PAGE' then do
     call emit 'attrgeti' r || ',' || obj || ',g55'
     return 'I' || substr(x,2)
@@ -7211,7 +7236,13 @@ filevalue: procedure = .string expose inputused
   if wordpos(attr,'LASTITEM ININT INREAL INFRAC') = 0 then call fail 'Unsupported file attribute' attr
   call emit 'call1' r || ',filelast(),' || obj
   if attr = 'LASTITEM' then return x
-  call emit 'ichkrng' r || ',0,0'
+  if ft = 1 then do
+    available = fresh('L')
+    call emit 'brf' available || ',' || r
+    call emit 'call fileprotection()'
+    call emit available || ':'
+  end
+  else call emit 'ichkrng' r || ',0,0'
   inputused = 1
   image = reg(fresh('S'))
   cursor = reg(fresh('I'))
@@ -7241,16 +7272,8 @@ filestatement: procedure expose tok
   end
   /* A printer can be configured before opening. EJECT needs an open file. */
   h = .string
-  if ft = 5 & attr <> 'OPEN' then do
-    if wordpos(attr,'LINESPERPAGE SPACING') = 0 then do
-      h = reg(fresh('I'))
-      call emit 'attrgeti' h || ',' || obj || ',g41'
-      ready = fresh('L')
-      call emit 'brt' ready || ',' || h
-      if attr = 'CLOSE' then call emit 'call filespec()'
-      else call emit 'call fileoperation()'
-      call emit ready || ':'
-    end
+  if (ft <= 2 | ft = 5) & attr <> 'OPEN' then do
+    if ft <> 5 | wordpos(attr,'LINESPERPAGE SPACING') = 0 then h = sequentialhandle(obj,ft,attr)
   end
   else h = filehandle(obj,attr = 'OPEN')
   if attr = 'OPEN' then do
@@ -7280,7 +7303,11 @@ filestatement: procedure expose tok
     opened = fresh('L')
     if success <> '' then do
       call emit 'copy' success || ',' || tmp
-      call emit 'brf' opened || ',' || tmp
+      validhandle = fresh('L')
+      call emit 'brt' validhandle || ',' || tmp
+      call emit 'attrseti g53,' || obj || ',0'
+      call emit 'br' opened
+      call emit validhandle || ':'
     end
     else call emit 'ichkrng' tmp || ',1,1'
     call emit 'attrseti g41,' || obj || ',' || h
@@ -7385,6 +7412,15 @@ filestatement: procedure expose tok
     if success <> '' then call emit 'ieq' success || ',' || tmp || ',0'
     else call emit 'ichkrng' tmp || ',0,0'
     call emit 'attrseti g41,' || obj || ',0'
+    if ft <= 2 | ft = 5 then do
+      call emit 'attrsets g44,' || obj || ',""'
+      call emit 'attrseti g45,' || obj || ',0'
+      call emit 'attrseti g53,' || obj || ',0'
+    end
+    if ft = 1 then do
+      call emit 'attrseti g43,' || obj || ',1'
+      call emit 'attrseti g62,' || obj || ',1'
+    end
     if ft = 5 then do
       call emit 'attrseti g54,' || obj || ',0'
       call emit 'attrseti g56,' || obj || ',1'

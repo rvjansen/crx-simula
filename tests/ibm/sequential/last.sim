@@ -1,0 +1,6 @@
+begin
+  ref(infile) f;
+  f :- new infile("DATA");
+  if f.lastitem then outtext("Y") else outtext("N");
+  outtext("OK"); outimage
+end

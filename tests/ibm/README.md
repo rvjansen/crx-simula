@@ -12,6 +12,23 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## Sequential files
+
+Run `make sequential` to replay the [20 Release 12 cases](sequential/release12.txt)
+from TK5R jobs 581–583 on 25 December 2026. Job 581 covered 13 operations
+on unopened files. Jobs 582 and 583 used a single 80-column card with
+`42` in the first two columns. The deck supplies the card through GO.DATA.
+The local runner writes the same input to a file named DATA. INIMAGE
+pads the record to the image width. The comparisons include the error
+category and return code when execution fails.
+
+Generate the combined deck with
+`sh tests/ibm/deck.sh "$JOBNAME" sequential >build/sequential.jcl`.
+The [extra INIMAGE probe](sequential/manual/extra.sim) is excluded.
+Reading beyond the EOF marker caused an S001 abend in job 582, skipping
+later steps. Job 583 ran those steps separately. The local
+[overread test](../cases/repeat-eof.sim) expects a VM range error.
+
 ## Printer controls
 
 Run `make printers` to compare 16 PRINTFILE cases with TK5R Release 12

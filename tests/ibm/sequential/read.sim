@@ -1,0 +1,6 @@
+begin
+  ref(infile) f;
+  f :- new infile("DATA");
+  f.inimage;
+  outtext("OK"); outimage
+end

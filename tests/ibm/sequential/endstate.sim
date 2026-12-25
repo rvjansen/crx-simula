@@ -1,0 +1,9 @@
+begin
+  ref(infile) f;
+  f :- new infile("DATA"); f.open(blanks(80));
+  f.inimage; f.inimage;
+  outint(f.pos,3); outint(f.length,3); outtext(f.image.sub(1,2));
+  if f.more then outtext("M");
+  if f.lastitem then outtext("L");
+  outint(f.pos,3); f.close; outimage
+end

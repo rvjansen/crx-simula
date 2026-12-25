@@ -20,7 +20,7 @@ dispatch: procedure expose testroot work htab nl label refdata
   if suite = 'compat' then call corpus
   else if suite = 'conformance' | suite = 'differential' then call conformance suite
   else if suite = 'jesimport' then call jesimport
-  else if wordpos(suite,'control designators lifetimes runtime dispatch printers') > 0 then call controlchecks suite
+  else if wordpos(suite,'control designators lifetimes runtime dispatch printers sequential') > 0 then call controlchecks suite
   else if suite = 'petimport' then call petimport 'petstore','PETS'
   else if suite = 'rushimport' then call petimport 'petrush','RUSH'
   else if suite = 'petstore' | suite = 'petrush' then call petstore suite
@@ -895,8 +895,9 @@ controlchecks: procedure expose nl work
     if suite = 'dispatch' & wordpos(key,'model implicit') > 0 then data = readfile(root || key || '.in')
     expected = substr(row,first,last-first)
     status = 0
-    if suite = 'printers' then do
-      expected = changestr('/',expected,nl)
+    if suite = 'printers' | suite = 'sequential' then do
+      if suite = 'printers' then expected = changestr('/',expected,nl)
+      if suite = 'sequential' & word(testrow,3) = 'DATA' then call writefile work || '/DATA',readfile(root || key || '.in')
       if word(row,3) = '0008' then status = 8
       printed = execute('',status)
       if key = 'closedline' | key = 'state' then do

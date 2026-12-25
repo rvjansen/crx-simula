@@ -1,0 +1,6 @@
+begin
+  ref(outfile) g;
+  g :- new outfile("DATA");
+  outint(g.pos,3);
+  outtext("OK"); outimage
+end

@@ -98,6 +98,12 @@ begin
 end
 ```
 
+Before OPEN and after CLOSE, a sequential file has POS 1, LENGTH 0,
+an empty IMAGE and MORE false. A closed INFILE reports ENDFILE and
+LASTITEM true. A failed Boolean OPEN leaves the image empty. Reading
+or writing a closed INFILE or OUTFILE raises ZYQ077 PROTECTION.
+Closing one again raises ZYQ077 SPECIFICATION. Both errors return status 8.
+
 For a named INFILE, OPEN initializes a blank image with POS at LENGTH+1
 and ENDFILE false. INIMAGE left-adjusts each record and fills the remainder
 with blanks. MORE, INCHAR and INTEXT include that padding. This follows
@@ -117,8 +123,9 @@ while not src.endfile do begin
 end
 ```
 
-LASTITEM skips blanks across images and returns true at EOF. Numeric
-input past the final item raises a runtime error. The [EOF test](../tests/cases/eof.sim)
+LASTITEM skips blanks across images and returns true at EOF. It leaves
+the marker available to INCHAR. Numeric input past the final item on
+an INFILE raises ZYQ077 PROTECTION. The [EOF test](../tests/cases/eof.sim)
 checks positioning, padding, the marker and reopening. INBYTEFILE and
 OUTBYTEFILE use INBYTE and OUTBYTE with values 0 through 255.
 
