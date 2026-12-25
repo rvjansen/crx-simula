@@ -20,7 +20,7 @@ dispatch: procedure expose testroot work htab nl label refdata
   if suite = 'compat' then call corpus
   else if suite = 'conformance' | suite = 'differential' then call conformance suite
   else if suite = 'jesimport' then call jesimport
-  else if suite = 'control' | suite = 'designators' | suite = 'lifetimes' | suite = 'runtime' | suite = 'dispatch' then call controlchecks suite
+  else if wordpos(suite,'control designators lifetimes runtime dispatch printers') > 0 then call controlchecks suite
   else if suite = 'petimport' then call petimport 'petstore','PETS'
   else if suite = 'rushimport' then call petimport 'petrush','RUSH'
   else if suite = 'petstore' | suite = 'petrush' then call petstore suite
@@ -895,6 +895,22 @@ controlchecks: procedure expose nl work
     if suite = 'dispatch' & wordpos(key,'model implicit') > 0 then data = readfile(root || key || '.in')
     expected = substr(row,first,last-first)
     status = 0
+    if suite = 'printers' then do
+      expected = changestr('/',expected,nl)
+      if word(row,3) = '0008' then status = 8
+      printed = execute('',status)
+      if key = 'closedline' | key = 'state' then do
+        /* Retain the Common Base LINE value before the first OPEN. */
+        call equal printed,changestr('256',expected,'  0') || nl
+        say 'DIFF' key 'LINE before OPEN is 256 on IBM and 0 locally'
+        different = different+1
+      end
+      else do
+        call equal printed,expected || nl
+        matched = matched+1
+      end
+      iterate
+    end
     /* IBM refuses the nested PROCESS prefix. Also exercise the
        extension after the enclosing calls have returned. */
     if suite = 'lifetimes' & word(row,3) = '-' then do

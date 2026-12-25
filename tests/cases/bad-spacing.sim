@@ -1,5 +1,5 @@
 begin
   ref(printfile) p;
   p :- new printfile("printer");
-  p.open(blanks(8)); p.linesperpage(2); p.spacing(3)
+  p.open(blanks(8)); p.linesperpage(2); p.spacing(-1)
 end

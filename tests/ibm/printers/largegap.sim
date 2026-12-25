@@ -1,0 +1,7 @@
+begin
+  ref(printfile) p;
+  p :- new printfile("PR"); p.open(blanks(80));
+  p.linesperpage(2); p.spacing(4);
+  p.outtext("X"); p.outimage; outint(p.line,4); outimage;
+  p.close
+end

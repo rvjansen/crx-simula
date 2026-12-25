@@ -1,0 +1,6 @@
+begin
+  ref(printfile) p;
+  p :- new printfile("PR");
+  p.linesperpage(-1);
+  outtext("ok"); outimage
+end

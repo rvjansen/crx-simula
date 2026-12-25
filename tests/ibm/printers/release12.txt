@@ -1,0 +1,16 @@
+closedline 0000 0000 | 256ok|
+closedpos 0000 0000 |   1ok|
+closedeject 0000 0008 |ZYQ077 OPERATION|
+closedout 0000 0008 |ZYQ077 OPERATION|
+doubleclose 0000 0008 |ZYQ077 SPECIFICATION|
+negative 0000 0008 |ZYQ077 PROTECTION|
+over 0000 0000 |ok|
+negpage 0000 0000 |ok|
+ejectzero 0000 0008 |ZYQ077 SPECIFICATION|
+pastpage 0000 0000 |   1ok|
+zero 0000 0000 |   1ok|
+largegap 0000 0000 |   5|
+limits 0000 0000 | 32767/    60/ 32767|
+state 0000 0000 |  256    1/    1    1/    0    1|
+big 0000 0000 |   257|
+negopen 0000 0008 |ZYQ077 PROTECTION|

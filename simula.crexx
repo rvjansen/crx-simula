@@ -6782,10 +6782,12 @@ bitsruntime: procedure expose gcclasses
 
 libraryruntime: procedure expose timed libraryused
   if wordpos('#FILES',libraryused) > 0 then do
-    say 'filespec() .locals=1'
-    say ' call finishout()'
-    say ' say "ZYQ077 SPECIFICATION"'
-    say ' exit 8'
+    do errorno = 1 to 3
+      say word('filespec fileoperation fileprotection',errorno) || '() .locals=1'
+      say ' call finishout()'
+      say ' say "ZYQ077' word('SPECIFICATION OPERATION PROTECTION',errorno) || '"'
+      say ' exit 8'
+    end
   end
   if wordpos('BITS',libraryused) > 0 then call bitsruntime
   if timed then do
@@ -7151,6 +7153,7 @@ filevalue: procedure = .string expose inputused
     call emit 'attrgeti' r || ',' || obj || ',g54'
     return 'I' || substr(x,2)
   end
+  if ft = 5 & attr = 'POS' then return imagequery(obj,attr)
   h = filehandle(obj,0)
   if ft = 5 & attr = 'PAGE' then do
     call emit 'attrgeti' r || ',' || obj || ',g55'
@@ -7238,7 +7241,18 @@ filestatement: procedure expose tok
   end
   /* A printer can be configured before opening. EJECT needs an open file. */
   h = .string
-  if ft <> 5 | wordpos(attr,'LINESPERPAGE SPACING') = 0 then h = filehandle(obj,attr = 'OPEN')
+  if ft = 5 & attr <> 'OPEN' then do
+    if wordpos(attr,'LINESPERPAGE SPACING') = 0 then do
+      h = reg(fresh('I'))
+      call emit 'attrgeti' h || ',' || obj || ',g41'
+      ready = fresh('L')
+      call emit 'brt' ready || ',' || h
+      if attr = 'CLOSE' then call emit 'call filespec()'
+      else call emit 'call fileoperation()'
+      call emit ready || ':'
+    end
+  end
+  else h = filehandle(obj,attr = 'OPEN')
   if attr = 'OPEN' then do
     if ft <= 2 | ft = 5 | ft = 6 then do
       call need '('
@@ -7329,8 +7343,12 @@ filestatement: procedure expose tok
     call checktype setting,'I'
     call need ')'
     if attr = 'SPACING' then do
-      call emit 'attrgeti' tmp || ',' || obj || ',g57'
-      call emit 'ichkrng' reg(setting) || ',0,' || tmp
+      /* Release 12 allows a single advance beyond the page length. */
+      nonnegative = fresh('L')
+      call emit 'igte' tmp || ',' || reg(setting) || ',0'
+      call emit 'brt' nonnegative || ',' || tmp
+      call emit 'call fileprotection()'
+      call emit nonnegative || ':'
       /* One ASA control character encodes at most triple spacing. */
       plain = fresh('L')
       call emit 'attrgeti' tmp || ',' || obj || ',g67'
@@ -7340,8 +7358,14 @@ filestatement: procedure expose tok
       call emit 'attrseti g56,' || obj || ',' || reg(setting)
     end
     else if attr = 'LINESPERPAGE' then do
-      call emit 'ichkrng' reg(setting) || ',0,32767'
       configured = fresh('L')
+      bounded = fresh('L')
+      call emit 'igte' tmp || ',' || reg(setting) || ',0'
+      call emit 'brt' bounded || ',' || tmp
+      call emit 'load' tmp || ',32767'
+      call emit 'br' configured
+      call emit bounded || ':'
+      call emit 'ichkrng' reg(setting) || ',0,32767'
       call emit 'copy' tmp || ',' || reg(setting)
       call emit 'brt' configured || ',' || tmp
       call emit 'load' tmp || ',60'
@@ -8634,7 +8658,9 @@ ioruntime: procedure expose libraryused
   say 'ejectline() .locals=7'
   say ' attrgeti r1,a1,g57'
   say ' igt r3,a2,0'
-  say ' ichkrng r3,1,1'
+  say ' brt ejectvalid,r3'
+  say ' call filespec()'
+  say 'ejectvalid:'
   say ' copy r6,a2'
   say ' ilte r3,r6,r1'
   say ' brt ejecttarget,r3'

@@ -1,0 +1,10 @@
+begin
+  external assembly integer procedure linecnt;
+  ref(printfile) p;
+  p :- new printfile("PR");
+  p.linesperpage(-1); outint(linecnt(p),6); outimage;
+  p.linesperpage(0); outint(linecnt(p),6); outimage;
+  p.open(blanks(80)); p.linesperpage(-2);
+  outint(linecnt(p),6); outimage;
+  p.close
+end

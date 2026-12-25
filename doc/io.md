@@ -134,20 +134,28 @@ publisher's text-copy example.
 
 The [Common Base Language specification](91ni00345.pdf), PDF pages
 103–106, defines LINE as the next line to print. LINE is zero while
-closed. OPEN starts at page 1, line 1. OUTIMAGE advances LINE by the
+closed. POS is 1 before OPEN. Release 12 reported LINE 256 before the
+first OPEN in two [IBM probes](../tests/ibm/README.md#printer-controls).
+The local implementation keeps the Common Base value of zero. OPEN
+starts at page 1, line 1. OUTIMAGE advances LINE by the
 spacing, so LINE can exceed the page length. In that case the next
 OUTIMAGE starts a new page before printing.
 
 Named printers and SYSOUT default to 60 lines per page, matching the
 Release 12 LINECNT setting in IBM jobs 574 and 575.
-LINESPERPAGE(0) restores the default. SPACING accepts zero through
-the current page length. Zero overprints the current line. Both settings
+LINESPERPAGE(0) restores the default. A negative argument selects 32,767
+lines. SPACING accepts nonnegative values even if the advance exceeds
+the page length. ASA output has a separate limit of three.
+Zero overprints the current line. Both settings
 can be supplied before OPEN. CLOSE prints the pending image if POS differs
 from 1 and resets the spacing to 1 and the page length to its default.
 
 EJECT(n) positions to a later line on the current page or to the same
 or an earlier line on the next page. A target past the page length
-means EJECT(1). A nonpositive target raises a runtime error.
+means EJECT(1). A nonpositive target or CLOSE on a closed printer
+raises ZYQ077 SPECIFICATION. EJECT and OUTIMAGE on a closed printer
+raise ZYQ077 OPERATION. Negative spacing raises ZYQ077 PROTECTION.
+These diagnostics terminate execution with status 8.
 
 Host output uses carriage returns, newlines and form feeds. ASA mode
 supports spacing 0 through 3, represented by `+`, blank, `0` or `-`.

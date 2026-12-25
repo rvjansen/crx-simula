@@ -1,0 +1,16 @@
+closedline 104
+closedpos 104
+closedeject 104
+closedout 104
+doubleclose 104
+negative 104
+over 104
+negpage 104
+ejectzero 104
+pastpage 104
+zero 104
+largegap 104
+limits 104
+state 104
+big 104
+negopen 104

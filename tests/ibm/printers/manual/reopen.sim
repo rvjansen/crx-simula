@@ -1,0 +1,7 @@
+begin
+  ref(printfile) p;
+  p :- new printfile("PR");
+  if p.open(blanks(80)) then outtext("first");
+  if p.open(blanks(80)) then outtext("second") else outtext("no");
+  outimage; p.close
+end

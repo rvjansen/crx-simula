@@ -12,6 +12,27 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## Printer controls
+
+Run `make printers` to compare 16 PRINTFILE cases with TK5R Release 12
+jobs 577, 579 and 580 from 25 December 2026. Generate a combined deck
+with `sh tests/ibm/deck.sh "$JOBNAME" printers >build/printers.jcl`.
+The [reference](printers/release12.txt) uses a slash between output
+lines, source case for text literals and the IBM diagnostic category
+for status 8. The comparison checks the program's SYSOUT values and
+diagnostics. Local file tests separately check printer output bytes.
+
+Fourteen cases match. Both `closedline` and `state` report the same
+difference. IBM returned 256 for LINE before OPEN. The local runtime
+returns zero and checks all subsequent LINE and POS readings against IBM.
+
+The [manual probes](printers/manual/) are outside the combined deck.
+Release 12 rejected PAGE and Boolean OPEN at compile time. Both are
+local extensions. In job 578 OPEN(NOTEXT) reached the following output
+before a protection error. The local runtime rejects the empty image
+immediately. Jobs 577 and 578 also encountered S605 during steps that
+left a printer open. The successful follow-up cases explicitly close it.
+
 ## File enquiries and printer defaults
 
 TK5R Release 12 jobs 574–576 ran the [file cases](../enquiries/files/manifest.txt)
