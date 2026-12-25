@@ -1,12 +1,8 @@
 # crx-simula
 
-**Release candidate.** crx-simula is a Simula 67 compiler written in cREXX
-for source compatibility with IBM System/360 and System/370 Simula.
-
-The current release candidate passes all 64 Common Base Language checks
-and 22 storage tests. It matches 145 of 156 recorded IBM Release 12
-outcomes. Both pet store simulations and the Appendix I index builder
-reproduce the IBM output line for line.
+**Release candidate.** crx-simula is a Simula 67 compiler written
+for source compatibility with IBM System/360 and System/370 Simula. It is implemented in [cRexx](https://github.com/adesutherland/CREXX),
+and can run on that platform, be integrated with applications or produce standalone executables.
 
 The scanner, recursive descent parser,
 type checks and RXAS generator live in [simula.crexx](simula.crexx)
