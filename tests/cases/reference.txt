@@ -258,3 +258,9 @@
 @failed-open
 |empty 1 0 1 0Hi|
 ||
+@bdam
+|12TWO ZEROLASTE|
+||
+@bdam-limit
+|ZYQ077 PROTECTION|
+||

@@ -155,7 +155,7 @@ show how the two behaviours were distinguished.
 ## Compatibility testing
 
 `make differential` replays stored [IBM Release 12.00 results](tests/ibm/README.md)
-offline. It runs eight comparison groups and the two pet store simulations.
+offline. It runs nine comparison groups and the two pet store simulations.
 
 | Group | Verified result |
 |---|---|
@@ -166,6 +166,7 @@ offline. It runs eight comparison groups and the two pet store simulations.
 | [Scheduling and random draws](tests/ibm/README.md#scheduling-and-random-draws) | Six of seven reports match job 562 exactly. Both five-job schedules match. One NORMAL draw differs in the sixth decimal place. Run `make dispatch`. |
 | [Printer controls](tests/ibm/README.md#printer-controls) | 14 of 16 results match. Both differences concern LINE before OPEN. Run `make printers`. |
 | [Sequential files](tests/ibm/README.md#sequential-files) | All 20 results match jobs 581–583, including closed-file enquiries and runtime errors. Run `make sequential`. |
+| [Direct files](tests/ibm/README.md#direct-files) | All 14 results match job 587 using the BDAM layout for preallocated records. Run `make direct`. |
 | [Original language comparisons](tests/ibm/release12.txt) | 13 of 20 outcomes match. Four of the seven differences involve letter case. |
 | [Pet store](examples/petstore.sim) | All 19 lines match [job 538](tests/ibm/petstore.txt) in all three arithmetic modes. |
 | [Two-counter pet store](examples/petrush.sim) | All 43 lines match [job 539](tests/ibm/petrush.txt) in all three arithmetic modes. |

@@ -174,8 +174,8 @@ positions and emitted bytes.
 ## Direct files
 
 DIRECTFILE uses consecutive, fixed-width text records without separators.
-DIRECTBYTEFILE addresses individual bytes. LOCATION, LASTLOC and MAXLOC
-use one-based addressing. LOCATE selects the next position. Successful
+DIRECTBYTEFILE addresses individual bytes. By default LOCATION, LASTLOC
+and MAXLOC use one-based addressing. LOCATE selects the next position. Successful
 operations advance it. DELETEIMAGE overwrites a record with blanks.
 A write beyond the current end fills intervening positions with blanks
 or zero bytes. Reading a text record past LASTLOC sets ENDFILE.
@@ -183,6 +183,28 @@ LOCATE updates ENDFILE for the selected position and rejects locations
 outside 1 through MAXLOC. A partial final record makes Boolean OPEN
 return false and leaves the file closed. OPEN as a statement raises a
 runtime error in that case.
+
+Before the first OPEN a DIRECTFILE reports LOCATION 0 and ENDFILE true.
+CLOSE preserves LOCATION and ENDFILE, clears the image and resets POS
+to 1. LOCATE, INIMAGE and OUTIMAGE on a closed file raise ZYQ077
+PROTECTION. Closing it again raises ZYQ077 SPECIFICATION.
+
+### IBM direct record layout
+
+Use `f.setaccess("BDAM")` before OPEN for a preallocated DIRECTFILE.
+Include a physical record zero in the host file. OPEN selects location
+1, the second physical record. LOCATE(0) selects the first. For example,
+an 80-byte record layout with locations 0 through 77 requires 6,240
+bytes. Select `CP037` as well for EBCDIC character data.
+
+The host file length determines the highest location. The external
+MAXLOC(f) enquiry returns this index in BDAM mode. LOCATE can set
+ENDFILE by selecting a higher location. Writing outside the allocation
+raises ZYQ077 PROTECTION. The runtime does not recreate device geometry
+or identify uninitialized tracks. The [IBM tests](../tests/ibm/README.md#direct-files)
+use a preallocated host file matching the observed capacity.
+
+### Direct item input and persistence
 
 DIRECTFILE also supports [item input](../tests/cases/direct-items.sim)
 with LASTITEM, ININT, INREAL and INFRAC. The scanner skips blank records
@@ -268,6 +290,7 @@ for host files. The VM does not process JCL or DD statements.
 | Option | Effect |
 | --- | --- |
 | `FIXED` or `RECFM=F` | Full-width, blank-padded records without line delimiters |
+| `BDAM` | Preallocated DIRECTFILE with fixed-width records starting at physical location zero |
 | `VARIABLE` or `RECFM=V` | Four-byte record descriptor followed by the payload. The big-endian length includes the descriptor. The last two descriptor bytes are zero. |
 | `EBCDIC` or `CP037` | Convert between Latin-1 characters and IBM code page 037. Select fixed records unless a format was already chosen. |
 | `ASCII` | Disable CP037 conversion. Raw records use one byte per Latin-1 character. |

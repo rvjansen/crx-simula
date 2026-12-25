@@ -1,0 +1,14 @@
+begin
+  external assembly integer procedure maxloc;
+  ref(directfile) f;
+  f :- new directfile("records"); f.setaccess("BDAM");
+  f.setaccess("CP037"); f.open(blanks(4));
+  outint(f.location,1); outint(maxloc(f),1);
+  f.inimage; outtext(f.image);
+  f.locate(0); f.outtext("ZERO"); f.outimage;
+  f.locate(2); f.outtext("LAST"); f.outimage; f.close;
+  f.open(blanks(4)); f.locate(0); f.inimage; outtext(f.image);
+  f.locate(2); f.inimage; outtext(f.image);
+  f.locate(3); if f.endfile then outtext("E");
+  f.close; outimage
+end

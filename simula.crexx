@@ -253,7 +253,7 @@ compile: procedure expose bitsrequest bitarrays timed timerdepth gcobjects loopl
     /* g52 holds SYSOUT. File attributes indexed by object number:
        g44 image, g45 zero-based position, g53 capacity, g54..57 printer
        counters, g58 record format, g59 location, g60 direct data,
-       g61 kind, g62 EOF marker, g66 CP037, g67 ASA, g68 direct dirty
+       g61 kind, g62 EOF marker, g66 CP037, g67 ASA or BDAM, g68 direct dirty
        or INFILE host-line mode, g69 lastloc.
        g70 is edit overflow status, g71/g72 the LOWTEN symbol/code point. */
     call emit 'iadd g4,g4,1'
@@ -3976,7 +3976,8 @@ newobject: procedure = .string expose tok system names gcclasses transfers
     call usefiles
     call fileattrs
     call emit 'attrseti g61,g4,' || filetype(cls)
-    if filetype(cls) = 1 then do
+    if filetype(cls) = 6 then call emit 'attrseti g59,g4,0'
+    if filetype(cls) = 1 | filetype(cls) = 6 then do
       call emit 'attrseti g43,g4,1'
       call emit 'attrseti g62,g4,1'
     end
@@ -7132,9 +7133,9 @@ lookahead: procedure
   call emit 'attrseti g43,' || obj || ',' || eof
   return
 
-/* Release 12 allows image enquiries on closed sequential files. Data
+/* Release 12 allows image enquiries on closed image files. Data
    transfers require an open handle and CLOSE has its own diagnostic. */
-sequentialhandle: procedure = .string
+imagehandle: procedure = .string
   arg obj = .string, ft = .int, attr = .string
   call usefiles
   h = reg(fresh('I'))
@@ -7173,11 +7174,14 @@ filevalue: procedure = .string expose inputused
     call emit 'attrgeti' r || ',' || obj || ',g54'
     return 'I' || substr(x,2)
   end
-  if ft <= 2 & wordpos(attr,'IMAGE POS LENGTH MORE') > 0 then return imagequery(obj,attr)
+  if (ft <= 2 | ft = 6) & wordpos(attr,'IMAGE POS LENGTH MORE') > 0 then return imagequery(obj,attr)
   if ft = 5 & attr = 'POS' then return imagequery(obj,attr)
   h = .string
   if ft <= 2 then do
-    if ft <> 1 | wordpos(attr,'ENDFILE LASTITEM') = 0 then h = sequentialhandle(obj,ft,attr)
+    if ft <> 1 | wordpos(attr,'ENDFILE LASTITEM') = 0 then h = imagehandle(obj,ft,attr)
+  end
+  else if ft = 6 then do
+    if wordpos(attr,'ENDFILE LOCATION') = 0 then h = imagehandle(obj,ft,attr)
   end
   else h = filehandle(obj,0)
   if ft = 5 & attr = 'PAGE' then do
@@ -7208,6 +7212,14 @@ filevalue: procedure = .string expose inputused
     if attr = 'MAXLOC' then do
       call emit 'attrgeti' r || ',' || obj || ',g53'
       call emit 'idiv' r || ',16777216,' || r
+      if ft = 6 then do
+        bdam = reg(fresh('I'))
+        regular = fresh('L')
+        call emit 'attrgeti' bdam || ',' || obj || ',g67'
+        call emit 'brf' regular || ',' || bdam
+        call emit 'attrgeti' r || ',' || obj || ',g69'
+        call emit regular || ':'
+      end
       return 'I' || substr(x,2)
     end
     if ft = 7 & attr = 'INBYTE' then do
@@ -7272,8 +7284,8 @@ filestatement: procedure expose tok
   end
   /* A printer can be configured before opening. EJECT needs an open file. */
   h = .string
-  if (ft <= 2 | ft = 5) & attr <> 'OPEN' then do
-    if ft <> 5 | wordpos(attr,'LINESPERPAGE SPACING') = 0 then h = sequentialhandle(obj,ft,attr)
+  if (ft <= 2 | ft = 5 | ft = 6) & attr <> 'OPEN' then do
+    if ft <> 5 | wordpos(attr,'LINESPERPAGE SPACING') = 0 then h = imagehandle(obj,ft,attr)
   end
   else h = filehandle(obj,attr = 'OPEN')
   if attr = 'OPEN' then do
@@ -7340,7 +7352,10 @@ filestatement: procedure expose tok
     call need ')'
     call emit 'attrgeti' tmp || ',' || obj || ',g53'
     call emit 'idiv' tmp || ',16777216,' || tmp
-    call emit 'ichkrng' reg(loc) || ',1,' || tmp
+    first = reg(fresh('I'))
+    call emit 'attrgeti' first || ',' || obj || ',g67'
+    call emit 'ieq' first || ',' || first || ',0'
+    call emit 'ichkrng' reg(loc) || ',' || first || ',' || tmp
     call emit 'attrseti g59,' || obj || ',' || reg(loc)
     call emit 'attrseti g62,' || obj || ',0'
     call emit 'attrgeti' tmp || ',' || obj || ',g69'
@@ -8771,6 +8786,7 @@ ioruntime: procedure expose libraryused
   say ' ine r5,r3,0'
   say ' brt directload,r5'
   say 'directfailed:'
+  say ' attrseti g53,a1,0'
   say ' ret r5'
   say 'directload:'
   say ' attrgeti r6,a1,g61'
@@ -8805,12 +8821,15 @@ ioruntime: procedure expose libraryused
   say ' load r5,0'
   say ' brt directfailed,r7'
   say ' idiv r7,r8,r6'
+  /* BDAM numbers physical records from zero, but OPEN selects one. */
+  say ' attrgeti r9,a1,g67'
+  say ' isub r7,r7,r9'
   say ' attrsets g60,a1,r4'
   say 'directready:'
   say ' attrseti g62,a1,0'
   say ' attrseti g69,a1,r7'
   say ' attrseti g41,a1,-2'
-  say ' ieq r5,r7,0'
+  say ' ilt r5,r7,1'
   say ' attrseti g43,a1,r5'
   say ' attrseti g59,a1,1'
   say ' attrseti g68,a1,0'
@@ -8821,6 +8840,9 @@ ioruntime: procedure expose libraryused
   say ' brf directclosed,r1'
   say ' attrseti g41,a1,0'
   say ' attrsets g60,a1,""'
+  say ' attrsets g44,a1,""'
+  say ' attrseti g45,a1,0'
+  say ' attrseti g53,a1,0'
   say 'directclosed:'
   say ' ret r1'
   say 'directsave() .locals=7'
@@ -8860,6 +8882,8 @@ ioruntime: procedure expose libraryused
   say ' attrseti g62,a1,r5'
   say ' brt directpast,r5'
   say ' isub r6,r1,1'
+  say ' attrgeti r8,a1,g67'
+  say ' iadd r6,r6,r8'
   say ' imult r6,r6,r3'
   say ' substring r7,r4,r6,r3'
   say ' iadd r1,r1,1'
@@ -8880,8 +8904,17 @@ ioruntime: procedure expose libraryused
   say ' attrgets r4,a1,g60'
   say ' load r5,16777216'
   say ' idiv r5,r5,r3'
+  say ' attrgeti r12,a1,g67'
+  say ' brf directordinary,r12'
+  say ' attrgeti r5,a1,g69'
+  say ' ilte r13,r1,r5'
+  say ' brt directoffset,r13'
+  say ' call fileprotection()'
+  say 'directordinary:'
   say ' ichkrng r1,1,r5'
+  say 'directoffset:'
   say ' isub r6,r1,1'
+  say ' iadd r6,r6,r12'
   say ' imult r6,r6,r3'
   say ' strlen r7,r4'
   say ' isub r8,r6,r7'
@@ -8947,6 +8980,8 @@ ioruntime: procedure expose libraryused
   say ' brt access037,r3'
   say ' seq r3,r1,"ASCII"'
   say ' brt accessascii,r3'
+  say ' seq r3,r1,"BDAM"'
+  say ' brt accessbdam,r3'
   say ' seq r3,r1,"RECFM=F"'
   say ' brt accessfixed,r3'
   say ' seq r3,r1,"FIXED"'
@@ -8972,6 +9007,10 @@ ioruntime: procedure expose libraryused
   say 'accessascii:'
   say ' attrseti g66,a1,0'
   say ' ret r2'
+  say 'accessbdam:'
+  say ' ine r3,r4,6'
+  say ' brt badaccess,r3'
+  say ' attrseti g67,a1,1'
   say 'accessfixed:'
   say ' attrseti g58,a1,1'
   say ' ret r2'

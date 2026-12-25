@@ -63,8 +63,10 @@ The runtime does not parse JCL or SIMULA runtime control options.
 
 Use LINECNT without arguments for SYSOUT or pass a named PRINTFILE.
 An unopened printer reports 60 lines by default. LINESPERPAGE(0)
-and CLOSE restore that value. MAXLOC(f) requires an open DIRECTFILE
-and counts records, whereas f.maxloc reports capacity.
+and CLOSE restore that value. MAXLOC(f) requires an open DIRECTFILE.
+It counts records in the default layout and returns the highest record
+index in [BDAM mode](io.md#ibm-direct-record-layout). The local
+f.maxloc extension reports capacity.
 
 Explicit SYSIN or SYSOUT arguments, unbound file references and
 incompatible file classes raise `ZYQ077 SPECIFICATION` with status 8.

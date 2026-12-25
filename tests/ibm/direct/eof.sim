@@ -1,0 +1,6 @@
+begin
+  ref(directfile) f;
+  f :- new directfile("DB");
+  if f.endfile then outtext("E") else outtext("N");
+  outtext("OK"); outimage
+end

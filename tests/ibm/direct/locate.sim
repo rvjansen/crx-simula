@@ -1,0 +1,6 @@
+begin
+  ref(directfile) f;
+  f :- new directfile("DB");
+  f.locate(1);
+  outtext("OK"); outimage
+end

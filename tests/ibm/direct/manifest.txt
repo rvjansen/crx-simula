@@ -1,0 +1,14 @@
+pos 101
+length 101
+eof 101
+location 101
+locate 101
+read 101
+write 101
+close 101
+records 101 DB
+state 101 DB
+change 101 DB
+beyond 101 DB
+zero 101 DB
+access 101 DB

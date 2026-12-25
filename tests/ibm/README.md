@@ -12,6 +12,25 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## Direct files
+
+Run `make direct` to replay the [14 outcomes](direct/release12.txt)
+from TK5R Release 12 job 587 on 25 December 2026. Generate the same
+job with `sh tests/ibm/deck.sh "$JOBNAME" direct >build/direct.jcl`.
+The deck initializes a temporary one-track dataset with IEBGENER,
+then accesses it through a BDAM DD. Keep the write case last because
+the steps share the dataset.
+
+Job 584 found that writing to a new uninitialized track failed with
+NO RECORD FOUND. It also rejected the [local extensions](direct/extensions)
+LASTLOC, MAXLOC and DELETEIMAGE as DIRECTFILE attributes. The external
+MAXLOC procedure is supported. Jobs 585 and 586 established that OPEN
+starts at location 1, LOCATE(0) selects the first physical record and
+MAXLOC returned 77 for this allocation. The local runner inserts
+`SETACCESS("BDAM")` and supplies the same four initialized records,
+padding the host file to 78 records. Local tests also check CP037 record
+replacement and rejection of writes past the allocation.
+
 ## Sequential files
 
 Run `make sequential` to replay the [20 Release 12 cases](sequential/release12.txt)

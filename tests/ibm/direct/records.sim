@@ -1,0 +1,11 @@
+begin
+  external assembly integer procedure maxloc;
+  ref(directfile) f;
+  f :- new directfile("DB"); f.open(blanks(80));
+  outint(f.location,3); outint(f.pos,3); outint(maxloc(f),6);
+  if f.endfile then outtext("E"); outimage;
+  f.inimage; outtext(f.image.sub(1,5)); outint(f.location,3);
+  f.locate(2); f.inimage; outtext(f.image.sub(1,5)); outimage;
+  f.close; outint(f.location,3); outint(f.pos,3);
+  if f.endfile then outtext("E"); outimage
+end

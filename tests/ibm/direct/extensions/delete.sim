@@ -1,0 +1,6 @@
+begin
+  ref(directfile) f;
+  f :- new directfile("DB");
+  f.deleteimage;
+  outtext("OK"); outimage
+end

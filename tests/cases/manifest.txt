@@ -64,3 +64,6 @@ binary-037 0 ibm370 out/BIN
 binary-octets 0 ibm370 out/octets
 failed-open 0 native
 failed-open 0 ibm370
+bdam 0 native in/records out/records
+bdam 0 ibm370 in/records out/records
+bdam-limit 8 native in/records out/records

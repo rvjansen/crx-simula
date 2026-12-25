@@ -1,0 +1,5 @@
+begin
+  ref(directfile) f;
+  f :- new directfile("records"); f.setaccess("BDAM");
+  f.open(blanks(4)); f.locate(2); f.outtext("FAIL"); f.outimage
+end

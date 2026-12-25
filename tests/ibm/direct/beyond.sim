@@ -1,0 +1,8 @@
+begin
+  ref(directfile) f;
+  f :- new directfile("DB"); f.open(blanks(80));
+  f.locate(78); outint(f.location,3);
+  if f.endfile then outtext("E");
+  f.close;
+  outtext("OK"); outimage
+end

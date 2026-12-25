@@ -18,6 +18,23 @@ if [ "${2-}" = bits ]; then root=tests/enquiries; tag=BITS; fi
 if [ "${2-}" = files ]; then root=tests/enquiries/files; tag=FILES; fi
 if [ "${2-}" = printers ]; then root=tests/ibm/printers; tag=PRINTER; fi
 if [ "${2-}" = sequential ]; then root=tests/ibm/sequential; tag=SEQ; fi
+if [ "${2-}" = direct ]; then
+    root=tests/ibm/direct
+    tag=DIRECT
+    cat <<'EOF'
+//INIT     EXEC PGM=IEBGENER
+//SYSPRINT DD SYSOUT=A
+//SYSIN    DD DUMMY
+//SYSUT1   DD *
+ONE
+TWO
+THREE
+FOUR
+/*
+//SYSUT2   DD DSN=&&RECS,DISP=(NEW,PASS),UNIT=SYSDA,
+// SPACE=(TRK,(1)),DCB=(DSORG=PS,RECFM=F,LRECL=80,BLKSIZE=80)
+EOF
+fi
 manifest=$root/manifest.txt
 if [ "$tag" = SETTIME ]; then manifest=$root/settime.txt; fi
 if [ "$tag" = BITS ]; then manifest=$root/bits.txt; fi
@@ -40,6 +57,10 @@ while read -r key page rest; do
         echo '/*'
     else
         echo '//GO.SYSIN DD DUMMY'
+    fi
+    if [ "$tag" = DIRECT ] && [ "$rest" = DB ]; then
+        echo '//GO.DB DD DSN=&&RECS,DISP=(OLD,PASS),'
+        echo '// DCB=(DSORG=DA,RECFM=F,LRECL=80,BLKSIZE=80)'
     fi
     if [ "$tag" = PRINTER ] || { [ "$tag" = FILES ] && [ "$key" = pages ]; }; then
         echo '//GO.PR DD SYSOUT=A,DCB=(RECFM=FBA,LRECL=81,BLKSIZE=810)'
