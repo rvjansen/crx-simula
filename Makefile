@@ -1,6 +1,10 @@
 .PHONY: all test conformance differential jesimport ibmprobes
 all: build/simula.rxbin
 
+.PHONY: verify
+verify: test differential compat seven ibmprobes
+	diff -u tests/compat/current.tsv build/compatibility.tsv
+
 build/simula.rxbin: simula.crexx
 	mkdir -p build
 	rxc -o build/simula simula

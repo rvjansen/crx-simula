@@ -220,6 +220,12 @@ conformance: procedure expose work nl label
         reason = 'output'
         if result == upper(expected) then reason = 'case'
       end
+      /* Keep the documented Release 12 differences tied to their cases. */
+      known = ''
+      if wordpos(key,'virtual text-order') > 0 then known = 'IBM rejected'
+      if key = 'assignment' then known = 'IBM executed'
+      if wordpos(key,'text-identity empty links next') > 0 then known = 'case'
+      if reason \== known then call fail 'Changed IBM comparison for' key 'expected [' || known || '] got [' || reason || ']'
       if reason = '' then same = same+1
       else do
         differences = differences+1

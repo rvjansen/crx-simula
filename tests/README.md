@@ -8,6 +8,7 @@ and removes a private work directory. Install GNU coreutils for
 
 | Target | Coverage |
 | --- | --- |
+| `make verify` | Runs test, differential, compat, seven and ibmprobes, then compares the 110-source report with the checked-in baseline |
 | `make test` | Compiler smoke tests and diagnostics |
 | `make conformance` | 64 checks linked to Common Base Language topics |
 | `make differential` | Offline comparison with IBM Release 12 listings, including reported differences |

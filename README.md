@@ -154,6 +154,20 @@ show how the two behaviours were distinguished.
 
 ## Compatibility testing
 
+Run `make -j5 verify` for the local regression suite. It checks the
+compiler, runtime, arithmetic modes, separate compilation, storage,
+book examples and archived IBM comparisons. It also checks the
+[110-source report](tests/compat/current.tsv) against the recorded
+baseline. Use `make appendix` separately with the supplied guide deck.
+
+The nine groups below match **145 of 156** recorded outcomes. The
+eleven differences include four letter-case differences, three
+compile-time decisions, one nested switch, one NORMAL result and two
+readings of the same closed printer state. Both application simulations
+match separately. These results establish a regression baseline for
+the tested programs. They do not establish full language conformance
+or identical System/370 behaviour.
+
 `make differential` replays stored [IBM Release 12.00 results](tests/ibm/README.md)
 offline. It runs nine comparison groups and the two pet store simulations.
 
