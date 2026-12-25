@@ -6,6 +6,27 @@ and the native packaging driver uses Level L. The shell launcher creates
 and removes a private work directory. Install GNU coreutils for
 `timeout` or `gtimeout`. The Make targets run from the project root.
 
+## Test the distributable toolchain
+
+The [native workflow](../.github/workflows/native.yml) pins cREXX SDK
+archives from commit `227f77d70dd4e5400714bae68f41ade8345b358b`.
+The Linux asset is a rolling snapshot. When refreshing the SDK, update
+the asset IDs and SHA-256 values together and check the archive roots.
+Use the full SDK only on the build machine. For example, from the
+repository root on Apple Silicon, run
+
+```sh
+bash .github/scripts/native.sh /path/to/CREXX-sdk-macos-arm64 macos-arm64
+```
+
+The script builds the compiler, stages the base and forge packages in
+`build/dist/` and tests them in a directory with spaces in its name.
+It runs bytecode before adding forge, checks that failed builds preserve
+the previous output, then builds and runs a standalone executable.
+Both executions of `recursive.sim` must print `5040/7`.
+
+## Regression targets
+
 | Target | Coverage |
 | --- | --- |
 | `make verify` | Runs test, differential, compat, seven and ibmprobes, then compares the 110-source report with the checked-in baseline |

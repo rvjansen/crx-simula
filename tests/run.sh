@@ -12,6 +12,21 @@ check() {
 check examples/hello.sim 'Hello, World'
 check examples/factorial.sim '6! = 720'
 check examples/recursive.sim '5040/7'
+(
+    work=$(mktemp -d build/driver.XXXXXXXX)
+    trap 'rm -rf "$work"' EXIT
+    src="$work/input file.sim"
+    cp examples/recursive.sim "$src"
+    CC=missing-compiler ./simc --rxbin "$src"
+    rxvm "$work/input file.rxbin" >"$work/result"
+    cmp build/recursive.expected "$work/result"
+    ./simc --rxas "$src" "$work/saved.rxas"
+    cp "$work/saved.rxas" "$work/previous"
+    if ./simc --native --rxbin "$src" "$work/saved.rxas" 2>"$work/error"; then exit 1; fi
+    if CC=missing-compiler ./simc --native "$src" "$work/saved.rxas" 2>"$work/error"; then exit 1; fi
+    cmp "$work/previous" "$work/saved.rxas"
+    echo 'PASS driver output options and failed build preservation'
+)
 check examples/points.sim '8 5'
 check tests/mainframe.sim '240 1930
  2 -1 -2  1

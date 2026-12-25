@@ -18,16 +18,20 @@ jobs:
         include:
           - runner: ubuntu-24.04
             platform: linux-x64
-            sha256: 3a293348623d9aaef7299e5aaa0eb8904b98bc27e8726457100a4d6d515ae649
+            asset: 937430166
+            sha256: 8a42cf2c4ee39227315026c1a70762077b407bceed9de7f26b021a673204b1ee
           - runner: macos-15
             platform: macos-arm64
-            sha256: 2b865862f75c07ee94b0d84b77d58c39f5f418c0b24f88a86e1a612fe195fa43
+            asset: 937431549
+            sha256: 881b305db4230e77e95ebcce1e707220b361c2f84d1d9749998f38fcce081590
           - runner: macos-15-intel
             platform: macos-x86_64
-            sha256: 653f98cd24a28720ef6c7d074649afd5306dbafb25eb8ce316a176856799d974
+            asset: 937431593
+            sha256: 7b62eb8355a08233391e86f84f6e22946587d7aea9cfce4016bebdbee067fbd1
           - runner: windows-2022
             platform: windows-x64
-            sha256: bb83bda9545c7506592a1d1c71d1f1110b6da65b7431255afd64722aaebab539
+            asset: 937431887
+            sha256: 5714366b80e7c081105a9f2d7ca59a51f9b700f6810eb5ce9ef3a2e919ce4951
     steps:
       - uses: actions/checkout@v7
       - name: Configure Visual C++ for the Windows SDK
@@ -35,18 +39,24 @@ jobs:
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+      # SDK commit 227f77d70dd4e5400714bae68f41ade8345b358b.
+      # Linux is a rolling release asset. Always verify even on cache hits.
+      - uses: actions/cache@v4
+        with:
+          path: sdk.zip
+          key: crexx-${{ matrix.sha256 }}
       - name: Fetch and verify cREXX
         shell: bash
         env:
-          CREXX_TARGET: ${{ matrix.platform }}
           SHA256: ${{ matrix.sha256 }}
-          VERSION: v1.0.0-beta.3
+          ASSET: ${{ matrix.asset }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -u
-          asset="CREXX-$VERSION-$CREXX_TARGET"
-          if [[ "$RUNNER_OS" == Windows ]]; then asset="$asset-signed"; fi
-          curl -fsSL --retry 3 -o sdk.zip \
-            "https://github.com/adesutherland/CREXX/releases/download/$VERSION/$asset.zip"
+          set -eu
+          if [[ ! -f sdk.zip ]]; then
+            gh api "repos/adesutherland/CREXX/releases/assets/$ASSET" \
+              -H "Accept: application/octet-stream" > sdk.zip
+          fi
           if [[ "$RUNNER_OS" == macOS ]]; then
             echo "$SHA256  sdk.zip" | shasum -a 256 -c -
           else
@@ -59,9 +69,17 @@ jobs:
           fi
       - name: Package compiler and run recursive Simula example
         shell: bash
-        run: bash .github/scripts/native.sh CREXX-${{ matrix.platform }} ${{ matrix.platform }}
+        run: |
+          sdk=CREXX-sdk-${{ matrix.platform }}
+          if [[ "$RUNNER_OS" == Linux ]]; then sdk=CREXX-linux-x64; fi
+          bash .github/scripts/native.sh "$sdk" ${{ matrix.platform }}
       - uses: actions/upload-artifact@v4
         with:
           name: crx-simula-${{ matrix.platform }}
           path: build/dist/crx-simula-${{ matrix.platform }}.*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crx-simula-forge-${{ matrix.platform }}
+          path: build/dist/crx-simula-forge-${{ matrix.platform }}.*
           if-no-files-found: error

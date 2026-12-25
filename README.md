@@ -10,18 +10,117 @@ reproduce the IBM output line for line.
 
 The scanner, recursive descent parser,
 type checks and RXAS generator live in [simula.crexx](simula.crexx)
-and compile with `options levelg`. The shell driver handles files and
+and compile with `options levelg`. The drivers handle files and
 optional card columns. Generated programs run on the cREXX VM.
 
 For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 [comparison results](#compatibility-testing) and [known limits](#compatibility-limits).
 
-## Build and run
+## Run the native compiler
 
-The tracked [simc](simc) is a POSIX shell script that runs compiler bytecode
-from `build/`. Extract native packages separately to avoid overwriting the
-script with the platform-specific executable of the same name.
+Download the base package to compile and run Simula programs without
+installing cREXX or a C compiler. It contains a native Simula compiler,
+a driver, the compact assembler `rxas-boot` and the `rxlean` bytecode
+runner. Add the matching **forge** package to build standalone executables.
 
+### Download for macOS, Windows or Linux
+
+Choose a successful [Native compiler run](https://github.com/rvjansen/crx-simula/actions/workflows/native.yml).
+Under **Artifacts**, select the base package for your machine.
+
+| Platform | Base package | Optional native linker |
+| --- | --- | --- |
+| macOS, Apple Silicon | `crx-simula-macos-arm64` | `crx-simula-forge-macos-arm64` |
+| macOS, Intel | `crx-simula-macos-x86_64` | `crx-simula-forge-macos-x86_64` |
+| Windows x64 | `crx-simula-windows-x64` | `crx-simula-forge-windows-x64` |
+| Linux x64 | `crx-simula-linux-x64` | `crx-simula-forge-linux-x64` |
+
+Unzip the download and extract the enclosed `.tar.gz` (macOS and Linux)
+or `.zip` (Windows) into a new folder. Keep the driver and its `bin`
+directory together. The builds are unsigned and macOS builds are
+unnotarized. The Linux package targets glibc 2.38 or newer.
+
+### Compile and run bytecode
+
+Save [hello.sim](examples/hello.sim) beside the driver and open a
+terminal in the extracted folder.
+
+```simula
+begin outtext("Hello, World"); outimage end
+```
+
+On **macOS or Linux**, run
+
+```sh
+./simc --rxbin hello.sim
+./rxlean hello.rxbin
+```
+
+On **Windows**, use Command Prompt or PowerShell.
+
+```bat
+.\simc.cmd --rxbin hello.sim
+.\rxlean.exe hello.rxbin
+```
+
+Both print `Hello, World`. Keep the small `.rxbin` file and a matching
+runner to run the program again.
+
+### Build a standalone executable
+
+Extract the forge add-on from the same workflow run so that `forge/`
+sits beside `bin/`. It contains `rxforge`, the LLVM backend and the
+lean runtime archive. The C toolchain is needed only at build time.
+
+| Platform | Requirements for `--native` |
+| --- | --- |
+| macOS | Xcode Command Line Tools (`xcode-select --install`) |
+| Linux x64 | A C compiler and linker, libc development files, OpenSSL 3, zlib, libtinfo 6 and libstdc++. On Ubuntu 24.04 install `build-essential libssl3t64 zlib1g libtinfo6 libstdc++6`. |
+| Windows x64 | Visual Studio Build Tools with Desktop development with C++ and the Windows SDK. Run from an x64 Developer Command Prompt with `cl.exe` on PATH. |
+
+On **macOS or Linux**, the driver uses `cc` on PATH. Set `CC` to a
+compiler executable such as `clang` to override it.
+
+```sh
+./simc --native hello.sim
+./hello
+```
+
+On **Windows**, run
+
+```bat
+.\simc.cmd --native hello.sim
+.\hello.exe
+```
+
+The executable runs without cREXX or the forge add-on. Normal platform
+runtime requirements still apply, including the Microsoft Visual C++
+x64 runtime on Windows.
+
+### Choose the output
+
+| Driver option | Default output for `hello.sim` |
+| --- | --- |
+| `--rxas` or no output option | `hello.rxas` assembly |
+| `--rxbin` | `hello.rxbin` bytecode |
+| `--native` | `hello` or `hello.exe` for the build platform |
+
+Give an optional output path after the source, for example
+`./simc --native --mode ibm370 hello.sim greeting`. The output option
+and arithmetic mode are independent. The driver uses temporary files
+and replaces the output only on success. Use `--module` and `--relink`
+separately from these output options.
+
+## Build and run with a cREXX installation
+
+Use the repository's driver scripts to build from source and run the
+compiler bytecode in `build/simula.rxbin`. For `--native`, use a recent
+cREXX SDK with `rxforge`, its LLVM plugin and the lean forge library
+on the same platform. The beta.3 release lacks these tools.
+
+### macOS and Linux shell driver
+
+Run the [shell driver](simc) from the repository root.
 Put `rxc`, `rxas` and `rxvm` on PATH with the matching cREXX standard
 library installed. Tested with cREXX 1.0.0-beta.3+local.g309f8b0562d8.
 
@@ -42,7 +141,13 @@ and bytecode. To invoke the compiler directly, run
 to standard output. The driver sends errors to standard error and
 preserves the previous assembly on a compilation failure.
 
-On Windows, run these commands from the repository root in Command Prompt
+### Windows driver script
+
+The [Windows driver](simc.cmd) runs the compiler bytecode through `rxvm`.
+It works without a POSIX shell or Make. In the native package the same
+driver invokes `bin\simc-core.exe` directly.
+
+Run these commands from the repository root in Command Prompt
 or PowerShell with the cREXX SDK on PATH. The first three commands build
 the compiler. Repeat the last three to compile and run a program.
 
@@ -59,30 +164,9 @@ The [Windows driver](simc.cmd) accepts the same options and optional output
 path as `./simc`. Only `--cards` requires Windows PowerShell for trimming
 source records to 72 bytes.
 
-## Native compiler downloads
-
-The [Native compiler workflow](.github/workflows/native.yml) builds on pushes,
-pull requests and manual runs. Download the artifact for Linux x64, Windows
-x64, macOS Apple Silicon or macOS Intel from the Actions run. Extract the
-artifact and its enclosed archive into a separate directory to avoid
-overwriting the repository's `simc` shell driver.
-
-The native executable embeds the cREXX runtime and writes RXAS to stdout.
-Run it from the extracted directory with a Simula source file, for example
-`./simc hello.sim > hello.rxas` on macOS or Linux, or
-`simc.exe hello.sim > hello.rxas` in Windows Command Prompt.
-Check the exit status before assembling. On error the redirected file
-contains a diagnostic. Use `rxas hello.rxas` and `rxvm hello.rxbin`
-from cREXX to assemble and run the generated program.
-
-Each job verifies the cREXX SDK archive against a pinned SHA-256 digest,
-builds the executable and checks the recursive example before uploading.
-The workflow does not sign, notarize or publish releases.
-
 ## Floating-point modes
 
-Choose arithmetic at compile time. Both the shell driver and packaged compiler
-accept these options before the source file.
+Choose arithmetic at compile time. Both drivers accept these options before the source file.
 
 | Option | Arithmetic | Rows for −3 STEP 0.2 UNTIL 2.4 |
 | --- | --- | --- |
@@ -133,7 +217,7 @@ sequence numbers. Extract the Simula source from JCL first.
 
 ## IBM Release 12 options
 
-The options are independent. Use the repository's shell driver to combine
+The options are independent. Use the driver to combine
 them for a card-format source file.
 
 ```sh
@@ -145,7 +229,7 @@ rxvm build/switch.rxbin
 
 | Option | Effect |
 |---|---|
-| `--cards` | Read the first 72 columns of each source line. This option belongs to the shell driver. |
+| `--cards` | Read the first 72 columns of each source line. Both drivers support this option. |
 | `--sysin-cards` | Give SYSIN an 80-column image, blank-padded records and the IBM end-of-input marker. |
 | `--ibm-scope` | Apply IBM prefix and remote-access restrictions (SIM505 and SIM531) and bind DETACH to the lexical class. |
 | `--ibm-labels` | Reproduce Release 12 fall-through when a bare switch element is passed to a default LABEL parameter. |
