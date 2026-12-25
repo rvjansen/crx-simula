@@ -36,9 +36,19 @@ assembler object or copy library is required.
 | 9 | ERROR | Declared library call prints ZYQ104 and a 16-character message, then exits with code 8. The default message is FORCED ERROR |
 | 10–12 | FILENAME, LINECNT, MAXLOC | Named file's trailing-blank-stripped name, print page length or record count of an open DIRECTFILE |
 | 13 | PARM | Reads successive fields from the user portion of an EXEC parameter string supplied via `SIMULA_PARM` |
-| 16 | GETID | Reads a letter followed by letters or digits from a text cursor or SYSIN. Skips leading blanks, leaves the delimiter unread and returns NOTEXT on failure |
+| 16 | GETID | Reads a letter followed by letters or digits from a text cursor, SYSIN, INFILE or DIRECTFILE. Skips leading blanks, leaves the delimiter unread and returns NOTEXT on failure |
 | 17 | MIN, MAX | One to 18 numeric arguments. An explicit declaration selects the result type. With no explicit type the result is real if any argument is real |
+| 18 | READINTO | Reads numeric and character variables or arrays from SYSIN. An open INFILE or DIRECTFILE selects the source for subsequent arguments |
+| 19 | WRITEOUT | Writes numbers, characters, text and arrays to SYSOUT. An open OUTFILE, PRINTFILE or DIRECTFILE selects the destination for subsequent arguments |
 | Addition 1 | SETCC | Terminates with an integer status from 0 to 4095. The host shell may expose only the low eight bits |
+
+READINTO and WRITEOUT accept up to 18 arguments including file references.
+Whole arrays are traversed with the first subscript varying fastest.
+WRITEOUT starts a new line and leaves the final image available for
+further output or OUTIMAGE. Integer fields use 12 columns, or 6 for SHORT
+INTEGER. REAL uses OUTREAL with 5 digits in 12 columns and LONG REAL
+uses 11 digits in 18 columns. Simple variables and whole arrays retain
+their declared widths. Expressions use their compiled type.
 
 For the guide's PARM example, run a compiled program with
 `SIMULA_PARM='A,B=5,C==3' rxvm program.rxbin`. Four calls yield
@@ -52,7 +62,7 @@ The runtime does not parse JCL or SIMULA runtime control options.
   days. CPUTIME inherits the host C library's clock semantics.
 - BITS would need a free-storage model and a forced collection. The
   implemented width enquiries describe IBM storage, regardless of VM size.
-- Binary GET/PUT, READINTO, WRITEOUT and general file arguments to GETID
+- Binary GET/PUT
   remain open. Use LINECNT without arguments for SYSOUT. Job 560 reported
   60 lines. Explicit SYSOUT arguments to LINECNT and FILENAME raised
   ZYQ077 on IBM. The compiler accepts LINECNT(SYSOUT) and rejects

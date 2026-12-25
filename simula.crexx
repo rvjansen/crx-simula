@@ -791,8 +791,8 @@ librarydecl: procedure = .string expose names slots tok
   arg localnames = .string
   entries = 'CLOCK TIMER CPUTIME TIMEOFDAY PARM GETID MAXINT MAXSHORT ERROR SETCC MIN MAX'
   entries = entries 'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH'
-  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR'
-  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFF'
+  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT'
+  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVV'
   implicit = tok = '%'
   t = 'V'
   call scan
@@ -919,10 +919,29 @@ libraryvalue: procedure = .string expose tok libraryused inputused
     end
     else do
       item = expression(1)
-      call checktype item,'S'
       cursor = reg(fresh('I'))
-      call emit 'attrlink' cursor || ',' || reg(item) || ',1'
-      call emit 'call2' r || ',getid(),' || reg(item) || ',' || cursor
+      if left(item,1) = 'R' then do
+        idtype = filetype(refclass(item))
+        if idtype <> 1 & idtype <> 6 then call fail 'GETID requires an input file'
+        idfile = reg(item)
+        call emit 'ichkrng' idfile || ',1,g4'
+        handle = filehandle(idfile,0)
+        done = fresh('L')
+        image = reg(fresh('S'))
+        empty = reg(fresh('B'))
+        call emit 'load' r || ',""'
+        call emit 'call1' empty || ',filelast(),' || idfile
+        call emit 'brt' done || ',' || empty
+        call emit 'attrgets' image || ',' || idfile || ',g44'
+        call emit 'attrlink' cursor || ',g45,' || idfile
+        call emit 'call2' r || ',getid(),' || image || ',' || cursor
+        call emit done || ':'
+      end
+      else do
+        call checktype item,'S'
+        call emit 'attrlink' cursor || ',' || reg(item) || ',1'
+        call emit 'call2' r || ',getid(),' || reg(item) || ',' || cursor
+      end
     end
     if explicit then call need ')'
   end
@@ -930,10 +949,206 @@ libraryvalue: procedure = .string expose tok libraryused inputused
   if left(result,1) = 'S' then call textframe result
   return result
 
+/* NCC S.56.0 sections 18 and 19. File arguments redirect subsequent
+   items in this call only. A bare array denotes every element. */
+freeio: procedure expose names slots tok kind idx ln tokenstart libraryused
+  arg writing = .boolean
+  obj = ''
+  if writing then do
+    call usefiles
+    obj = 'g52'
+  end
+  call need '('
+  n = 0
+  newline = writing
+  do forever
+    n = n+1
+    if n > 18 then call fail 'At most 18 free-format arguments'
+    simple = 0
+    posn = 0
+    if kind = 'ID' then posn = wordpos(tok,names)
+    binding = ''
+    if posn > 0 then binding = word(slots,posn)
+    whole = 0
+    size = ''
+    if binding <> '' then do
+      /* Look ahead without consuming a subscripted expression. */
+      oldtok = tok
+      oldkind = kind
+      oldidx = idx
+      oldln = ln
+      oldstart = tokenstart
+      call scan
+      if tok = ',' | tok = ')' then do
+        simple = 1
+        whole = left(binding,1) = 'A'
+        m = wordpos('#width' || binding,names)
+        if m > 0 then size = word(slots,m)
+      end
+      tok = oldtok
+      kind = oldkind
+      idx = oldidx
+      ln = oldln
+      tokenstart = oldstart
+    end
+    if (simple & left(binding,1) = 'R') | (kind = 'ID' & (tok = 'SYSIN' | tok = 'SYSOUT')) then do
+      if tok = 'SYSIN' & writing = 0 then do
+        call scan
+        obj = ''
+      end
+      else if tok = 'SYSOUT' & writing then do
+        call scan
+        obj = 'g52'
+      end
+      else do
+        file = lookup()
+        call checktype file,'R'
+        ft = filetype(refclass(file))
+        if writing then do
+          if ft <> 2 & ft <> 5 & ft <> 6 then call fail 'Expected output file'
+        end
+        else if ft <> 1 & ft <> 6 then call fail 'Expected input file'
+        obj = reg(fresh('R'))
+        call emit 'copy' obj || ',' || reg(file)
+        call emit 'ichkrng' obj || ',1,g4'
+        handle = filehandle(obj,0)
+      end
+      newline = writing
+    end
+    else do
+      if newline then do
+        cursor = reg(fresh('I'))
+        ready = fresh('L')
+        call emit 'attrgeti' cursor || ',' || obj || ',g45'
+        call emit 'brf' ready || ',' || cursor
+        call fileoutput obj,'OUTIMAGE'
+        call emit ready || ':'
+        newline = 0
+      end
+      if whole then do
+        arr = lookup()
+        call freearray arr,obj,writing,size
+      end
+      else do
+        if writing then item = expression(1)
+        else item = inputcell()
+        call freeitem item,obj,writing,size
+      end
+    end
+    if tok <> ',' then leave
+    call scan
+  end
+  call need ')'
+  return
+
+inputcell: procedure = .string
+  item = lookup()
+  if left(item,1) = 'N' then return evaluateactual(item,1)
+  owner = ''
+  if left(item,1) = 'Z' then do
+    owner = substr(item,2,pos('#',item)-2)
+    item = substr(item,pos('#',item)+1)
+  end
+  if left(item,1) = 'A' then do
+    if owner <> '' then item = fieldarray(owner,item)
+    owner = subscript(item)
+    item = substr(item,2)
+  end
+  if owner = '' then return item
+  cell = fresh(left(item,1))
+  call emit 'attrlink' reg(cell) || ',' || reg(item) || ',' || owner
+  return cell
+
+freearray: procedure expose libraryused
+  arg arr = .string, obj = .string, writing = .boolean, size = .string
+  if wordpos('#FREEARRAY',libraryused) = 0 then libraryused = libraryused '#FREEARRAY'
+  base = reg(substr(arr,2))
+  i = reg(fresh('I'))
+  total = reg(fresh('I'))
+  off = reg(fresh('I'))
+  cell = fresh(substr(arr,2,1))
+  repeatat = fresh('L')
+  call emit 'getattrs' total || ',' || base
+  call emit 'attrgeti' off || ',1,' || base
+  call emit 'imult' off || ',' || off || ',2'
+  call emit 'isub' total || ',' || total || ',' || off
+  call emit 'isub' total || ',' || total || ',1'
+  call emit 'load' i || ',0'
+  call emit repeatat || ':'
+  call emit 'call2' off || ',freeoffset(),' || base || ',' || i
+  call emit 'attrlink' reg(cell) || ',' || base || ',' || off
+  if writing & left(cell,1) = 'S' then call textrefresh cell
+  call freeitem cell,obj,writing,size
+  call emit 'iadd' i || ',' || i || ',1'
+  call emit 'ilt' off || ',' || i || ',' || total
+  call emit 'brt' repeatat || ',' || off
+  return
+
+freeitem: procedure expose inputused
+  arg item = .string, obj = .string, writing = .boolean, size = .string
+  t = left(item,1)
+  if pos(t,'IFQC') = 0 & (writing = 0 | t <> 'S') then call fail 'Invalid free-format argument'
+  r = reg(item)
+  tmp = reg(fresh('I'))
+  if writing then do
+    buf = r
+    if t <> 'C' & t <> 'S' then do
+      width = reg(fresh('I'))
+      precision = fresh('I')
+      fn = 'OUTINT'
+      w = 12
+      if size = 'SHORT' then w = 6
+      if realtype(t) then do
+        fn = 'OUTREAL'
+        digits = 5
+        if t = 'Q' | size = 'LONG' then do
+          digits = 11
+          w = 18
+        end
+        call emit 'load' reg(precision) || ',' || digits
+      end
+      call emit 'load' width || ',' || w
+      buf = renderfield(fn,item,'',width,precision)
+      call emit 'call2' tmp || ',fitfield(),' || obj || ',' || buf
+    end
+    call emit 'call2' tmp || ',putimage(),' || obj || ',' || buf
+    return
+  end
+  inputused = 1
+  if t = 'C' then do
+    if obj = '' then call emit 'call' r || ',syschar()'
+    else call emit 'call1' r || ',filechar(),' || obj
+    return
+  end
+  image = .string
+  cursor = .string
+  if obj = '' then do
+    call emit 'call' tmp || ',lastitem()'
+    image = 'g6'
+    cursor = 'g7'
+  end
+  else do
+    call emit 'call1' tmp || ',filelast(),' || obj
+    image = reg(fresh('S'))
+    cursor = reg(fresh('I'))
+    call emit 'attrgets' image || ',' || obj || ',g44'
+    call emit 'attrlink' cursor || ',g45,' || obj
+  end
+  call emit 'ichkrng' tmp || ',0,0'
+  reader = 'inint'
+  if realtype(t) then reader = 'inreal'
+  call emit 'call2' r || ',' || reader || '(),' || image || ',' || cursor
+  if realtype(t) then roundeditem = realresult(item)
+  return
+
 librarystmt: procedure expose tok
   fn = tok
   entry = lookup()
   if entry <> 'XV' then call fail 'Expected external procedure without result'
+  if fn = 'READINTO' | fn = 'WRITEOUT' then do
+    call freeio (fn = 'WRITEOUT')
+    return
+  end
   x = ''
   if tok = '(' then do
     call scan
@@ -1103,6 +1318,7 @@ block: procedure expose localroots names slots tok kind idx ln tokenstart unit e
       call need ';'
       iterate
     end
+    declaredsize = tok
     if tok = 'PROCEDURE' then typ = 'V'
     else if tok = 'SHORT' then do
       call scan
@@ -1190,6 +1406,10 @@ block: procedure expose localroots names slots tok kind idx ln tokenstart unit e
         slots = 'D' || slots
       end
       names = declared names
+      if declaredsize = 'SHORT' | declaredsize = 'LONG' then do
+        names = '#width' || word(slots,1) names
+        slots = declaredsize slots
+      end
       if tok <> ',' then leave
       call scan
     end
@@ -1862,7 +2082,6 @@ fileoutput: procedure
 
 formatfield: procedure = .string expose realused backend
   arg fn = .string, x = .string, target = .string
-  buf = reg(fresh('S'))
   width = ''
   precision = ''
   if fn <> 'OUTINT' then do
@@ -1880,6 +2099,11 @@ formatfield: procedure = .string expose realused backend
     width = reg(fresh('I'))
     call emit 'strlen' width || ',' || target
   end
+  return renderfield(fn,x,target,width,precision)
+
+renderfield: procedure = .string expose realused backend
+  arg fn = .string, x = .string, target = .string, width = .string, precision = .string
+  buf = reg(fresh('S'))
   if fn = 'OUTINT' | fn = 'OUTFRAC' then do
     if realtype(left(x,1)) then x = rounded(x)
     call checktype x,'I'
@@ -6110,6 +6334,30 @@ fieldarray: procedure = .string
   return 'A' || arr
 
 libraryruntime: procedure expose libraryused
+  /* Decode a first-subscript-fast ordinal into the VM's row-major slot. */
+  if wordpos('#FREEARRAY',libraryused) > 0 then do
+    say 'freeoffset() .locals=10'
+    say ' attrgeti r1,1,a1'
+    say ' imult r1,r1,2'
+    say ' load r2,2'
+    say ' copy r3,a2'
+    say ' load r4,0'
+    say 'freeaxis:'
+    say ' attrgeti r5,r2,a1'
+    say ' iadd r2,r2,1'
+    say ' attrgeti r6,r2,a1'
+    say ' isub r6,r6,r5'
+    say ' iadd r6,r6,1'
+    say ' imod r7,r3,r6'
+    say ' idiv r3,r3,r6'
+    say ' imult r4,r4,r6'
+    say ' iadd r4,r4,r7'
+    say ' iadd r2,r2,1'
+    say ' ilte r8,r2,r1'
+    say ' brt freeaxis,r8'
+    say ' iadd r4,r4,r2'
+    say ' ret r4'
+  end
   if wordpos('GETID',libraryused) > 0 then do
     say 'getid() .locals=7'
     say ' load r1,""'

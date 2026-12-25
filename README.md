@@ -327,7 +327,8 @@ client when upgrading an imported member from P1 to P2.
 
 Use `EXTERNAL ASSEMBLY` declarations or a `%COPY OSSIMULA` card to enable
 the [supported NCC library procedures](doc/external-procedures.md).
-The implementation includes timing, identifier scanning, job parameters,
+The implementation includes timing, identifier scanning, free-format
+input and output (`READINTO` and `WRITEOUT`), job parameters,
 DATE, numeric limits, IBM storage widths, file enquiries, extrema and
 program termination. Run `make enquiries` to check the library routines.
 

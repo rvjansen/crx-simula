@@ -211,3 +211,11 @@
 @printer-asa
 |6045232|
 ||
+@input/freeio
+|42|
+||
+@freeio
+|Name9:23|
+|X1|
+|n=          42!  2.5000E+00|
+||

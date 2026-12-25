@@ -1,0 +1,23 @@
+begin
+  external assembly procedure readinto, writeout;
+  external assembly text procedure getid;
+  ref(infile) f;
+  ref(outfile) g;
+  ref(directfile) d;
+  integer array a(-1:0,3:5);
+  integer n;
+  short integer k;
+  character c;
+  real x;
+  f :- new infile("data"); f.open(blanks(40));
+  g :- new outfile("result"); g.open(blanks(80));
+  d :- new directfile("records"); d.open(blanks(20));
+  outtext(getid(f)); outchar(f.inchar);
+  readinto(f,a,x,c,k,sysin,n);
+  outint(a(0,3),1); outint(a(-1,4),1); outimage;
+  writeout(g,a); writeout(g,"abc",c,k); g.close;
+  writeout(d,"  X1 ",n); d.outimage; d.locate(1); d.inimage;
+  outtext(getid(d)); readinto(d,n);
+  writeout("n=",n,c,x); outimage;
+  d.close; f.close
+end
