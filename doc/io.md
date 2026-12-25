@@ -132,12 +132,28 @@ publisher's text-copy example.
 
 ## Printer controls
 
-PRINTFILE supports LINE, PAGE, SPACING(0..3), LINESPERPAGE and EJECT.
-Named printers start with 66 lines per page. Host output uses carriage
-returns, newlines and form feeds. ASA mode prefixes records with
-`+`, blank, `0` or `-` according to spacing, or `1` at a new page.
-Arbitrary vertical channel positioning and physical printer behavior
-are approximate.
+The [Common Base Language specification](91ni00345.pdf), PDF pages
+103–106, defines LINE as the next line to print. LINE is zero while
+closed. OPEN starts at page 1, line 1. OUTIMAGE advances LINE by the
+spacing, so LINE can exceed the page length. In that case the next
+OUTIMAGE starts a new page before printing.
+
+Named printers default to 66 lines per page and SYSOUT to 60.
+LINESPERPAGE(0) restores the default. SPACING accepts zero through
+the current page length. Zero overprints the current line. Both settings
+can be supplied before OPEN. CLOSE prints the pending image if POS differs
+from 1 and resets the spacing to 1 and the page length to its default.
+
+EJECT(n) positions to a later line on the current page or to the same
+or an earlier line on the next page. A target past the page length
+means EJECT(1). A nonpositive target raises a runtime error.
+
+Host output uses carriage returns, newlines and form feeds. ASA mode
+supports spacing 0 through 3, represented by `+`, blank, `0` or `-`.
+It uses `1` at the top of a new page. Arbitrary vertical channels and
+physical positioning remain approximate. The [pagination](../tests/cases/pagination.sim)
+and [ASA](../tests/cases/printer-asa.sim) tests check both the logical
+positions and emitted bytes.
 
 ## Direct files
 

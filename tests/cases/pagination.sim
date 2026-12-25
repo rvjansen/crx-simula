@@ -1,0 +1,23 @@
+begin
+  external assembly integer procedure linecnt;
+  ref(printfile) p;
+  integer n;
+  p :- new printfile("printer");
+  outint(p.line,1);
+  p.open(blanks(8));
+  p.linesperpage(2);
+  p.outtext("A"); p.outimage;
+  p.outtext("B"); p.outimage;
+  outint(p.page,1); outint(p.line,1);
+  p.outtext("C"); p.outimage;
+  outint(p.page,1); outint(p.line,1);
+  n := 9; p.eject(n);
+  outint(n,1); outint(p.page,1); outint(p.line,1);
+  p.linesperpage(0); outint(linecnt(p),2);
+  p.spacing(4); p.outtext("D"); p.outimage;
+  outint(p.line,1);
+  p.spacing(0); p.outtext("E"); p.outimage;
+  outint(p.line,1);
+  p.outtext("F"); p.close;
+  outint(p.line,1); outimage
+end

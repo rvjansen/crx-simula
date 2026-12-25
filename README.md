@@ -292,6 +292,8 @@ archive and tests 20 programs using two class libraries. Try
   image. For programs expecting physical line lengths and EOF lookahead,
   see [the sequential input loop and SIMULA_HOST_LINES](doc/io.md#sequential-files).
   DIRECTFILE accepts LASTITEM, ININT, INREAL and INFRAC.
+  [PRINTFILE](doc/io.md#printer-controls) supports page length, spacing,
+  overprinting, explicit ejection and automatic page breaks.
   SETACCESS selects fixed or variable records, CP037 and ASA controls.
   File objects require a newer assembler than the pinned beta.3 SDK.
 

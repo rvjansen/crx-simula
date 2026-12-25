@@ -3410,7 +3410,10 @@ newobject: procedure = .string expose tok system names gcclasses transfers
     call usefiles
     call fileattrs
     call emit 'attrseti g61,g4,' || filetype(cls)
-    if filetype(cls) = 5 then call emit 'attrseti g57,g4,66'
+    if filetype(cls) = 5 then do
+      call emit 'attrseti g54,g4,0'
+      call emit 'attrseti g57,g4,66'
+    end
   end
   /* A function in the first actual can collect before later fields
      have been assigned. Make the entire instance traceable first. */
@@ -6370,9 +6373,13 @@ filevalue: procedure = .string expose inputused
     call accessoption obj,r
     return x
   end
+  if ft = 5 & attr = 'LINE' then do
+    call emit 'attrgeti' r || ',' || obj || ',g54'
+    return 'I' || substr(x,2)
+  end
   h = filehandle(obj,0)
-  if ft = 5 & (attr = 'LINE' | attr = 'PAGE') then do
-    call emit 'attrgeti' r || ',' || obj || ',g' || (53+wordpos(attr,'LINE PAGE'))
+  if ft = 5 & attr = 'PAGE' then do
+    call emit 'attrgeti' r || ',' || obj || ',g55'
     return 'I' || substr(x,2)
   end
   if attr = 'ENDFILE' then do
@@ -6455,7 +6462,9 @@ filestatement: procedure expose tok
     call emit 'ichkrng' tmp || ',1,1'
     return
   end
-  h = filehandle(obj,attr = 'OPEN')
+  /* A printer can be configured before opening. EJECT needs an open file. */
+  h = .string
+  if ft <> 5 | wordpos(attr,'LINESPERPAGE SPACING') = 0 then h = filehandle(obj,attr = 'OPEN')
   if attr = 'OPEN' then do
     if ft <= 2 | ft = 5 | ft = 6 then do
       call need '('
@@ -6546,12 +6555,28 @@ filestatement: procedure expose tok
     call checktype setting,'I'
     call need ')'
     if attr = 'SPACING' then do
+      call emit 'attrgeti' tmp || ',' || obj || ',g57'
+      call emit 'ichkrng' reg(setting) || ',0,' || tmp
+      /* One ASA control character encodes at most triple spacing. */
+      plain = fresh('L')
+      call emit 'attrgeti' tmp || ',' || obj || ',g67'
+      call emit 'brf' plain || ',' || tmp
       call emit 'ichkrng' reg(setting) || ',0,3'
+      call emit plain || ':'
       call emit 'attrseti g56,' || obj || ',' || reg(setting)
     end
     else if attr = 'LINESPERPAGE' then do
-      call emit 'ichkrng' reg(setting) || ',1,32767'
-      call emit 'attrseti g57,' || obj || ',' || reg(setting)
+      call emit 'ichkrng' reg(setting) || ',0,32767'
+      configured = fresh('L')
+      call emit 'copy' tmp || ',' || reg(setting)
+      call emit 'brt' configured || ',' || tmp
+      named = reg(fresh('B'))
+      call emit 'ine' named || ',' || obj || ',g52'
+      call emit 'load' tmp || ',66'
+      call emit 'brt' configured || ',' || named
+      call emit 'load' tmp || ',60'
+      call emit configured || ':'
+      call emit 'attrseti g57,' || obj || ',' || tmp
     end
     else call emit 'call2' tmp || ',ejectline(),' || obj || ',' || reg(setting)
     return
@@ -6566,6 +6591,11 @@ filestatement: procedure expose tok
     if success <> '' then call emit 'ieq' success || ',' || tmp || ',0'
     else call emit 'ichkrng' tmp || ',0,0'
     call emit 'attrseti g41,' || obj || ',0'
+    if ft = 5 then do
+      call emit 'attrseti g54,' || obj || ',0'
+      call emit 'attrseti g56,' || obj || ',1'
+      call emit 'attrseti g57,' || obj || ',66'
+    end
     return
   end
   if attr = 'INIMAGE' & ft = 1 then do
@@ -6608,6 +6638,8 @@ filestatement: procedure expose tok
       return
     end
     call emit 'call2' tmp || ',writeoctet(),' || h || ',' || reg(val)
+    call emit 'ferror' tmp || ',' || h
+    call emit 'ichkrng' tmp || ',0,0'
     return
   end
   call fail 'Unsupported file operation' attr
@@ -7196,8 +7228,13 @@ ioruntime: procedure expose libraryused
   say ' ret'
   if files then do
     say 'closeimage() .locals=5'
+    say ' attrgeti r1,a1,g61'
+    say ' ieq r1,r1,5'
+    say ' attrgeti r2,a1,g45'
+    say ' brt closepending,r1'
     say ' attrgets r1,a1,g44'
     say ' strlen r2,r1'
+    say 'closepending:'
     say ' ieq r2,r2,0'
     say ' brt closedone,r2'
     say ' load r3,1'
@@ -7213,6 +7250,16 @@ ioruntime: procedure expose libraryused
     say ' call2 r2,directput(),a1,r1'
     say ' br sentline'
     say 'outputrecord:'
+    /* LINE is allowed to exceed the page length until the next print. */
+    say ' attrgeti r2,a1,g61'
+    say ' ine r2,r2,5'
+    say ' brt printready,r2'
+    say ' attrgeti r3,a1,g54'
+    say ' attrgeti r4,a1,g57'
+    say ' ilte r3,r3,r4'
+    say ' brt printready,r3'
+    say ' call1 r2,newpage(),a1'
+    say 'printready:'
     say ' attrgeti r2,a1,g58'
     say ' attrgeti r3,a1,g67'
     say ' or r2,r2,r3'
@@ -7248,11 +7295,8 @@ ioruntime: procedure expose libraryused
     say ' iadd r4,r4,r3'
     say ' attrgeti r5,a1,g57'
     say ' igt r6,r4,r5'
-    say ' brf printspace,r6'
-    say ' call1 r2,newpage(),a1'
-    say ' br sentline'
-    say 'printspace:'
     say ' attrseti g54,a1,r4'
+    say ' brt sentline,r6'
     say ' attrgeti r5,a1,g58'
     say ' attrgeti r6,a1,g67'
     say ' or r6,r6,r5'
@@ -7551,6 +7595,8 @@ ioruntime: procedure expose libraryused
   say 'writestream:'
   say ' attrgeti r2,a1,g41'
   say ' fwrite r2,a2'
+  say ' ferror r3,r2'
+  say ' ichkrng r3,0,0'
   say ' ret r1'
   say 'newpage() .locals=5'
   say ' attrgeti r2,a1,g67'
@@ -7569,9 +7615,15 @@ ioruntime: procedure expose libraryused
   say ' ret r3'
   say 'ejectline() .locals=7'
   say ' attrgeti r1,a1,g57'
-  say ' ichkrng a2,1,r1'
+  say ' igt r3,a2,0'
+  say ' ichkrng r3,1,1'
+  say ' copy r6,a2'
+  say ' ilte r3,r6,r1'
+  say ' brt ejecttarget,r3'
+  say ' load r6,1'
+  say 'ejecttarget:'
   say ' attrgeti r2,a1,g54'
-  say ' igt r3,a2,r2'
+  say ' igt r3,r6,r2'
   say ' brt ejectskip,r3'
   say ' call1 r3,newpage(),a1'
   say ' load r2,1'
@@ -7580,7 +7632,7 @@ ioruntime: procedure expose libraryused
   say ' brt ejectdone,r3'
   say ' attrgeti r3,a1,g58'
   say ' brt ejectdone,r3'
-  say ' igte r3,r2,a2'
+  say ' igte r3,r2,r6'
   say ' brt ejectdone,r3'
   say ' load r4,""'
   say ' load r0,10'
@@ -7589,8 +7641,8 @@ ioruntime: procedure expose libraryused
   say ' iadd r2,r2,1'
   say ' br ejectskip'
   say 'ejectdone:'
-  say ' attrseti g54,a1,r2'
-  say ' ret r2'
+  say ' attrseti g54,a1,r6'
+  say ' ret r6'
   /* The VM has no seek opcode. Keep direct text in a string and
      direct bytes in a binary register until a checkpoint or close. */
   say 'directbyte() .locals=6'
@@ -7987,6 +8039,8 @@ ioruntime: procedure expose libraryused
   say ' load r7,10'
   say ' call2 r8,writeoctet(),r1,r7'
   say 'recordwritten:'
+  say ' ferror r9,r1'
+  say ' ichkrng r9,0,0'
   say ' ret r8'
   return
 

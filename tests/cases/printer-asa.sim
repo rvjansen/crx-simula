@@ -1,0 +1,13 @@
+begin
+  external assembly integer procedure linecnt;
+  ref(printfile) p;
+  sysout.linesperpage(10); sysout.linesperpage(0);
+  outint(linecnt,2);
+  p :- new printfile("printer"); p.setaccess("ASA");
+  p.open(blanks(8)); p.linesperpage(4);
+  p.eject(4); outint(p.line,1);
+  p.outtext("A"); p.outimage; outint(p.line,1);
+  p.outtext("B"); p.outimage; outint(p.page,1);
+  p.eject(2); outint(p.page,1); outint(p.line,1);
+  p.close; outimage
+end

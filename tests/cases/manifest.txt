@@ -36,3 +36,8 @@ digits80 0 decimal --digits 80
 tiny 0 ibm370
 fields-short 0 ibm370
 fields-decimal 0 decimal
+pagination 0 native out/printer
+pagination 0 ibm370 out/printer
+printer-reset 0 native out/printer
+bad-spacing 8 native
+printer-asa 0 native out/printer

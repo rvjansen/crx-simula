@@ -1,0 +1,11 @@
+begin
+  external assembly integer procedure linecnt;
+  ref(printfile) p;
+  p :- new printfile("printer");
+  p.linesperpage(3); p.spacing(2); p.open(blanks(8));
+  outint(linecnt(p),1); p.outimage; outint(p.line,1); p.close;
+  p.open(blanks(8)); outint(linecnt(p),2);
+  p.outtext("X"); p.outimage; outint(p.line,1);
+  p.outtext("omit"); p.setpos(1); p.close;
+  outint(p.line,1); outimage
+end
