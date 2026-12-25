@@ -482,7 +482,11 @@ seven: procedure expose testroot nl work
 
 checkcopy: procedure expose work
   arg key = .string
-  call equal execute('',0),''
+  if key = 'copytextfile' then do
+    call must 'cd' work '&& SIMULA_HOST_LINES=1 timeout 30 rxvm program.rxbin < /dev/null >output'
+    call equal readfile(work || '/output'),''
+  end
+  else call equal execute('',0),''
   path = work || '/' || key
   call must 'cmp' path || '.sim' path || '.bak'
   return

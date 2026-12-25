@@ -288,6 +288,10 @@ archive and tests 20 programs using two class libraries. Try
 - Sequential, printer, byte and direct files use host paths. Sequential
   output OPEN truncates existing files. Modified direct files are rewritten
   on CHECKPOINT, CLOSE or normal termination.
+  INFILE blank-fills short records and sets ENDFILE on reading the EOF
+  image. For programs expecting physical line lengths and EOF lookahead,
+  see [the sequential input loop and SIMULA_HOST_LINES](doc/io.md#sequential-files).
+  DIRECTFILE accepts LASTITEM, ININT, INREAL and INFRAC.
   SETACCESS selects fixed or variable records, CP037 and ASA controls.
   File objects require a newer assembler than the pinned beta.3 SDK.
 

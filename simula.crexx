@@ -244,7 +244,8 @@ compile: procedure expose gcobjects looplimit localroots pollreg syscards canesc
     /* g52 holds SYSOUT. File attributes indexed by object number:
        g44 image, g45 zero-based position, g53 capacity, g54..57 printer
        counters, g58 record format, g59 location, g60 direct data,
-       g61 kind, g62 EOF marker, g66 CP037, g67 ASA, g68 dirty, g69 lastloc.
+       g61 kind, g62 EOF marker, g66 CP037, g67 ASA, g68 direct dirty
+       or INFILE host-line mode, g69 lastloc.
        g70 is edit overflow status, g71/g72 the LOWTEN symbol/code point. */
     call emit 'iadd g4,g4,1'
     call emit 'copy g52,g4'
@@ -3944,6 +3945,7 @@ readitem: procedure = .string expose tok inputused
   item = fresh('B')
   call emit 'call' reg(item) || ',lastitem()'
   if fn = 'LASTITEM' then return item
+  call emit 'ichkrng' reg(item) || ',0,0'
   if fn = 'INREAL' then do
     realitem = fresh('F')
     call emit 'call2' reg(realitem) || ',inreal(),g6,g7'
@@ -4073,6 +4075,7 @@ inputruntime: procedure expose syscards cardimage
   say ' iadd g7,g7,1'
   say ' ret r2'
   say 'nextimage() .locals=5'
+  say ' ichkrng g3,0,0'
   say ' ieq r1,g1,0'
   say ' brf readrecord,r1'
   say ' load r2,"stdin"'
@@ -4084,6 +4087,8 @@ inputruntime: procedure expose syscards cardimage
   say ' load g8,0'
   say 'readpoint:'
   say ' freadcdpt r1,g1'
+  say ' ferror r2,g1'
+  say ' ichkrng r2,0,0'
   say ' feof r2,g1'
   say ' brt endinput,r2'
   say ' ieq r2,r1,10'
@@ -6336,6 +6341,9 @@ lookahead: procedure
     call emit 'call2' ch || ',firstpoint(),' || obj || ',' || h
     call emit 'feof' eof || ',' || h
   end
+  readerr = reg(fresh('I'))
+  call emit 'ferror' readerr || ',' || h
+  call emit 'ichkrng' readerr || ',0,0'
   call emit 'attrseti g42,' || obj || ',' || ch
   call emit 'attrseti g43,' || obj || ',' || eof
   return
@@ -6368,7 +6376,17 @@ filevalue: procedure = .string expose inputused
     return 'I' || substr(x,2)
   end
   if attr = 'ENDFILE' then do
+    /* Sequential lookahead may already be at EOF while the last
+       record is still current. Only the marker sets logical EOF. */
     call emit 'attrgeti' r || ',' || obj || ',g43'
+    if ft = 1 then do
+      host = reg(fresh('B'))
+      ready = fresh('L')
+      call emit 'attrgeti' host || ',' || obj || ',g68'
+      call emit 'brt' ready || ',' || host
+      call emit 'attrgeti' r || ',' || obj || ',g62'
+      call emit ready || ':'
+    end
     return x
   end
   if attr = 'INTEXT' & (ft = 1 | ft = 6) then return readtext(obj)
@@ -6401,7 +6419,7 @@ filevalue: procedure = .string expose inputused
   end
   if ft = 3 | ft = 4 then call fail 'Unsupported byte file attribute' attr
   if wordpos(attr,'IMAGE POS LENGTH MORE') > 0 then return imagequery(obj,attr)
-  if ft <> 1 then call fail 'Unsupported file attribute' attr
+  if ft <> 1 & ft <> 6 then call fail 'Unsupported file attribute' attr
   if attr = 'INCHAR' then do
     call emit 'call1' r || ',filechar(),' || obj
     return 'C' || substr(x,2)
@@ -6409,6 +6427,7 @@ filevalue: procedure = .string expose inputused
   if wordpos(attr,'LASTITEM ININT INREAL INFRAC') = 0 then call fail 'Unsupported file attribute' attr
   call emit 'call1' r || ',filelast(),' || obj
   if attr = 'LASTITEM' then return x
+  call emit 'ichkrng' r || ',0,0'
   inputused = 1
   image = reg(fresh('S'))
   cursor = reg(fresh('I'))
@@ -6471,6 +6490,21 @@ filestatement: procedure expose tok
     call emit 'attrseti g54,' || obj || ',1'
     call emit 'attrseti g55,' || obj || ',1'
     call emit 'attrseti g62,' || obj || ',0'
+    if ft = 1 then do
+      /* Host-line programs copy the actual characters, including
+         significant trailing blanks, and test EOF before INIMAGE. */
+      mode = reg(fresh('I'))
+      call emit 'getenv' tmp || ',"SIMULA_HOST_LINES"'
+      call emit 'seq' tmp || ',' || tmp || ',"1"'
+      call emit 'attrgeti' mode || ',' || obj || ',g58'
+      call emit 'ieq' mode || ',' || mode || ',0'
+      call emit 'and' tmp || ',' || tmp || ',' || mode
+      call emit 'attrseti g68,' || obj || ',' || tmp
+      call emit 'call1' tmp || ',ioimage(),' || obj
+      call emit 'attrsets g44,' || obj || ',' || tmp
+      call emit 'attrgeti' tmp || ',' || obj || ',g53'
+      call emit 'attrseti g45,' || obj || ',' || tmp
+    end
     if ft = 1 | ft = 3 then call lookahead obj,ft,h
     call emit opened || ':'
     return
@@ -6484,6 +6518,7 @@ filestatement: procedure expose tok
     call emit 'idiv' tmp || ',16777216,' || tmp
     call emit 'ichkrng' reg(loc) || ',1,' || tmp
     call emit 'attrseti g59,' || obj || ',' || reg(loc)
+    call emit 'attrseti g62,' || obj || ',0'
     call emit 'attrgeti' tmp || ',' || obj || ',g69'
     call emit 'igt' tmp || ',' || reg(loc) || ',' || tmp
     call emit 'attrseti g43,' || obj || ',' || tmp
@@ -7389,6 +7424,8 @@ ioruntime: procedure expose libraryused
      record. g62 distinguishes an explicitly requested EOF image. */
   if files then do
     say 'fileread() .locals=11'
+    say ' attrgeti r8,a1,g62'
+    say ' ichkrng r8,0,0'
     say ' attrgeti r1,a1,g41'
     say ' attrgeti r2,a1,g43'
     say ' attrgeti r3,a1,g42'
@@ -7410,6 +7447,8 @@ ioruntime: procedure expose libraryused
     say 'filereadnext:'
     say ' copy r5,r3'
     say ' freadcdpt r3,r1'
+    say ' ferror r8,r1'
+    say ' ichkrng r8,0,0'
     say ' feof r2,r1'
     say ' ieq r8,r5,10'
     say ' brt filereadend,r8'
@@ -7421,6 +7460,13 @@ ioruntime: procedure expose libraryused
     say 'filereadskip:'
     say ' brf filereadnext,r2'
     say 'filereadend:'
+    say ' attrgeti r8,a1,g68'
+    say ' brt filestored,r8'
+    say ' strlen r6,r4'
+    say ' isub r6,r7,r6'
+    say ' load r8,32'
+    say ' padstr r4,r8,r6'
+    say 'filestored:'
     say ' attrseti g42,a1,r3'
     say ' attrseti g43,a1,r2'
     say ' attrsets g44,a1,r4'
@@ -7436,8 +7482,12 @@ ioruntime: procedure expose libraryused
     say 'filelastscan:'
     say ' ilt r4,r2,r3'
     say ' brt filelastpoint,r4'
-    say ' attrgeti r4,a1,g43'
-    say ' brt filelastend,r4'
+    say ' attrgeti r5,a1,g61'
+    say ' ieq r5,r5,6'
+    say ' brf filelastseq,r5'
+    say ' call1 r5,directget(),a1'
+    say ' br filelastline'
+    say 'filelastseq:'
     say ' call1 r5,fileread(),a1'
     say ' br filelastline'
     say 'filelastpoint:'
@@ -7457,7 +7507,7 @@ ioruntime: procedure expose libraryused
     say ' strlen r3,r1'
     say ' ilt r4,r2,r3'
     say ' brt filecharpoint,r4'
-    say ' attrgeti r4,a1,g43'
+    say ' attrgeti r4,a1,g62'
     say ' ichkrng r4,0,0'
     say 'filecharread:'
     say ' attrgeti r5,a1,g61'
@@ -7625,6 +7675,7 @@ ioruntime: procedure expose libraryused
   say ' idiv r7,r8,r6'
   say ' attrsets g60,a1,r4'
   say 'directready:'
+  say ' attrseti g62,a1,0'
   say ' attrseti g69,a1,r7'
   say ' attrseti g41,a1,-2'
   say ' ieq r5,r7,0'
@@ -7674,6 +7725,7 @@ ioruntime: procedure expose libraryused
   say ' attrgets r4,a1,g60'
   say ' igt r5,r1,r2'
   say ' attrseti g43,a1,r5'
+  say ' attrseti g62,a1,r5'
   say ' brt directpast,r5'
   say ' isub r6,r1,1'
   say ' imult r6,r6,r3'
@@ -7719,6 +7771,7 @@ ioruntime: procedure expose libraryused
   say 'directextend:'
   say ' attrseti g69,a1,r1'
   say 'directstore:'
+  say ' attrseti g62,a1,0'
   say ' attrsets g60,a1,r10'
   say ' attrseti g68,a1,1'
   say ' attrseti g43,a1,0'
@@ -7876,7 +7929,15 @@ ioruntime: procedure expose libraryused
   say ' isub r2,r2,1'
   say ' br recordbody'
   say 'recordnext:'
+  /* Variable records share the same blank-filled image as host lines. */
+  say ' attrgeti r2,a1,g53'
+  say ' strlen r3,r5'
+  say ' isub r2,r2,r3'
+  say ' load r3,32'
+  say ' padstr r5,r3,r2'
   say ' call1 r4,readoctet(),r1'
+  say ' ferror r6,r1'
+  say ' ichkrng r6,0,0'
   say ' feof r6,r1'
   say ' attrseti g42,a1,r4'
   say ' attrseti g43,a1,r6'

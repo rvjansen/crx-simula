@@ -14,6 +14,13 @@ checkpoint 0 ibm370 out/records out/octets
 direct-range 8 native
 closed-save 8 native
 records 0 native out/fixed out/variable out/asa
+eof 0 native in/data
+eof 0 ibm370 in/data
+direct-items 0 native
+direct-items 0 ibm370
+repeat-eof 8 native in/data
+repeat-sysin 8 native
+numeric-eof 8 native
 intext 0 native in/chars
 all-bytes 0 native in/bytes out/bytes
 bad-length 8 native in/badrecord

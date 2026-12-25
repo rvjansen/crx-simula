@@ -24,7 +24,13 @@ open its own source. It writes a .bak file there.
 
 ```sh
 (cd build/seven/copybinfile && rxvm copybinfile.rxbin)
+(cd build/seven/copytextfile && SIMULA_HOST_LINES=1 rxvm copytextfile.rxbin)
 ```
+
+The original text-copy example tests ENDFILE before INIMAGE and copies
+characters until MORE becomes false. The test runner sets
+`SIMULA_HOST_LINES=1` for this example to preserve the input line lengths
+and trailing blanks. See [sequential input](../../doc/io.md#sequential-files).
 
 ## Coverage
 

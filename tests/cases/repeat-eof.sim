@@ -1,0 +1,5 @@
+begin
+  ref(infile) f;
+  f :- new infile("data"); f.open(blanks(3));
+  f.inimage; f.inimage; f.inimage
+end

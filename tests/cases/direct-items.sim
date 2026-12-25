@@ -1,0 +1,13 @@
+begin
+  ref(directfile) f;
+  f :- new directfile("records"); f.open(blanks(12));
+  f.locate(2); f.outtext("12 2.5"); f.outimage;
+  f.outtext("1.23"); f.outimage;
+  f.locate(1);
+  while not f.lastitem do begin
+    outint(f.inint,2); outfix(f.inreal,1,4); outint(f.infrac,3)
+  end;
+  if f.endfile then outtext("E");
+  f.locate(2); f.inimage; outint(f.inint,2);
+  f.close; outimage
+end

@@ -1,0 +1,19 @@
+begin
+  ref(infile) f;
+  f :- new infile("data");
+  f.open(blanks(4));
+  if f.endfile or f.more then outtext("bad");
+  outint(f.pos,1);
+  f.inimage;
+  if f.endfile then outtext("early");
+  outtext(f.intext(4));
+  if f.more then outtext("extra");
+  f.inimage;
+  if f.endfile then outtext(f.image);
+  if f.lastitem then outtext("E");
+  f.close;
+  f.open(blanks(4));
+  outint(f.inint,2);
+  if f.lastitem and f.endfile then outtext("L");
+  f.close; outimage
+end

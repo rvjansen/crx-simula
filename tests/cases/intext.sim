@@ -1,5 +1,5 @@
 begin ref(infile) f;
   outtext(intext(0)); outtext(sysin.intext(3)); outchar(inchar); outimage;
   f:-new infile("chars"); f.open(blanks(5));
-  outtext(f.intext(4)); outchar(f.inchar); outimage; f.close
+  outtext(f.intext(7)); outchar(f.inchar); outimage; f.close
 end

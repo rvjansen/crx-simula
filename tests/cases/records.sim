@@ -3,11 +3,11 @@ begin ref(infile) f; ref(outfile) g; ref(printfile) p;
   g.open(blanks(5)); g.outtext("aZ9"); g.outimage; g.outtext("01234");
   g.outimage; g.close;
   f:-new infile("fixed"); f.setaccess("CP037"); f.open(blanks(5));
-  while not f.endfile do begin f.inimage; outtext(f.image); outimage end; f.close;
+  f.inimage; while not f.endfile do begin outtext(f.image); outimage; f.inimage end; f.close;
   g:-new outfile("variable"); g.setaccess("RECFM=V"); g.open(blanks(5));
   g.outtext("ab"); g.outimage; g.outimage; g.close;
   f:-new infile("variable"); f.setaccess("VARIABLE"); f.open(blanks(5));
-  while not f.endfile do begin f.inimage; outtext(f.image); outimage end; f.close;
+  f.inimage; while not f.endfile do begin outtext(f.image); outimage; f.inimage end; f.close;
   p:-new printfile("asa"); p.setaccess("asa"); p.open(blanks(8));
   p.spacing(2); p.outtext("a"); p.outimage; p.eject(1);
   p.outtext("b"); p.outimage; p.close
