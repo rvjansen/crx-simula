@@ -1,0 +1,22 @@
+begin
+  class node(n); integer n; begin end;
+  procedure churn(seed, msg); ref(node) seed; text msg;
+  begin
+    integer i;
+    ref(node) keep, tmp;
+    ref(node) array saved(1:2);
+    text view, scratch;
+    text array labels(1:2);
+    keep :- new node(11);
+    saved(2) :- new node(13);
+    view :- copy("xOK").sub(2,2);
+    labels(1) :- copy("!");
+    for i := 1 step 1 until 4000 do begin
+      tmp :- new node(i);
+      scratch :- blanks(20)
+    end;
+    outtext(msg); outtext(view); outtext(labels(1));
+    outint(seed.n + keep.n + saved(2).n,2); outimage
+  end;
+  churn(new node(18),copy("A"))
+end

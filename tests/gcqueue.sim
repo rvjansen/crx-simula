@@ -1,0 +1,25 @@
+simulation begin
+  class node(n); integer n; begin end;
+  process class worker;
+  begin
+    ref(node) keep;
+    keep :- new node(11);
+    begin
+      integer i;
+      ref(node) array saved(1:2);
+      text msg;
+      saved(2) :- new node(31);
+      msg :- copy("xOK").sub(2,2);
+      for i := 1 step 1 until 4000 do begin
+        new node(i);
+        hold(1)
+      end;
+      outtext(msg); outint(keep.n + saved(2).n,2); outimage
+    end
+  end;
+  ref(worker) w;
+  w :- new worker;
+  activate w delay 1;
+  w :- none;
+  hold(5000)
+end

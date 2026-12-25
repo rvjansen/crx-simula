@@ -23,9 +23,22 @@ Vector capacity can remain at its high-water mark.
 The first collection becomes due after 256 object, nonempty TEXT or
 captured-frame allocations. The next threshold is 256 plus the retained
 object and TEXT counts. Checks run between main-program statements,
-including loop iterations. The compiler skips checks inside procedures,
-object bodies and blocks with an implicit receiver. A simulation must
-return to the main program for collection to run.
+including loop iterations. Two other execution paths can collect before
+returning to main.
+
+- A direct statement call to a top-level untyped procedure passes a flag
+  after evaluating the arguments. The procedure consumes it on entry.
+  At statement boundaries the compiler marks REF and TEXT parameters,
+  local variables and arrays in scope. Active captured frame cells are
+  retained until a later collection outside the procedure. Nested calls,
+  functions, methods, external procedure objects and procedures with NAME,
+  PROCEDURE, LABEL or SWITCH parameters do not acquire this permission.
+- When main enters the scheduler, it can collect after one event returns
+  and before the next process leaves the queue. A scheduler entered from
+  a procedure cannot assume that the caller has no live temporaries.
+
+Both paths exclude calls from inside connected blocks with implicit
+receivers. A process that never yields can still grow the heap.
 
 The collector traces declared main-program references, arrays, TEXT
 descriptors and scheduled processes. An iterative worklist follows
@@ -36,15 +49,24 @@ slots for the lifetime of the program.
 
 Saved VM registers and references into procedure activations can hold
 additional pointers. For direct DETACH, HOLD, WAIT or PASSIVATE statements
-in simple class bodies, the compiler records the class and continuation
-number when exactly one state is emitted. At these points the collector
-can trace persistent fields. In [gcsuspended](../tests/gcsuspended.sim),
+in class bodies, the compiler records the class, continuation number and
+live local REF and TEXT registers when exactly one state is emitted.
+This includes suspension inside loops and nested blocks. The collector
+traces their saved cells alongside the persistent fields. In
+[gcsuspended](../tests/gcsuspended.sim),
 the event queue keeps the watcher alive through 4,000 temporary allocations.
 The test checks its TEXT and REF fields after resumption.
 The [inherited case](../tests/gcinherited.sim) also traces fields initialized
 by a process prefix. Implicit INNER at the end of the prefix leaves no
 following statements that could use temporary values. Explicit INNER
 continues to use the conservative path.
+
+[gcprocedure](../tests/gcprocedure.sim) checks that temporary objects and
+TEXT frames are recycled during one procedure call. [gcqueue](../tests/gcqueue.sim)
+keeps a process reachable only through the event queue during a single
+main-program HOLD. It checks a field, a block-local reference array and a
+TEXT view after 4,000 suspensions. Both tests bound slot counts so a final
+collection at program exit alone cannot pass.
 
 If tracing reaches an unrecognized suspended state or an object
 with a captured activation, collection defers the sweep of **all** pools.

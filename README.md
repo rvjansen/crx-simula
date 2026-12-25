@@ -323,11 +323,15 @@ program termination. Run `make enquiries` to check the library routines.
 ## Runtime storage
 
 The generated program automatically reuses unreachable object slots and
-TEXT backing frames at main-program statement boundaries. A non-moving
+TEXT backing frames between main-program statements, inside eligible
+procedures called directly from main and between simulation events when
+main starts the scheduler. A non-moving
 mark-and-sweep collector preserves object identity and shared SUB views.
 It releases captured procedure frames together when no reachable object
-can still use them. A process suspended at a direct HOLD can be traced through
-its fields. Other saved continuations and captured frames can defer collection. File objects keep dedicated slots.
+can still use them. At a direct HOLD the collector traces fields and local
+REF and TEXT values, including arrays in nested blocks. Other saved
+continuations and captured frames can defer collection. File objects keep
+dedicated slots.
 
 Run `make storage` for the [100,000-customer simulation](tests/gcload.sim)
 and tests of cycles, SIMSET and captured state. Set `SIMULA_GC_STATS=1`
@@ -364,8 +368,8 @@ Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
 Text ordering follows the VM. Storage may grow between collection points,
-particularly inside a long procedure or a simulation that never returns
-control to the main program.
+particularly inside nested calls, functions evaluating expressions and
+processes that run for a long time without yielding.
 
 SHORT INTEGER uses VM integers. Full IBM exception handling and hardware
 printer channels remain open. Source

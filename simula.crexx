@@ -50,7 +50,7 @@ usage: procedure
 say 'usage: simc [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int
   syscards = cardsarg
   ibmlabels = labelarg
@@ -80,6 +80,8 @@ compile: procedure expose syscards canescape needthunk ibmlabels ibmscope safepo
   safepoints = ''
   cardimage = 0
   gcroots = ''
+  localroots = ''
+  pollreg = ''
   gcclasses = ''
   retained = 1
   textused = 0
@@ -124,6 +126,7 @@ compile: procedure expose syscards canescape needthunk ibmlabels ibmscope safepo
   call emit 'load g18,0'
   call emit 'load g4,0'
   call emit 'load g91,256'
+  call emit 'load g99,0'
   call emit 'getenv g98,"SIMULA_GC_STATS"'
   call emit 'seq g98,g98,"1"'
   inputused = 0
@@ -307,6 +310,10 @@ compile: procedure expose syscards canescape needthunk ibmlabels ibmscope safepo
   else do
     say 'collect() .locals=1'
     say ' ret'
+    do jstub = 1 to 6
+      say word('gcstart gcfinishwork gcmark gctext gcmarkarray gctextarray',jstub) || '() .locals=1'
+      say ' ret'
+    end
     say 'gcstats() .locals=1'
     say ' ret'
   end
@@ -748,9 +755,14 @@ reg: procedure = .string
   if substr(raw,2,1) = 'g' then return substr(raw,2)
   return 'r' || substr(raw,2)
 
-storage: procedure = .string expose current gcroots
+storage: procedure = .string expose current gcroots localroots
   arg t = .string, array = .string
-  if current <> '' then return fresh(t)
+  item = .string
+  if current <> '' then do
+    item = fresh(t)
+    if t = 'R' | t = 'S' then localroots = localroots array || item
+    return item
+  end
   item = classstorage(t)
   if t = 'R' | t = 'S' then gcroots = gcroots array || item
   return item
@@ -951,8 +963,9 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
+block: procedure expose localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
   arg mainblock = .int
+  savedroots = localroots
   imports = ''
   p = .int
   topunit = unit & tokenstart = 1
@@ -1243,6 +1256,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
   end
   names = outer
   slots = saved
+  localroots = savedroots
   return
 
 promote: procedure = .string
@@ -1368,7 +1382,7 @@ expression: procedure = .string expose tok kind backend
     if left(lhs,1) = 'K' then call fail 'Expected value'
     if left(lhs,1) = 'P' then do
       if substr(lhs,2,1) = 'V' then call fail 'Procedure has no result'
-      lhs = invoke(lhs,'')
+      lhs = invoke(lhs,'',0)
     end
     if left(lhs,1) = 'A' then do
       offset = subscript(lhs)
@@ -1479,14 +1493,32 @@ expression: procedure = .string expose tok kind backend
   end
   return lhs
 
-statement: procedure expose system context tok current retval kind names slots defined idx ln transfers
-  /* No live expression temporaries or active procedure calls here.
-     INSPECT and prefixed blocks can retain an anonymous receiver. */
-  if current = '' & pos('#this',names) = 0 then do
+statement: procedure expose states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
+  /* No expression temporaries at statement boundaries. INSPECT and
+     prefixed blocks can still retain an anonymous receiver. */
+  mainpoint = current = '' & pos('#this',names) = 0
+  if mainpoint | (pollreg <> '' & context = '' & pos('#this',names) = 0) then do
     skipgc = fresh('L')
-    call emit 'ilt g99,g90,g91'
-    call emit 'brt' skipgc || ',g99'
-    call emit 'call collect()'
+    if mainpoint = 0 then call emit 'brf' skipgc || ',' || pollreg
+    call emit 'igte g99,g90,g91'
+    call emit 'brf' skipgc || ',g99'
+    if mainpoint then do
+      call emit 'load g99,0'
+      call emit 'call collect()'
+    end
+    else do
+      /* g99 stays set through the sweep to protect active frame cells. */
+      call emit 'call gcstart()'
+      sinkgc = reg(fresh('I'))
+      do igc = 1 to words(localroots)
+        rootgc = word(localroots,igc)
+        arggc = rootgc
+        if left(arggc,1) = 'A' then arggc = substr(arggc,2)
+        call emit 'call1' sinkgc || ',' || gcmarker(rootgc) || '(),' || reg(arggc)
+      end
+      call emit 'call gcfinishwork()'
+      call emit 'load g99,0'
+    end
     call emit skipgc || ':'
   end
   cmd = tok
@@ -1571,7 +1603,21 @@ statement: procedure expose system context tok current retval kind names slots d
     end
   end
   if issimstmt(cmd) then do
+    previouscount = words(states)
     call simstatement
+    /* Nested loops and blocks may suspend with local REF/TEXT cells in
+       the saved register vector. A connection inside the rule introduces
+       an implicit receiver ahead of the marker, so defer in that case. */
+    marker = wordpos('#gcsafe',names)
+    if marker > 0 & withinmethod = 0 & wordpos(cmd,'DETACH HOLD WAIT PASSIVATE') > 0 then do
+      if words(states) = previouscount+1 & pos('#this',subword(names,1,marker-1)) = 0 then do
+        roots = '-'
+        do kroot = 1 to words(localroots)
+          roots = roots || '/' || word(localroots,kroot)
+        end
+        safepoints = safepoints substr(classkey(context),2) words(states) roots
+      end
+    end
     return
   end
   if isclass(cmd) then do
@@ -1651,7 +1697,7 @@ statement: procedure expose system context tok current retval kind names slots d
     if left(target,1) = 'P' then do
       if target = current & (tok = ':=' | tok = ':-') & retval <> '' then target = retval
       else do
-        ignored = invoke(target,'')
+        ignored = invoke(target,'',mainpoint)
         if left(ignored,1) = 'R' & tok = '.' then call objectstmt ignored
         return
       end
@@ -2542,8 +2588,12 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose canescape retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
+compilebody: procedure expose localroots pollreg objectname canescape retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
   arg record = .string, methodinfo = .int
+  outerpoll = pollreg
+  outerroots = localroots
+  pollreg = ''
+  localroots = ''
   oldretained = retained
   retained = 1
   outerstates = methodstates
@@ -2586,11 +2636,22 @@ compilebody: procedure expose canescape retained context jumpowner destinations 
     call emit 'copy' reg(receiver) || ',a1'
   end
   modes = namemodes(entry)
+  /* Only a direct statement call from main can hand off a safe point.
+     Consume the flag before evaluating any user code, including recursion. */
+  if enclosing = '' & methodinfo = 0 & objectname = '' & typ = 'V' then do
+    if pos('N',modes) = 0 & pos('U',signature) = 0 & pos('J',signature) = 0 & pos('W',signature) = 0 then do
+      pollreg = reg(fresh('B'))
+      call emit 'copy' pollreg || ',g99'
+    end
+    call emit 'load g99,0'
+  end
   do i = 1 to arity
     formal = substr(signature,i,1)
     item = fresh(upper(formal))
     if upper(formal) = 'R' then item = item || ':' || metadata('#' || i || entry)
     localreg = reg(item)
+    if formal = 'R' | formal = 'S' then localroots = localroots item
+    if formal = 'r' | formal = 's' then localroots = localroots 'A' || item
     profile = ''
     if formal = 'U' then profile = metadata('#proc' || i || entry)
     names = word(params,i) names
@@ -2674,6 +2735,8 @@ compilebody: procedure expose canescape retained context jumpowner destinations 
   slots = saved
   current = enclosing
   retval = savedret
+  localroots = outerroots
+  pollreg = outerpoll
   return
 
 checktransfer: procedure expose transfers thunkexit
@@ -2684,7 +2747,7 @@ checktransfer: procedure expose transfers thunkexit
   return
 
 invoke: procedure = .string expose canescape retained current count code tok callbacks names
-  arg spec = .string, receiver = .string
+  arg spec = .string, receiver = .string, mainpoint = .boolean
   arity = pos(':',spec)-3
   entry = substr(spec,arity+4)
   indirect = left(entry,2) = 'cb'
@@ -2787,6 +2850,7 @@ invoke: procedure = .string expose canescape retained current count code tok cal
     suffix = ',' || packet
   end
   prefix = op reg(dest) || ','
+  if mainpoint & left(spec,2) = 'PV' & left(entry,1) = 'p' & receiver = '' & indirect = 0 then call emit 'load g99,1'
   if words(route) = 3 then call virtualcall route,spec,prefix,suffix,0
   else call emit prefix || entry || suffix
   call endcall guarded
@@ -4211,10 +4275,10 @@ dispatch: procedure expose names slots resumable states context
     node = parentclass(node)
   end
   if node = '' then do
-    unused = invoke(methodinfo,receiver)
+    unused = invoke(methodinfo,receiver,0)
     return
   end
-  ignored = invoke(methodinfo,receiver || '!' || cls || '!' || name)
+  ignored = invoke(methodinfo,receiver || '!' || cls || '!' || name,0)
   return
 
 /* Evaluate the arguments once, then select an override by the tag of
@@ -4666,7 +4730,7 @@ refattribute: procedure = .string expose system
   field = resolved(cls,attr)
   if left(field,1) = 'P' then do
     if substr(field,2,1) = 'V' then call fail 'Procedure has no result'
-    return invoke(field,r || '!' || cls || '!' || attr)
+    return invoke(field,r || '!' || cls || '!' || attr,0)
   end
   if left(field,1) = 'A' then do
     arr = fieldarray(r,field)
@@ -4721,7 +4785,7 @@ objectstmt: procedure expose tok system
       iterate
     end
     if left(field,1) = 'P' & substr(field,2,1) = 'R' then do
-      obj = invoke(field,owner || '!' || cls || '!' || attr)
+      obj = invoke(field,owner || '!' || cls || '!' || attr,0)
       if tok = '.' | tok = 'QUA' then iterate
       return
     end
@@ -4861,13 +4925,15 @@ setruntime: procedure
 /* Each instance owns a register frame in g9 and a program counter
    in g10. A transfer returns a new object index to the dispatch loop,
    so alternating RESUMEs never grow the VM call stack. */
-operating: procedure expose withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
+operating: procedure expose localroots withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
   arg cls = .string
   j = 0
   savednames = names
   savedslots = slots
   savedcode = code
   savedcount = count
+  priorroots = localroots
+  localroots = ''
   oldcontext = context
   oldcurrent = current
   oldstates = states
@@ -4944,6 +5010,7 @@ operating: procedure expose withinmethod jumpowner destinations transfers names 
   states = oldstates
   innerchain = oldchain
   withinmethod = oldmethod
+  localroots = priorroots
   return
 
 savepoint: procedure
@@ -5040,7 +5107,7 @@ issimstmt: procedure = .boolean expose system
   if wordpos(cmd,'RESUME DETACH CALL') > 0 then return 1
   return system = 'SIMULATION' & wordpos(cmd,'ACTIVATE REACTIVATE HOLD PASSIVATE WAIT CANCEL') > 0
 
-simstatement: procedure expose ibmscope tok context driveused methodstates withinmethod transfers
+simstatement: procedure expose names ibmscope tok context driveused methodstates withinmethod transfers
   cmd = tok
   call scan
   sink = reg(fresh('I'))
@@ -5143,7 +5210,10 @@ simstatement: procedure expose ibmscope tok context driveused methodstates withi
     call emit 'call1' sink || ',advance(),' || due
     call emit held || ':'
   end
-  else if context = '' then call emit 'call1' sink || ',advance(),' || due
+  else if context = '' then do
+    if pos('#this',names) = 0 then call emit 'load g99,1'
+    call emit 'call1' sink || ',advance(),' || due
+  end
   else do
     if subtype(context,'Kg24:0') = 0 then call fail 'HOLD requires a process'
     mode = reg(fresh('I'))
@@ -5156,7 +5226,7 @@ simstatement: procedure expose ibmscope tok context driveused methodstates withi
 
 /* An immediate activation queues the interrupted process behind the
    new one. Return to the event loop even from inside a procedure. */
-yieldprocess: procedure expose withinmethod context
+yieldprocess: procedure expose names withinmethod context
   if withinmethod | context <> '' then do
     mainblock = fresh('L')
     finished = fresh('L')
@@ -5169,7 +5239,10 @@ yieldprocess: procedure expose withinmethod context
     call emit 'call' reg(fresh('I')) || ',runqueue()'
     call emit finished || ':'
   end
-  else call emit 'call' reg(fresh('I')) || ',runqueue()'
+  else do
+    if pos('#this',names) = 0 then call emit 'load g99,1'
+    call emit 'call' reg(fresh('I')) || ',runqueue()'
+  end
   call checktransfer
   return
 
@@ -5427,9 +5500,17 @@ eventruntime: procedure expose transfers
   say ' call r3,runqueue()'
   say ' ret'
   say 'runqueue() .locals=7'
+  say ' copy r6,g99'
+  say ' load g99,0'
   say ' load r2,0'
   say 'selectevent:'
   say ' load g18,0'
+  /* The previous process has returned and the next is still queued. */
+  say ' brf gcselected,r6'
+  say ' ilt r5,g90,g91'
+  say ' brt gcselected,r5'
+  say ' call collect()'
+  say 'gcselected:'
   say ' call1 r4,successor(),r2'
   say ' ichkrng r4,1,g4'
   say numericline('attrgetf g14,r4,g15',0)
@@ -5679,7 +5760,7 @@ implicitcall: procedure = .string
   cls = word(parts,2)
   attr = word(parts,3)
   field = resolved(cls,attr)
-  return invoke(field,owner || '!' || cls || '!' || attr)
+  return invoke(field,owner || '!' || cls || '!' || attr,0)
 
 compilemethods: procedure expose names slots idx ln tok kind context
   arg cls = .string, methods = .string
@@ -5800,7 +5881,7 @@ innerstmt: procedure expose context current
   call nextrule 0
   return
 
-nextrule: procedure expose safepoints states context innerchain idx ln tok kind names slots finishedidx finishedln tokenstart
+nextrule: procedure expose context innerchain idx ln tok kind names slots finishedidx finishedln tokenstart
   arg tailentry = .int
   if words(innerchain) = 0 then return
   cls = word(innerchain,1)
@@ -5844,15 +5925,13 @@ nextrule: procedure expose safepoints states context innerchain idx ln tok kind 
   tok = word(rec,3)
   kind = 'ID'
   if tok <> ';' then call blocklabels
+  /* Explicit INNER can leave prefix temporaries live after the call. */
+  if tailentry & cls = context then do
+    names = '#gcsafe' names
+    slots = '-' slots
+  end
   if tok <> ';' then do while tok <> 'END'
-    /* Between direct statements all persistent values reside in the
-       class fields. A suspension inside a call may still hide aliases. */
-    simple = wordpos(tok,'DETACH HOLD WAIT PASSIVATE') > 0 & cls = context
-    previouscount = words(states)
     if tok <> ';' then call statement
-    /* Implicit INNER is a tail transfer. Explicit INNER can leave
-       live prefix temporaries for the statements following it. */
-    if tailentry & simple & words(states) = previouscount+1 then safepoints = safepoints substr(classkey(cls),2) words(states)
     if tok <> 'END' then call need ';'
   end
   if finalpart then do
@@ -7682,7 +7761,7 @@ ioruntime: procedure expose libraryused
    lengths, g84/85 mark objects and texts, g86/87 the tracing worklist.
    g90/91 count allocations and set the next collection threshold.
    g92..97 count sweeps, deferrals, allocations and peak captured frames.
-   g98 enables statistics, g99 is scratch at main-program safe points,
+   g98 enables statistics, g99 hands off a main-program safe point,
    g100 counts consecutive retries before backing off. */
 gcruntime: procedure expose safepoints gcroots gcclasses system
   j = .int
@@ -7736,7 +7815,11 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
     say ' ret'
   end
 
-  say 'collect() .locals=12'
+  say 'collect() .locals=1'
+  say ' call gcstart()'
+  say ' call gcfinishwork()'
+  say ' ret'
+  say 'gcstart() .locals=12'
   say ' load g90,0'
   say ' getattrs r8,g81'
   say ' ilt r2,r8,g97'
@@ -7751,6 +7834,8 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   say ' load g87,0'
   say ' minattrs g79,g4'
   say ' minattrs g80,g4'
+  say ' ret'
+  say 'gcfinishwork() .locals=12'
   do j = 1 to words(gcroots)
     call gcedge word(gcroots,j),0
   end
@@ -7777,11 +7862,26 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   say ' attrgeti r2,r1,g10'
   say ' ilte r3,r2,0'
   say ' brt gcinspect,r3'
-  do j = 1 to words(safepoints) by 2
+  do j = 1 to words(safepoints) by 3
     say ' ieq r3,r5,' || word(safepoints,j)
     say ' ieq r9,r2,' || word(safepoints,j+1)
     say ' and r3,r3,r9'
-    say ' brt gcinspect,r3'
+    roots = translate(word(safepoints,j+2),' ','/')
+    if words(roots) = 1 then say ' brt gcinspect,r3'
+    else do
+      say ' brf gcstate' || j || ',r3'
+      say ' attrlink r6,g9,r1'
+      do k = 2 to words(roots)
+        root = word(roots,k)
+        markerfn = gcmarker(root)
+        if left(root,1) = 'A' then root = substr(root,2)
+        /* operating() links register j to saved cell j-2. */
+        say ' attrlink r4,r6,' || (substr(reg(root),2)-2)
+        say ' call1 r3,' || markerfn || '(),r4'
+      end
+      say ' br gcinspect'
+      say 'gcstate' || j || ':'
+    end
   end
   say ' br gcdefer'
   say 'gcinspect:'
@@ -7836,7 +7936,9 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   say ' isub r1,r1,1'
   say ' br gcscan'
   say 'gcframes:'
+  say ' brt gckeepframes,g99'
   say ' setattrs g81,0'
+  say 'gckeepframes:'
   say ' minattrs g88,g0'
   say ' load g89,0'
   say ' copy r1,g0'
@@ -7885,8 +7987,8 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   say ' ret'
   return
 
-gcedge: procedure
-  arg field = .string, member = .int
+gcmarker: procedure = .string
+  arg field = .string
   suffix = ''
   if left(field,1) = 'A' then do
     field = substr(field,2)
@@ -7894,13 +7996,20 @@ gcedge: procedure
   end
   fn = 'gcmark'
   if left(field,1) = 'S' then fn = 'gctext'
-  else if left(field,1) <> 'R' then return
+  else if left(field,1) <> 'R' then return ''
+  return fn || suffix
+
+gcedge: procedure
+  arg field = .string, member = .int
+  fn = gcmarker(field)
+  if fn = '' then return
+  if left(field,1) = 'A' then field = substr(field,2)
   source = reg(field)
   if member then do
     say ' attrlink r4,' || source || ',r1'
     source = 'r4'
   end
-  say ' call1 r3,' || fn || suffix || '(),' || source
+  say ' call1 r3,' || fn || '(),' || source
   return
 
 gcfields: procedure expose gcclasses
