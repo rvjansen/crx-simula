@@ -1,0 +1,5 @@
+begin
+  ref(directfile) f;
+  f :- new directfile("records"); f.open(blanks(4));
+  f.locate(f.maxloc+1)
+end

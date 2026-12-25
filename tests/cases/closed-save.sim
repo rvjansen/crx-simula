@@ -1,0 +1,6 @@
+begin
+  ref(directbytefile) b;
+  b :- new directbytefile("octets"); b.open;
+  b.close;
+  b.checkpoint
+end

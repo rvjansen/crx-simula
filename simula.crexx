@@ -6344,7 +6344,7 @@ filevalue: procedure = .string expose inputused
   arg obj = .string, ft = .int, attr = .string
   x = fresh('B')
   r = reg(x)
-  if attr = 'OPEN' | attr = 'CLOSE' then do
+  if attr = 'OPEN' | attr = 'CLOSE' | (ft >= 6 & attr = 'CHECKPOINT') then do
     call filestatement obj,ft,attr,r
     return x
   end
@@ -6480,18 +6480,20 @@ filestatement: procedure expose tok
     loc = expression(1)
     call checktype loc,'I'
     call need ')'
-    call emit 'ichkrng' reg(loc) || ',1,16777216'
+    call emit 'attrgeti' tmp || ',' || obj || ',g53'
+    call emit 'idiv' tmp || ',16777216,' || tmp
+    call emit 'ichkrng' reg(loc) || ',1,' || tmp
     call emit 'attrseti g59,' || obj || ',' || reg(loc)
-    if ft = 7 then do
-      call emit 'attrgeti' tmp || ',' || obj || ',g69'
-      call emit 'igt' tmp || ',' || reg(loc) || ',' || tmp
-      call emit 'attrseti g43,' || obj || ',' || tmp
-    end
+    call emit 'attrgeti' tmp || ',' || obj || ',g69'
+    call emit 'igt' tmp || ',' || reg(loc) || ',' || tmp
+    call emit 'attrseti g43,' || obj || ',' || tmp
     return
   end
-  if ft >= 6 & attr = 'CLOSE' then do
-    call emit 'call1' tmp || ',directclose(),' || obj
-    if success <> '' then call emit 'load' success || ',1'
+  if ft >= 6 & (attr = 'CLOSE' | attr = 'CHECKPOINT') then do
+    if attr = 'CLOSE' then call emit 'call1' tmp || ',directclose(),' || obj
+    else call emit 'call1' tmp || ',directsave(),' || obj
+    if success <> '' then call emit 'copy' success || ',' || tmp
+    else call emit 'ichkrng' tmp || ',1,1'
     return
   end
   if ft = 6 & attr = 'INIMAGE' then do
@@ -7133,8 +7135,22 @@ ioruntime: procedure expose libraryused
     say ' padstr r1,r4,r2'
     say ' ret r1'
   end
-  say 'finishout() .locals=2'
+  say 'finishout() .locals=4'
   if files then do
+    /* A direct handle is -2 while open. Its object may no longer be
+       reachable through a Simula variable at normal termination. */
+    say ' getattrs r1,g41'
+    say 'finishdirect:'
+    say ' brf finishsysout,r1'
+    say ' attrgeti r2,r1,g41'
+    say ' ieq r2,r2,-2'
+    say ' brf finishnext,r2'
+    say ' call1 r3,directclose(),r1'
+    say ' ichkrng r3,1,1'
+    say 'finishnext:'
+    say ' isub r1,r1,1'
+    say ' br finishdirect'
+    say 'finishsysout:'
     say ' attrgets r1,g52,g44'
     say ' sayx r1'
   end
@@ -7526,7 +7542,7 @@ ioruntime: procedure expose libraryused
   say ' attrseti g54,a1,r2'
   say ' ret r2'
   /* The VM has no seek opcode. Keep direct text in a string and
-     direct bytes in a binary register. Rewrite only on a dirty CLOSE. */
+     direct bytes in a binary register until a checkpoint or close. */
   say 'directbyte() .locals=6'
   say ' attrlink r1,g60,a1'
   say ' attrgeti r2,a1,g59'
@@ -7601,11 +7617,12 @@ ioruntime: procedure expose libraryused
   say ' ferror r5,r3'
   say ' ichkrng r5,0,0'
   say ' fclose r5,r3'
-  say ' strlen r5,r4'
+  say ' strlen r8,r4'
   say ' attrgeti r6,a1,g53'
-  say ' imod r7,r5,r6'
-  say ' ichkrng r7,0,0'
-  say ' idiv r7,r5,r6'
+  say ' imod r7,r8,r6'
+  say ' load r5,0'
+  say ' brt directfailed,r7'
+  say ' idiv r7,r8,r6'
   say ' attrsets g60,a1,r4'
   say 'directready:'
   say ' attrseti g69,a1,r7'
@@ -7616,14 +7633,20 @@ ioruntime: procedure expose libraryused
   say ' attrseti g68,a1,0'
   say ' load r7,1'
   say ' ret r7'
-  say 'directclose() .locals=12'
+  say 'directclose() .locals=2'
+  say ' call1 r1,directsave(),a1'
+  say ' brf directclosed,r1'
+  say ' attrseti g41,a1,0'
+  say ' attrsets g60,a1,""'
+  say 'directclosed:'
+  say ' ret r1'
+  say 'directsave() .locals=7'
   say ' attrgeti r1,a1,g68'
   say ' brf directclean,r1'
   say ' attrgets r1,a1,g40'
   say ' load r2,"wb"'
   say ' fopen r3,r1,r2'
-  say ' ine r5,r3,0'
-  say ' ichkrng r5,1,1'
+  say ' brf savefailed,r3'
   say ' attrlink r4,g60,a1'
   say ' attrgeti r5,a1,g61'
   say ' ieq r5,r5,7'
@@ -7634,12 +7657,15 @@ ioruntime: procedure expose libraryused
   say ' fwriteb r3,r4'
   say 'directsaved:'
   say ' ferror r5,r3'
-  say ' ichkrng r5,0,0'
-  say ' fclose r5,r3'
-  say ' ichkrng r5,0,0'
+  say ' fclose r6,r3'
+  say ' brt savefailed,r5'
+  say ' brt savefailed,r6'
+  say ' attrseti g68,a1,0'
   say 'directclean:'
-  say ' attrseti g41,a1,0'
-  say ' attrsets g60,a1,""'
+  say ' load r1,1'
+  say ' ret r1'
+  say 'savefailed:'
+  say ' load r1,0'
   say ' ret r1'
   say 'directget() .locals=12'
   say ' attrgeti r1,a1,g59'

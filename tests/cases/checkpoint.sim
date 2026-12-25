@@ -1,0 +1,28 @@
+begin
+  ref(directfile) f,reader;
+  ref(directbytefile) b,probe;
+  f :- new directfile("records");
+  f.open(blanks(4));
+  f.outtext("ABCD"); f.outimage;
+  f.outtext("XY");
+  if not f.checkpoint then outtext("bad save");
+  outint(f.location,1); outint(f.pos,1);
+  reader :- new directfile("records");
+  if reader.open(blanks(3)) then outtext("bad width");
+  if reader.isopen then outtext("bad state");
+  reader.open(blanks(4));
+  reader.inimage; outtext(reader.image);
+  reader.inimage;
+  if reader.endfile then outtext("E");
+  reader.locate(1);
+  if reader.endfile then outtext("bad locate");
+  if reader.close then outtext("C");
+  f.outtext("12"); f.outimage;
+  f :- none;
+  b :- new directbytefile("octets"); b.open;
+  b.outbyte(65); b.checkpoint;
+  probe :- new directbytefile("octets"); probe.open;
+  outint(probe.inbyte,2); probe.close;
+  b.outbyte(255);
+  outimage
+end

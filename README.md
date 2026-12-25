@@ -285,8 +285,9 @@ archive and tests 20 programs using two class libraries. Try
   and UNIFORM uses the high 24 bits. NORMAL uses the signed coordinates
   observed in Release 12. Native and decimal retain the guide's formula.
   CLOCKTIME returns seconds since local midnight.
-- Sequential, printer, byte and direct files use host paths. Output OPEN
-  truncates existing files. Modified direct files are rewritten on CLOSE.
+- Sequential, printer, byte and direct files use host paths. Sequential
+  output OPEN truncates existing files. Modified direct files are rewritten
+  on CHECKPOINT, CLOSE or normal termination.
   SETACCESS selects fixed or variable records, CP037 and ASA controls.
   File objects require a newer assembler than the pinned beta.3 SDK.
 
@@ -372,7 +373,8 @@ cover shared updates and later reclamation. Retention is conservative
 when a program declares classes inside procedures. Tests also cover label
 expiration on normal block exit and re-entry.
 Full IBM coroutine sequencing and jumps across suspended frames remain
-unverified. Direct files are memory-backed.
+unverified. [Direct files](doc/io.md#direct-files) buffer the entire file
+in memory and support one writer at a time.
 Blocked IBM data sets and full printer behavior remain open.
 Text ordering follows the VM. Legacy P1 procedure objects and delayed
 NAME evaluations can postpone collection. Function calls and FOR loops

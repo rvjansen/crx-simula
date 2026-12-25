@@ -122,10 +122,27 @@ use one-based addressing. LOCATE selects the next position. Successful
 operations advance it. DELETEIMAGE overwrites a record with blanks.
 A write beyond the current end fills intervening positions with blanks
 or zero bytes. Reading a text record past LASTLOC sets ENDFILE.
+LOCATE updates ENDFILE for the selected position and rejects locations
+outside 1 through MAXLOC. A partial final record makes Boolean OPEN
+return false and leaves the file closed. OPEN as a statement raises a
+runtime error in that case.
 
 The VM lacks seek instructions. OPEN reads the file into memory and
-creates a missing file. **CLOSE rewrites the entire file if modified**.
+creates a missing file. **CHECKPOINT, CLOSE and normal program termination
+rewrite the entire file if modified**. Use OUTIMAGE to complete a text
+record before saving it. The runtime leaves a partially edited image alone.
+CHECKPOINT preserves LOCATION, POS and the pending image. A second reader
+can open the saved file after a successful checkpoint.
+
+CHECKPOINT is a host extension. Like CLOSE, it can be a statement or
+a Boolean expression. If the host reports a save failure, the Boolean
+form returns false and keeps the file open for retry. The statement
+form raises a runtime error. A clean file needs no write. The
+[checkpoint test](../tests/cases/checkpoint.sim) covers both direct
+file types and checks the final bytes after program exit.
+
 Writes are not atomic. Close explicitly and avoid concurrent writers.
+Abnormal termination can lose changes since the last successful save.
 The limit is 16,777,216 characters or bytes. This approach targets small
 data sets. It does not reproduce BDAM allocation or space reclamation.
 

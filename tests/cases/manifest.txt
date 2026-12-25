@@ -9,6 +9,10 @@ out-overflow 4 ibm370
 open 0 native in/data
 printer 0 native out/printer
 direct 0 native out/records out/octets
+checkpoint 0 native out/records out/octets
+checkpoint 0 ibm370 out/records out/octets
+direct-range 8 native
+closed-save 8 native
 records 0 native out/fixed out/variable out/asa
 intext 0 native in/chars
 all-bytes 0 native in/bytes out/bytes
