@@ -14,12 +14,26 @@ simulation begin
         new node(i);
         hold(1)
       end;
-      outtext(msg); outint(keep.n + saved(2).n,2); outimage
+      outtext(msg); outint(keep.n + saved(2).n,2)
     end
   end;
   ref(worker) w;
+  procedure waitforworker;
+  begin
+    ref(node) kept;
+    text view;
+    kept :- new node(17);
+    view :- copy("x:").sub(2,1);
+    hold(5000);
+    outtext(view); outint(kept.n,2)
+  end;
   w :- new worker;
   activate w delay 1;
   w :- none;
-  hold(5000)
+  hold(5000);
+  w :- new worker;
+  activate w delay 1;
+  w :- none;
+  waitforworker;
+  outimage
 end

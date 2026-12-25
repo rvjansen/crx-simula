@@ -1,0 +1,33 @@
+begin
+  class node(n); integer n; begin end;
+  procedure apply(f); procedure f;
+  begin
+    ref(node) kept;
+    kept :- new node(17);
+    f;
+    outint(kept.n,2)
+  end;
+  procedure run;
+  begin
+    ref(node) saved;
+    procedure churn;
+    begin
+      integer i;
+      saved :- new node(42);
+      for i := 1 step 1 until 3000 do new node(i)
+    end;
+    procedure leavehere;
+    begin
+      ref(node) other;
+      procedure jump; goto finished;
+      other :- new node(99);
+      jump
+    end;
+    saved :- new node(11);
+    apply(leavehere);
+    outtext("bad");
+    finished: apply(churn);
+    outint(saved.n,2); outimage
+  end;
+  run
+end

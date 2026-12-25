@@ -26,16 +26,21 @@ object and TEXT counts. Checks run between main-program statements,
 including loop iterations. Two other execution paths can collect before
 returning to main.
 
-- A direct statement call to a top-level untyped procedure passes a flag
-  after evaluating the arguments. The procedure consumes it on entry.
-  At statement boundaries the compiler marks REF and TEXT parameters,
-  local variables and arrays in scope. Active captured frame cells are
-  retained until a later collection outside the procedure. Nested calls,
-  functions, methods, external procedure objects and procedures with NAME,
-  PROCEDURE, LABEL or SWITCH parameters do not acquire this permission.
-- When main enters the scheduler, it can collect after one event returns
-  and before the next process leaves the queue. A scheduler entered from
-  a procedure cannot assume that the caller has no live temporaries.
+- A statement call from main to an untyped procedure passes a flag after
+  evaluating the arguments. The procedure consumes it on entry and can
+  pass it to nested and recursive calls, including unbound callbacks.
+  Functions, methods, external procedure objects and procedures with NAME,
+  LABEL or SWITCH parameters stop this propagation.
+- When main or an eligible procedure enters the scheduler, it can collect
+  after one event returns and before the next process leaves the queue.
+
+At statement boundaries the collector traces REF and TEXT parameters,
+local variables and arrays in scope. Before handing control to another
+procedure or the scheduler, the caller saves references to its variable
+cells on a stack. The collector reads each cell's current value, including
+updates made by a nested procedure. The caller pops these entries before
+handling a nonlocal transfer. Captured frames stay allocated until a
+later collection outside the active procedure chain.
 
 Both paths exclude calls from inside connected blocks with implicit
 receivers. A process that never yields can still grow the heap.
@@ -62,11 +67,15 @@ following statements that could use temporary values. Explicit INNER
 continues to use the conservative path.
 
 [gcprocedure](../tests/gcprocedure.sim) checks that temporary objects and
-TEXT frames are recycled during one procedure call. [gcqueue](../tests/gcqueue.sim)
-keeps a process reachable only through the event queue during a single
-main-program HOLD. It checks a field, a block-local reference array and a
-TEXT view after 4,000 suspensions. Both tests bound slot counts so a final
-collection at program exit alone cannot pass.
+TEXT frames are recycled during one procedure call.
+[gcrecursive](../tests/gcrecursive.sim) checks five recursive activations
+and a nested procedure that replaces two of its caller's variables.
+[gccallback](../tests/gccallback.sim) tests a nonlocal GOTO through a
+callback followed by another callback that forces collection.
+[gcqueue](../tests/gcqueue.sim) runs 4,000 suspensions twice, first during
+a main-program HOLD and then during a procedure's HOLD. It checks both
+the suspended process and the waiting caller. The tests bound slot counts
+so a final collection at program exit alone cannot pass.
 
 If tracing reaches an unrecognized suspended state or an object
 with a captured activation, collection defers the sweep of **all** pools.

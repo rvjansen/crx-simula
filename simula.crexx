@@ -76,7 +76,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
   ln = 1
   code = ''
   count = 1
-  globals = 108
+  globals = 111
   safepoints = ''
   cardimage = 0
   gcroots = ''
@@ -127,6 +127,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
   call emit 'load g4,0'
   call emit 'load g91,256'
   call emit 'load g99,0'
+  call emit 'load g110,0'
   call emit 'getenv g98,"SIMULA_GC_STATS"'
   call emit 'seq g98,g98,"1"'
   inputused = 0
@@ -199,7 +200,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
     if exports = '' then call fail 'No module exports'
     if objectname <> '' then do
       if words(exports) <> 1 then call fail 'Compile one external procedure at a time'
-      if globals <> 108 | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if globals <> 111 | bodies <> '' then call fail 'Unsupported external procedure environment'
       do jmain = 1 to words(thunks)
         objectoptions = objectoptions 'T=' || word(thunks,jmain)
       end
@@ -1697,7 +1698,8 @@ statement: procedure expose states safepoints withinmethod localroots pollreg sy
     if left(target,1) = 'P' then do
       if target = current & (tok = ':=' | tok = ':-') & retval <> '' then target = retval
       else do
-        ignored = invoke(target,'',mainpoint)
+        safechain = mainpoint | (pollreg <> '' & context = '' & pos('#this',names) = 0)
+        ignored = invoke(target,'',safechain)
         if left(ignored,1) = 'R' & tok = '.' then call objectstmt ignored
         return
       end
@@ -2189,6 +2191,8 @@ callbackruntime: procedure expose callbacks bindings
         end
         suffix = ',r3'
       end
+      /* Only local, unbound procedure entries consume a GC handoff. */
+      if boundmethod | left(key,1) <> 'p' then body = body || ' load g99,0' || '0a'x
       body = body || ' call r2,' || key || suffix || '0a'x || ' ret'
       if substr(signature,2,1) <> 'V' then body = body || ' r2'
       body = body || '0a'x || skip || ':' || '0a'x
@@ -2636,10 +2640,10 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
     call emit 'copy' reg(receiver) || ',a1'
   end
   modes = namemodes(entry)
-  /* Only a direct statement call from main can hand off a safe point.
-     Consume the flag before evaluating any user code, including recursion. */
-  if enclosing = '' & methodinfo = 0 & objectname = '' & typ = 'V' then do
-    if pos('N',modes) = 0 & pos('U',signature) = 0 & pos('J',signature) = 0 & pos('W',signature) = 0 then do
+  /* Consume the caller's permission before evaluating any user code.
+     Only direct statement calls can propagate it down the call chain. */
+  if methodinfo = 0 & objectname = '' & typ = 'V' then do
+    if pos('N',modes) = 0 & pos('J',signature) = 0 & pos('W',signature) = 0 then do
       pollreg = reg(fresh('B'))
       call emit 'copy' pollreg || ',g99'
     end
@@ -2746,8 +2750,8 @@ checktransfer: procedure expose transfers thunkexit
   end
   return
 
-invoke: procedure = .string expose canescape retained current count code tok callbacks names
-  arg spec = .string, receiver = .string, mainpoint = .boolean
+invoke: procedure = .string expose localroots pollreg canescape retained current count code tok callbacks names
+  arg spec = .string, receiver = .string, safechain = .boolean
   arity = pos(':',spec)-3
   entry = substr(spec,arity+4)
   indirect = left(entry,2) = 'cb'
@@ -2850,12 +2854,49 @@ invoke: procedure = .string expose canescape retained current count code tok cal
     suffix = ',' || packet
   end
   prefix = op reg(dest) || ','
-  if mainpoint & left(spec,2) = 'PV' & left(entry,1) = 'p' & receiver = '' & indirect = 0 then call emit 'load g99,1'
+  handoff = safechain & left(spec,2) = 'PV' & left(entry,1) = 'p' & (receiver = '' | indirect)
+  if handoff then do
+    if pollreg = '' then call emit 'load g99,1'
+    else do
+      call callerroots 1
+      call emit 'copy g99,' || pollreg
+    end
+  end
   if words(route) = 3 then call virtualcall route,spec,prefix,suffix,0
   else call emit prefix || entry || suffix
+  /* Pop before either suspension or a nonlocal transfer can unwind us. */
+  if handoff & pollreg <> '' then call callerroots 0
   call endcall guarded
   call checktransfer
   return dest
+
+/* g108 holds marker kinds, g109 references to caller cells, g110 the
+   active length. Nested procedures can reassign outer variables, so
+   copying their object numbers or TEXT descriptors would be incorrect. */
+callerroots: procedure expose localroots pollreg
+  arg push = .boolean
+  n = words(localroots)
+  if n = 0 then return
+  skip = fresh('L')
+  call emit 'brf' skip || ',' || pollreg
+  if push then do
+    cell = reg(fresh('I'))
+    call emit 'iadd' cell || ',g110,' || n
+    call emit 'minattrs g108,' || cell
+    call emit 'minattrs g109,' || cell
+    do j = 1 to n
+      root = word(localroots,j)
+      marker = wordpos(gcmarker(root),'gcmark gctext gcmarkarray gctextarray')
+      if left(root,1) = 'A' then root = substr(root,2)
+      call emit 'iadd g110,g110,1'
+      call emit 'attrseti g108,g110,' || marker
+      call emit 'attrlink' cell || ',g109,g110'
+      call emit 'refmake' cell || ',' || reg(root)
+    end
+  end
+  else call emit 'isub g110,g110,' || n
+  call emit skip || ':'
+  return
 
 begincall: procedure = .boolean expose resumable withinmethod context methodstates states
   /* Restart at the call instruction, after evaluating actuals. */
@@ -5207,13 +5248,10 @@ simstatement: procedure expose names ibmscope tok context driveused methodstates
     call suspend '0'
     call emit 'br' held
     call emit mainhold || ':'
-    call emit 'call1' sink || ',advance(),' || due
+    call queuecall 'call1' sink || ',advance(),' || due
     call emit held || ':'
   end
-  else if context = '' then do
-    if pos('#this',names) = 0 then call emit 'load g99,1'
-    call emit 'call1' sink || ',advance(),' || due
-  end
+  else if context = '' then call queuecall 'call1' sink || ',advance(),' || due
   else do
     if subtype(context,'Kg24:0') = 0 then call fail 'HOLD requires a process'
     mode = reg(fresh('I'))
@@ -5236,14 +5274,25 @@ yieldprocess: procedure expose names withinmethod context
     call suspend '0'
     call emit 'br' finished
     call emit mainblock || ':'
-    call emit 'call' reg(fresh('I')) || ',runqueue()'
+    call queuecall 'call' reg(fresh('I')) || ',runqueue()'
     call emit finished || ':'
   end
-  else do
-    if pos('#this',names) = 0 then call emit 'load g99,1'
-    call emit 'call' reg(fresh('I')) || ',runqueue()'
-  end
+  else call queuecall 'call' reg(fresh('I')) || ',runqueue()'
   call checktransfer
+  return
+
+/* Queue handoff: 0 means no sweep, 1 means main, 2 means preserve the
+   active procedure frames as well as tracing the caller cells. */
+queuecall: procedure expose names pollreg current context
+  arg instruction = .string
+  safe = context = '' & pos('#this',names) = 0
+  if safe & current = '' then call emit 'load g99,1'
+  if safe & pollreg <> '' then do
+    call callerroots 1
+    call emit 'iadd g99,' || pollreg || ',' || pollreg
+  end
+  call emit instruction
+  if safe & pollreg <> '' then call callerroots 0
   return
 
 activateprocess: procedure expose tok context
@@ -5509,7 +5558,9 @@ eventruntime: procedure expose transfers
   say ' brf gcselected,r6'
   say ' ilt r5,g90,g91'
   say ' brt gcselected,r5'
+  say ' ieq g99,r6,2'
   say ' call collect()'
+  say ' load g99,0'
   say 'gcselected:'
   say ' call1 r4,successor(),r2'
   say ' ichkrng r4,1,g4'
@@ -7836,6 +7887,23 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   say ' minattrs g80,g4'
   say ' ret'
   say 'gcfinishwork() .locals=12'
+  say ' copy r6,g110'
+  say 'gccaller:'
+  say ' brf gcglobals,r6'
+  say ' attrgeti r7,r6,g108'
+  say ' attrlink r8,g109,r6'
+  /* r11 remains an alias until return. Never use it for scratch results. */
+  say ' reflink r11,r8'
+  say ' isub r6,r6,1'
+  do j = 1 to 4
+    say ' ine r2,r7,' || j
+    say ' brt gccallernext' || j || ',r2'
+    say ' call1 r3,' || word('gcmark gctext gcmarkarray gctextarray',j) || '(),r11'
+    say ' br gccaller'
+    say 'gccallernext' || j || ':'
+  end
+  say ' exit 1'
+  say 'gcglobals:'
   do j = 1 to words(gcroots)
     call gcedge word(gcroots,j),0
   end
@@ -7870,13 +7938,13 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
     if words(roots) = 1 then say ' brt gcinspect,r3'
     else do
       say ' brf gcstate' || j || ',r3'
-      say ' attrlink r6,g9,r1'
+      say ' attrlink r10,g9,r1'
       do k = 2 to words(roots)
         root = word(roots,k)
         markerfn = gcmarker(root)
         if left(root,1) = 'A' then root = substr(root,2)
         /* operating() links register j to saved cell j-2. */
-        say ' attrlink r4,r6,' || (substr(reg(root),2)-2)
+        say ' attrlink r4,r10,' || (substr(reg(root),2)-2)
         say ' call1 r3,' || markerfn || '(),r4'
       end
       say ' br gcinspect'

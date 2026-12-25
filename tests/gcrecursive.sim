@@ -1,0 +1,31 @@
+begin
+  class node(n); integer n; begin end;
+  integer total;
+  procedure descend(depth); integer depth;
+  begin
+    ref(node) kept;
+    ref(node) array nodes(1:2);
+    text view;
+    text array labels(1:2);
+    procedure churn;
+    begin
+      integer i;
+      text scratch;
+      kept :- new node(42);
+      view :- copy("xOK").sub(2,2);
+      for i := 1 step 1 until 4000 do begin
+        new node(i);
+        scratch :- blanks(20)
+      end
+    end;
+    kept :- new node(depth);
+    nodes(2) :- new node(10);
+    view :- copy("xOK").sub(2,2);
+    labels(1) :- copy("!");
+    if depth > 0 then descend(depth-1) else churn;
+    total := total + kept.n + nodes(2).n;
+    outtext(view); outtext(labels(1))
+  end;
+  descend(4);
+  outint(total,3); outimage
+end

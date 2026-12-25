@@ -703,8 +703,8 @@ metric: procedure = .int expose nl
   return value+0
 
 storagechecks: procedure expose work nl
-  do n = 1 to 9
-    key = word('gccycles gcsets gcframes gcload gcsuspended gcparameters gcinherited gcprocedure gcqueue',n)
+  do n = 1 to 11
+    key = word('gccycles gcsets gcframes gcload gcsuspended gcparameters gcinherited gcprocedure gcqueue gcrecursive gccallback',n)
     call startcase key
     call compilecase 'tests/' || key || '.sim',''
     call must 'cd' work '&& SIMULA_GC_STATS=1 timeout 30 rxvm program.rxbin >output'
@@ -713,15 +713,18 @@ storagechecks: procedure expose work nl
     if n = 2 then expected = '400 1 400'
     if n = 3 then expected = '4008'
     if n = 4 then expected = '100000 52500000'
-    if n = 5 | n = 7 | n = 9 then expected = 'OK42'
+    if n = 5 | n = 7 then expected = 'OK42'
     if n = 6 then expected = ' 34 67'
     if n = 8 then expected = 'AOK!42'
+    if n = 9 then expected = 'OK42OK42:17'
+    if n = 10 then expected = 'OK!OK!OK!OK!OK!102'
+    if n = 11 then expected = '1742'
     call equal substr(report,1,pos(nl || 'GC ',report)-1),expected
     if (n = 5 | n = 7 | n = 9) & metric(report,'deferred') <> 0 then call fail 'Direct HOLD deferred collection'
     slots = metric(report,'object_slots')
     if metric(report,'collections') < 2 then call fail 'No automatic sweep'
-    if metric(report,'object_live') <> word('3 401 0 1 1 0 1 0 1',n) then call fail 'Wrong surviving object count'
-    if slots > word('512 1500 1000 800 600 1000 600 300 400',n) then call fail 'Excess object slots' slots
+    if metric(report,'object_live') <> word('3 401 0 1 1 0 1 0 1 0 0',n) then call fail 'Wrong surviving object count'
+    if slots > word('512 1500 1000 800 600 1000 600 300 400 300 400',n) then call fail 'Excess object slots' slots
     if metric(report,'text_slots') > 512 then call fail 'Text slots not recycled'
     if n = 1 & metric(report,'text_live') <> 2 then call fail 'Wrong text frame count'
     if n = 3 | n = 6 then do
