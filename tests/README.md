@@ -12,7 +12,7 @@ and removes a private work directory. Install GNU coreutils for
 | `make conformance` | 52 checks linked to Common Base Language topics |
 | `make differential` | Offline comparison with IBM Release 12 listings, including reported differences |
 | `make enquiries` | Date, numeric limits, storage widths and file enquiries |
-| `make storage` | Collection of objects, TEXT and captured activations, including procedure locals and suspended process blocks |
+| `make storage` | [Storage cases](storage.txt) for objects, TEXT, procedure activations, connected blocks and suspended processes |
 | `make cases` | Numeric functions, arithmetic modes, compiler options and I/O |
 | `make compat` | Cases plus the [original and adapted corpus](compat/README.md) |
 | `make seven` | [Seven examples](seven/README.md), including two class libraries |

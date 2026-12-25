@@ -326,7 +326,8 @@ The generated program automatically reuses unreachable object slots and
 TEXT backing frames between main-program statements, inside eligible
 procedures, between simulation events and during a running process.
 The collector follows nested and recursive statement calls from main,
-including NAME arguments, remote methods and bound callbacks. Its
+including NAME, LABEL and SWITCH arguments, remote methods and bound
+callbacks. It also tracks implicit receivers in INSPECT and prefixed blocks. Its
 non-moving mark-and-sweep algorithm preserves object identity and shared SUB views.
 It releases captured procedure frames together when no reachable object
 can still use them. At a direct HOLD the collector traces fields and local
@@ -369,8 +370,8 @@ Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
 Text ordering follows the VM. Storage may grow between collection points,
-particularly inside functions called from expressions, connected blocks
-and procedures with LABEL or SWITCH parameters.
+particularly inside functions called from expressions, separately compiled
+procedure objects and loops controlled by a NAME parameter.
 
 SHORT INTEGER uses VM integers. Full IBM exception handling and hardware
 printer channels remain open. Source

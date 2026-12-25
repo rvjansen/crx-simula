@@ -1,0 +1,17 @@
+gccycles 3 512 |AZCDE 3000
+gcsets 401 1500 |400 1 400
+gcframes 0 1000 |4008
+gcload 1 800 |100000 52500000
+gcsuspended 1 600 |OK42
+gcparameters 0 1000 | 34 67
+gcinherited 1 600 |OK42
+gcprocedure 0 300 |AOK!42
+gcqueue 1 400 |OK42OK42:17
+gcrecursive 0 300 |OK!OK!OK!OK!OK!102
+gccallback 0 400 |1742
+gcname 0 300 |12OK42
+gcmethod 0 400 |OK42
+gcbusy 1 300 |OK42
+gcdesignators 0 300 |0OK2
+gcconnected 0 300 |4217
+gcinspect 1 300 |42

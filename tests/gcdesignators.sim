@@ -1,0 +1,33 @@
+begin
+  class node(n); integer n; begin end;
+  integer calls;
+  procedure route;
+  begin
+    ref(node) kept;
+    text view;
+    integer procedure index;
+    begin calls := calls+1; index := kept.n end;
+    switch choices := wrong,right;
+    switch delayed := choices(index);
+    procedure churn(target,table,late,mode);
+      name late; label target,late; switch table; integer mode;
+    begin
+      integer i;
+      for i := 1 step 1 until 2000 do new node(i);
+      if mode = 1 then goto target;
+      if mode = 2 then goto table(1);
+      if mode = 3 then goto late
+    end;
+    kept :- new node(2);
+    view :- copy("xOK").sub(2,2);
+    churn(wrong,delayed,choices(index),0);
+    outint(calls,1);
+    churn(first,delayed,choices(index),1);
+    wrong: outtext("bad"); goto done;
+    first: churn(wrong,delayed,choices(index),2);
+    right: if calls = 1 then churn(wrong,delayed,choices(index),3);
+    outtext(view); outint(calls,1);
+    done: outimage
+  end;
+  route
+end

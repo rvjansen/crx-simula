@@ -30,8 +30,7 @@ returning to main.
   evaluating the arguments. The procedure consumes it on entry and can
   pass it to nested and recursive calls, remote methods and callbacks.
   A method keeps its receiver alive even if the caller's last reference
-  changes. Functions, external procedure objects and procedures with
-  LABEL or SWITCH parameters stop this propagation.
+  changes. Functions and external procedure objects stop this propagation.
 - When main or an eligible procedure enters the scheduler, it can collect
   after one event returns and before the next process leaves the queue.
   The scheduler also passes permission to the selected process for this
@@ -50,8 +49,15 @@ later collection outside the active procedure chain.
 For NAME arguments the collector follows the caller's cells without
 evaluating the actual expression. It skips checks inside a FOR body
 when the control variable is a NAME alias, since its destination might
-belong to a temporary object. INSPECT and prefixed blocks can introduce
-additional implicit receivers and also inhibit collection.
+belong to a temporary object. LABEL parameters hold activation identifiers.
+SWITCH entries and NAME LABEL arguments use their declaration environment.
+The collector traces the environment without selecting a target.
+
+INSPECT keeps a copy of the selected reference for the duration of its
+branch. A prefixed block keeps its anonymous prefix object. The collector
+traces these receivers through nested calls and saves their locations
+when a process suspends. Leaving the block ends the receiver's lifetime
+as a root.
 
 The collector traces declared main-program references, arrays, TEXT
 descriptors and scheduled processes. An iterative worklist follows
@@ -90,6 +96,16 @@ and uses a counter to detect extra evaluations. [gcmethod](../tests/gcmethod.sim
 drops the global receiver reference before calling a virtual procedure
 through a callback. [gcbusy](../tests/gcbusy.sim) resumes a process and
 allocates 4,000 objects during one event without another HOLD.
+
+[gcdesignators](../tests/gcdesignators.sim) checks normal return, nonlocal
+jumps and lazy switch selection through a local index procedure.
+[gcconnected](../tests/gcconnected.sim) clears the original reference
+inside INSPECT and also tests an anonymous prefix. [gcinspect](../tests/gcinspect.sim)
+keeps the selected object alive across a HOLD.
+
+The [storage manifest](../tests/storage.txt) gives the source stem, expected
+live object count and maximum object slots for each case. Everything after
+`|` is the expected output, including any leading spaces.
 
 If tracing reaches an unrecognized suspended state or an object
 with a captured activation, collection defers the sweep of **all** pools.

@@ -1,0 +1,18 @@
+simulation begin
+  class node(n); integer n; begin end;
+  process class worker;
+  begin
+    inspect new node(42) do begin
+      hold(10);
+      outint(n,2); outimage
+    end
+  end;
+  integer i;
+  ref(worker) w;
+  w :- new worker;
+  activate w delay 1;
+  w :- none;
+  hold(2);
+  for i := 1 step 1 until 4000 do new node(i);
+  hold(20)
+end

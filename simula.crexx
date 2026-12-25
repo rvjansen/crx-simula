@@ -1239,10 +1239,12 @@ block: procedure expose localroots names slots tok kind idx ln tokenstart unit e
   priorlabels = words(slots)
   call blocklabels
   here = subword(slots,1,words(slots)-priorlabels)
+  /* Switch thunks can call a sibling procedure. Finalize its lexical
+     arguments before generating the call, excluding thunk temporaries. */
+  if classes <> '' | pending <> '' then call compilepending pending,classes
   do s = 1 to words(switches)
     call initswitch word(switches,s)
   end
-  if classes <> '' | pending <> '' then call compilepending pending,classes
   do while tok <> 'END'
     if tok <> ';' then call statement
     if tok <> 'END' then call need ';'
@@ -1494,37 +1496,26 @@ expression: procedure = .string expose tok kind backend
   end
   return lhs
 
-/* A method's own receiver is a traced local. A later INSPECT or
-   prefixed block introduces another receiver with no root record. */
-gcpoint: procedure = .boolean expose names current pollreg
-  if current = '' then return pos('#this',names) = 0
-  if pollreg = '' then return 0
-  marker = pos('#gcprocedure',names)
-  if marker = 0 then return 0
-  return pos('#this',left(names,marker-1)) = 0
+gcpoint: procedure = .boolean expose current pollreg withinmethod
+  return current = '' | (withinmethod & pollreg <> '')
 
 statement: procedure expose states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
-  /* No expression temporaries at statement boundaries. INSPECT and
-     prefixed blocks can still retain an anonymous receiver. */
+  /* At statement boundaries any connected receivers are in localroots. */
   mainpoint = current = ''
   /* A scheduled process can sweep its own live frame at a statement
      boundary. Do not propagate this permission into a suspending call. */
-  activepoint = 0
-  if pollreg <> '' & withinmethod = 0 & current <> '' then do
-    markerpos = pos('#gcsafe',names)
-    if markerpos > 0 then activepoint = pos('#this',left(names,markerpos-1)) = 0
-  end
+  saferule = 0
+  if context <> '' & withinmethod = 0 then saferule = wordpos('#gcsafe' || classkey(context),names) > 0
+  activepoint = saferule & pollreg <> ''
   if gcpoint() | activepoint then do
     skipgc = fresh('L')
     if mainpoint = 0 then call emit 'brf' skipgc || ',' || pollreg
     call emit 'igte g99,g90,g91'
     call emit 'brf' skipgc || ',g99'
-    if mainpoint then do
-      call emit 'load g99,0'
-      call emit 'call collect()'
-    end
+    if mainpoint then call emit 'load g99,0'
+    if mainpoint & localroots = '' then call emit 'call collect()'
     else do
-      /* g99 stays set through the sweep to protect active frame cells. */
+      /* Outside main, g99 stays set to protect active frame cells. */
       call emit 'call gcstart()'
       sinkgc = reg(fresh('I'))
       /* The active process has left the queue. Its receiver is not a
@@ -1625,12 +1616,9 @@ statement: procedure expose states safepoints withinmethod localroots pollreg sy
   if issimstmt(cmd) then do
     previouscount = words(states)
     call simstatement
-    /* Nested loops and blocks may suspend with local REF/TEXT cells in
-       the saved register vector. A connection inside the rule introduces
-       an implicit receiver ahead of the marker, so defer in that case. */
-    marker = wordpos('#gcsafe',names)
-    if marker > 0 & withinmethod = 0 & wordpos(cmd,'DETACH HOLD WAIT PASSIVATE') > 0 then do
-      if words(states) = previouscount+1 & pos('#this',subword(names,1,marker-1)) = 0 then do
+    /* A suspended block saves connected receivers alongside local cells. */
+    if saferule & wordpos(cmd,'DETACH HOLD WAIT PASSIVATE') > 0 then do
+      if words(states) = previouscount+1 then do
         roots = '-'
         do kroot = 1 to words(localroots)
           roots = roots || '/' || word(localroots,kroot)
@@ -1644,6 +1632,8 @@ statement: procedure expose states safepoints withinmethod localroots pollreg sy
     obj = newobject()
     before = names
     previous = slots
+    outerroots = localroots
+    localroots = localroots obj
     call connectfields refclass(obj),reg(obj)
     previoussystem = .string
     if transfers then do
@@ -1653,6 +1643,7 @@ statement: procedure expose states safepoints withinmethod localroots pollreg sy
       call emit 'copy g101,g75'
     end
     call block 0
+    localroots = outerroots
     if transfers then call emit 'copy g101,' || previoussystem
     names = before
     slots = previous
@@ -2667,12 +2658,10 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
   /* Consume the caller's permission before evaluating any user code.
      Only direct statement calls can propagate it down the call chain. */
   if objectname = '' & typ = 'V' then do
-    if pos('J',signature) = 0 & pos('W',signature) = 0 then do
-      names = '#gcprocedure' names
-      slots = '-' slots
-      pollreg = reg(fresh('B'))
-      call emit 'copy' pollreg || ',g99'
-    end
+    /* LABEL descriptors contain activation IDs. SWITCH and NAME LABEL
+       use the caller's rooted lexical cells, without selecting a target. */
+    pollreg = reg(fresh('B'))
+    call emit 'copy' pollreg || ',g99'
     call emit 'load g99,0'
   end
   do i = 1 to arity
@@ -2885,16 +2874,14 @@ invoke: procedure = .string expose localroots pollreg canescape retained current
   prefix = op reg(dest) || ','
   handoff = safechain & left(spec,2) = 'PV' & left(entry,1) = 'p'
   if handoff then do
+    call callerroots 1
     if pollreg = '' then call emit 'load g99,1'
-    else do
-      call callerroots 1
-      call emit 'copy g99,' || pollreg
-    end
+    else call emit 'copy g99,' || pollreg
   end
   if words(route) = 3 then call virtualcall route,spec,prefix,suffix,0
   else call emit prefix || entry || suffix
   /* Pop before either suspension or a nonlocal transfer can unwind us. */
-  if handoff & pollreg <> '' then call callerroots 0
+  if handoff then call callerroots 0
   call endcall guarded
   call checktransfer
   return dest
@@ -2907,7 +2894,7 @@ callerroots: procedure expose localroots pollreg
   n = words(localroots)
   if n = 0 then return
   skip = fresh('L')
-  call emit 'brf' skip || ',' || pollreg
+  if pollreg <> '' then call emit 'brf' skip || ',' || pollreg
   if push then do
     cell = reg(fresh('I'))
     call emit 'iadd' cell || ',g110,' || n
@@ -5326,13 +5313,13 @@ yieldprocess: procedure expose names withinmethod context
 queuecall: procedure expose names pollreg current context
   arg instruction = .string
   safe = gcpoint()
+  if safe then call callerroots 1
   if safe & current = '' then call emit 'load g99,1'
   if safe & pollreg <> '' then do
-    call callerroots 1
     call emit 'iadd g99,' || pollreg || ',' || pollreg
   end
   call emit instruction
-  if safe & pollreg <> '' then call callerroots 0
+  if safe then call callerroots 0
   return
 
 activateprocess: procedure expose tok context
@@ -5909,7 +5896,7 @@ membership: procedure = .string expose names slots
   call emit done || ':'
   return value
 
-inspectstmt: procedure expose tok names slots inputused cardimage textused
+inspectstmt: procedure expose localroots tok names slots inputused cardimage textused
   call need 'INSPECT'
   if tok = 'SYSIN' then do
     call scan
@@ -5928,7 +5915,8 @@ inspectstmt: procedure expose tok names slots inputused cardimage textused
   end
   obj = expression(1)
   call checktype obj,'R'
-  receiver = reg(fresh('I'))
+  connected = fresh('R')
+  receiver = reg(connected)
   call emit 'copy' receiver || ',' || reg(obj)
   done = fresh('L')
   if tok <> 'DO' & tok <> 'WHEN' then call fail 'Expected DO or WHEN'
@@ -5951,7 +5939,10 @@ inspectstmt: procedure expose tok names slots inputused cardimage textused
     outer = names
     saved = slots
     call connectfields cls,receiver
+    outerroots = localroots
+    localroots = localroots connected
     call statement
+    localroots = outerroots
     names = outer
     slots = saved
     call emit 'br' done
@@ -6019,7 +6010,7 @@ nextrule: procedure expose context innerchain idx ln tok kind names slots finish
   if tok <> ';' then call blocklabels
   /* Explicit INNER can leave prefix temporaries live after the call. */
   if tailentry & cls = context then do
-    names = '#gcsafe' names
+    names = '#gcsafe' || classkey(cls) names
     slots = '-' slots
   end
   if tok <> ';' then do while tok <> 'END'

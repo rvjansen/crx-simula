@@ -1,0 +1,23 @@
+begin
+  class node(n); integer n; begin end;
+  ref(node) item;
+  integer i;
+  procedure churn;
+  begin
+    integer k;
+    for k := 1 step 1 until 3000 do new node(k)
+  end;
+  item :- new node(42);
+  inspect item when node do begin
+    item :- none;
+    for i := 1 step 1 until 3000 do new node(i);
+    churn;
+    outint(n,2)
+  end;
+  node(17) begin
+    for i := 1 step 1 until 3000 do new node(i);
+    churn;
+    outint(n,2)
+  end;
+  outimage
+end
