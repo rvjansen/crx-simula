@@ -8,10 +8,17 @@ platform = argv[1]
 if wordpos(platform,'macos-arm64 macos-x86_64 linux-x64 windows-x64') = 0 then exit 2
 call run 'rxc simula'
 call run "rxas-boot simula"
-/* Include the compiler BIFs at build time. Simula programs need no
-   external standard library or cREXX compiler on the target machine. */
-if platform = "windows-x64" then call run "rxforge --cc cl --lean --no-stdlib -O1 -s -o package\bin\simc-core.exe simula.rxbin library.rxbin"
-else call run "rxforge --cc cc --lean --no-stdlib -O1 -s -o package/bin/simc-core simula.rxbin library.rxbin"
+call run 'rxc simc'
+call run 'rxas-boot simc'
+/* Only the driver needs process channels and filesystem operations.
+   Simula programs still use the lean runtime. */
+target = 'cc'
+extension = ''
+if platform = 'windows-x64' then do
+  target = 'cl'
+  extension = '.exe'
+end
+call run 'rxforge --cc' target '--no-stdlib -p rxfs -O1 -s -o package/simc' || extension 'simc.rxbin simula.rxbin library.rxbin'
 exit 0
 
 run: procedure

@@ -1,28 +1,57 @@
 .PHONY: all test conformance differential jesimport ibmprobes
-all: build/simula.rxbin
+EXE :=
+FORGE_CC := $(CC)
+ifeq ($(OS),Windows_NT)
+EXE := .exe
+FORGE_CC := cl
+endif
+SIMC := simc$(EXE)
+SDK_BIN ?= $(shell dirname "$$(command -v rxc)")
+
+all: $(SIMC)
+
+$(SIMC): build/compiler/simc.rxbin build/compiler/simula.rxbin
+	rxforge --cc "$(FORGE_CC)" --no-stdlib -p rxfs -O1 -s -o $@ $^ "$(SDK_BIN)/library.rxbin"
+
+build/compiler/simc.rxbin: simc.crexx build/compiler/simula.rxbin
+	rxc -i build/compiler -o build/compiler/simc simc
+	rxas-boot build/compiler/simc
+
+# Keep downloaded SDKs, packaged toolchains and unrelated work in build/.
+TEST_STEMS := bad bounds cards concat-fixed env-ebcdic forced solve-ebcdic
+BUILD_STEMS := simc simula check $(TEST_STEMS) $(basename $(notdir $(wildcard examples/*.sim tests/*.sim)))
+
+.PHONY: clean
+clean:
+	@$(RM) simc simc.exe build/compiler/simc.rxas build/compiler/simc.rxbin build/compiler/simula.rxas build/compiler/simula.rxbin
+	@rmdir build/compiler 2>/dev/null || true
+	@$(RM) $(foreach ext,rxas rxbin actual expected,$(addsuffix .$(ext),$(addprefix build/,$(BUILD_STEMS))))
+	@$(RM) $(addprefix build/,$(addsuffix .sim,$(TEST_STEMS))) build/bounds.log build/error.log
+	@$(RM) build/compatibility.tsv build/ibm.txt build/jes2.txt build/petstore-jes.txt build/petrush-jes.txt
+	@rmdir build 2>/dev/null || true
 
 .PHONY: verify
 verify: test differential compat seven ibmprobes
 	diff -u tests/compat/current.tsv build/compatibility.tsv
 
-build/simula.rxbin: simula.crexx
-	mkdir -p build
-	rxc -o build/simula simula
-	rxas build/simula
+build/compiler/simula.rxbin: simula.crexx
+	mkdir -p build/compiler
+	rxc -o build/compiler/simula simula
+	rxas-boot build/compiler/simula
 
-build/%.rxas: examples/%.sim build/simula.rxbin
-	./simc $< $@
+build/%.rxas: examples/%.sim $(SIMC)
+	./$(SIMC) $< $@
 
 build/%.rxbin: build/%.rxas
 	rxas $<
 
 .SECONDARY:
-test: build/simula.rxbin enquiries conformance ibmformat petstore petrush storage designators lifetimes runtime dispatch printers sequential direct
+test: $(SIMC) enquiries conformance ibmformat petstore petrush storage designators lifetimes runtime dispatch printers sequential direct
 	sh tests/run.sh
 
 .PHONY: ibmformat petstore petimport petrush rushimport storage control designators lifetimes runtime dispatch printers sequential direct
 differential: petstore petrush control designators lifetimes runtime dispatch printers sequential direct
-conformance differential ibmprobes ibmformat petstore petrush storage control designators lifetimes runtime dispatch printers sequential direct: build/simula.rxbin build/check.rxbin
+conformance differential ibmprobes ibmformat petstore petrush storage control designators lifetimes runtime dispatch printers sequential direct: $(SIMC) build/check.rxbin
 	sh tests/check $@
 
 petimport: build/check.rxbin
@@ -43,13 +72,13 @@ build/check.rxbin: tests/check.crexx
 	rxas build/check
 
 .PHONY: compat cases seven precision hercules
-cases: build/simula.rxbin build/check.rxbin
+cases: $(SIMC) build/check.rxbin
 	sh tests/check cases
 
 compat: cases
 	sh tests/check compat
 
-seven: build/simula.rxbin build/check.rxbin
+seven: $(SIMC) build/check.rxbin
 	sh tests/check seven
 
 precision hercules: build/check.rxbin
@@ -57,9 +86,9 @@ precision hercules: build/check.rxbin
 
 .PHONY: appendix
 INDEX_DECK ?= ../jcl/appendix-i.jcl
-appendix: build/simula.rxbin
+appendix: $(SIMC)
 	sh tests/ibm/appendix.sh "$(INDEX_DECK)"
 
 .PHONY: enquiries
-enquiries: build/simula.rxbin
+enquiries: $(SIMC)
 	sh tests/enquiries/run.sh

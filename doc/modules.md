@@ -1,10 +1,8 @@
 # Separate compilation
 
-A library is a directory of trusted `.smi` members. The shell driver
-and the native compiler accept the same `--module`, `--lib` and
-`--relink` options. The native compiler writes to standard output.
-The shell driver accepts an output filename and replaces it only after
-a successful translation.
+A library is a directory of trusted `.smi` members. The native
+compiler accepts `--module`, `--lib` and `--relink`. It replaces the
+output file only after a successful translation.
 
 ## Compile a class and a procedure
 

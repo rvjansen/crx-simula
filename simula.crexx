@@ -1,6 +1,13 @@
 options levelg
+namespace simula expose compiler
 import rxfnsb
 
+main: procedure
+  arg argv = .string[]
+  call compiler argv
+  return
+
+compiler: procedure
 arg argv = .string[]
 sourcefile = ''
 moduleflag = 0

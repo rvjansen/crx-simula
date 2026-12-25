@@ -1,0 +1,221 @@
+/* Native front end. The compiler and driver are linked into one image.
+   The compiler stage has its own stdout and exit status, even on failure. */
+options levelg
+import rxfnsb
+import _rxsysb
+import rxfs
+import simula
+
+arg argv = .string[]
+args = .string[]
+if argv[0] > 0 then do
+  if argv[1] == '--compiler' then do
+    do j = 2 to argv[0]
+      args[j-1] = argv[j]
+    end
+    call simula..compiler args
+    return
+  end
+end
+exit drive(argv)
+
+drive: procedure = .int
+  arg parameters = .string[]
+  args = .string[]
+  args[1] = '--compiler'
+  n = 1
+  mode = ''
+  source = ''
+  output = ''
+  cards = 0
+  i = 1
+  do while i <= parameters[0]
+    flag = parameters[i]
+    if flag == '--' then do
+      i = i+1
+      leave
+    end
+    if left(flag,2) <> '--' then leave
+    if wordpos(flag,'--rxas --rxbin --run --native --module --relink') > 0 then do
+      if mode <> '' then return help(2)
+      mode = flag
+    end
+    else if flag == '--cards' then cards = 1
+    else if flag == '--help' then return help(0)
+    else do
+      if wordpos(flag,'--lib --mode --digits --ibm-scope --ibm-labels --sysin-cards') = 0 then return help(2)
+      n = n+1
+      args[n] = flag
+      if wordpos(flag,'--mode --digits --lib') > 0 then do
+        i = i+1
+        if i > parameters[0] then return help(2)
+        n = n+1
+        args[n] = parameters[i]
+      end
+    end
+    i = i+1
+  end
+  if i > parameters[0] | i+1 < parameters[0] then return help(2)
+  if cards & mode = '--relink' then return help(2)
+  if mode = '--module' | mode = '--relink' then do
+    n = n+1
+    args[n] = mode
+  end
+  runafter = mode = '--run'
+  if runafter then mode = '--rxbin'
+  source = parameters[i]
+  if rxfs..isfile(source) <> 1 then return problem('Cannot read' source)
+  windows = rxfs..windows()
+  suffix = ''
+  if windows then suffix = '.exe'
+  home = rxfs..loadpath() || '/'
+  asmtool = home || 'bin/rxas-boot' || suffix
+  forge = home || 'forge/rxforge' || suffix
+  runner = home || 'rxlean' || suffix
+  /* Source builds use the SDK on PATH. Packages carry their own tools. */
+  if rxfs..isfile(asmtool) <> 1 then do
+    asmtool = 'rxas-boot' || suffix
+    runner = 'rxlean' || suffix
+    forge = 'rxforge' || suffix
+  end
+  else if mode = '--native' & rxfs..isfile(forge) <> 1 then return problem('Install the matching rxforge add-on beside simc')
+  if i < parameters[0] then output = parameters[i+1]
+  else do
+    slash = lastpos('/',source)
+    if windows then slash = max(slash,lastpos('\',source))
+    dot = lastpos('.',source)
+    stem = source
+    if dot > slash+1 then stem = left(source,dot-1)
+    output = stem || '.rxas'
+    if mode = '--native' then do
+      output = stem || suffix
+      if output == source then output = stem || '.out'
+    end
+    if mode = '--rxbin' then output = stem || '.rxbin'
+    if mode = '--module' then output = stem || '.smi'
+    if mode = '--relink' then output = stem || '.linked.rxas'
+  end
+  if output = '' then return help(2)
+  if rxfs..isdir(output) = 1 then return problem('Output is a directory:' output)
+  destination = canonical(output)
+  if rxfs..locatorequal(canonical(source),destination) then return problem('Output would overwrite source')
+  executable = home || 'simc' || suffix
+  if rxfs..locatorequal(canonical(executable),destination) then return problem('Output would overwrite simc')
+  source = rxfs..abspath(source)
+  work = ''
+  do attempt = 1 to 32
+    candidate = output || '.tmp.' || random(1,99999)
+    if rxfs..mkdir(candidate) = 0 then do
+      work = candidate
+      leave
+    end
+  end
+  if work = '' then return problem('Cannot create temporary directory beside' output)
+  base = work || '/program'
+  result = 1
+  do
+    if cards then do
+      call trimcards source,work || '/cards'
+      source = work || '/cards'
+    end
+    args[n+1] = source
+    result = build(executable,args,mode,asmtool,forge,windows,base,suffix,output)
+  on signal notready
+    result = problem('Cannot read or write files for' output)
+  end
+  call rxfs..delete work || '/cards'
+  call rxfs..delete base || '.rxas'
+  call rxfs..delete base || '.rxbin'
+  call rxfs..delete base || suffix
+  call rxfs..rmdir work
+  if result = 0 & runafter then do
+    program = .string[]
+    program[1] = rxfs..abspath(output)
+    result = processrun(runner,program)
+  on signal channel_error
+    return problem('Cannot launch' runner)
+  end
+  return result
+
+canonical: procedure = .string
+  arg path = .string
+  absolute = rxfs..abspath(path)
+  if rxfs..windows() then return absolute
+  slash = lastpos('/',absolute)
+  saved = rxfs..cwd()
+  if rxfs..chdir(left(absolute,slash)) <> 0 then return absolute
+  resolved = rxfs..cwd() || substr(absolute,slash)
+  if rxfs..chdir(saved) <> 0 then exit 1
+  return resolved
+
+trimcards: procedure
+  arg source = .string, destination = .string
+  data = readbinary(source) as .string
+  text = ''
+  start = 1
+  do while start <= length(data)
+    stop = pos('0a'x,data,start)
+    if stop = 0 then stop = length(data)+1
+    row = substr(data,start,stop-start)
+    if right(row,1) = '0d'x then row = left(row,length(row)-1)
+    text = text || left(row,min(72,length(row))) || '0a'x
+    start = stop+1
+  end
+  call writebinary destination,text as .binary
+  return
+
+build: procedure = .int
+  arg tool = .string, args = .string[], mode = .string, asmtool = .string, forge = .string, windows = .int, base = .string, suffix = .string, output = .string
+  captured = .string
+  sink = .addressredirect.output_string(reference captured)
+  status = 1
+  do
+    status = processrun(tool,args,,sink)
+    if status <> 0 then return problem(strip(captured,'T','0a'x))
+    product = base || '.rxas'
+    call writebinary product,captured as .binary
+    if mode = '--rxbin' | mode = '--native' then do
+      tool = asmtool
+      assemble = .string[]
+      assemble[1] = product
+      status = processrun(tool,assemble)
+      if status <> 0 then return status
+      product = base || '.rxbin'
+    end
+    if mode = '--native' then do
+      tool = forge
+      /* rxforge otherwise prefers the caller's SDK to its own archive.
+         CREXX updates the child environment without invoking a shell. */
+      address crexx "unsetenv CREXX_HOME"
+      if rc <> 0 then return problem('Cannot isolate the bundled linker')
+      cc = getenv('CC')
+      if cc = '' then cc = 'cc'
+      if windows then cc = 'cl'
+      link = .string[]
+      link[1] = '--lean'
+      link[2] = '--no-stdlib'
+      link[3] = '-s'
+      link[4] = '--cc'
+      link[5] = cc
+      link[6] = '-o'
+      link[7] = base || suffix
+      link[8] = product
+      status = processrun(tool,link)
+      if status <> 0 then return problem('Native linking failed. Check that' cc 'is on PATH and configured.')
+      product = base || suffix
+    end
+    if rxfs..rename(product,output) <> 0 then return problem('Cannot publish' output)
+  on signal channel_error
+    return problem('Cannot launch' tool)
+  end
+  return 0
+
+problem: procedure = .int
+  arg message = .string
+  call charout 'stderr',message || '0a'x
+  return 1
+
+help: procedure = .int
+  arg status = .int
+  say 'usage: simc [--rxas|--rxbin|--run|--native|--module|--relink] [--cards] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim [output]'
+  return status
