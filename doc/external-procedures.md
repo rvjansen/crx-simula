@@ -79,7 +79,7 @@ no IBM RTS TIME budget against which to reject a longer request.
   days. CPUTIME inherits the host C library's clock semantics.
 - BITS would need a free-storage model and a forced collection. The
   implemented width enquiries describe IBM storage, regardless of VM size.
-- Binary GET/PUT require fixed records with character conversion disabled.
+- Binary GET/PUT require fixed records. CP037 and Latin-1 are supported.
 - Use LINECNT without arguments for SYSOUT. Job 560 reported
   60 lines. Explicit SYSOUT arguments to LINECNT and FILENAME raised
   ZYQ077 on IBM. The compiler accepts LINECNT(SYSOUT) and rejects

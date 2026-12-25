@@ -1,0 +1,19 @@
+begin
+  external assembly procedure put,get;
+  ref(directfile) d;
+  integer i,n,expected;
+  d :- new directfile("octets"); d.setaccess("CP037");
+  d.open(blanks(256));
+  for i:=0 step 1 until 255 do begin
+    n:=(if i<128 then i else i-256)*16777216+i*65793;
+    put(d,n)
+  end;
+  d.outimage; d.close;
+  d.open(blanks(256)); d.inimage;
+  for i:=0 step 1 until 255 do begin
+    expected:=(if i<128 then i else i-256)*16777216+i*65793;
+    get(d,n);
+    if n<>expected then outint(i,4)
+  end;
+  d.close; outtext("done"); outimage
+end

@@ -45,6 +45,21 @@ record space with ASCII blanks. Job 564 produced allocations of 88, 72,
 preserves these bytes and adds ASCII blank padding. Run `make cases`
 to check the local output against both fixtures.
 
+### Mixed CP037 records
+
+TK5R Release 12 job 570 ran [mixed.sim](binary/mixed.sim) on
+25 December 2026. PUT started at position 2 and left the image at
+position 57. The [local fixture](../cases/binary-037.BIN.out.bin)
+contains the 56 bytes reported by RANK followed by 24 EBCDIC blanks
+to fill the 80-byte record. Byte 23 is 137 (lowercase i), even though
+the JES2 listing shows uppercase output. GET read back the values and
+the job returned 0000.
+
+Generate the job with
+`sh tests/ibm/binary/deck.sh "$JOBNAME" mixed >build/mixed.jcl`.
+Run `make cases` to check the record in all three arithmetic modes
+and to test every octet through a CP037 DIRECTFILE.
+
 ### Reading a different array descriptor
 
 TK5R jobs 565–567 used a six-element INTEGER array with bounds

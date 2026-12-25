@@ -1,0 +1,24 @@
+begin
+  external assembly procedure put,get;
+  ref(outfile) g; ref(infile) f;
+  integer i,k; short integer j; real x; long real y;
+  character c; boolean b; text t;
+  character array a(1:2);
+  i:=16909060; j:=-254; x:=1.5; y:=-256.5;
+  c:='A'; b:=true; t:-copy("Hi9"); a(1):='B'; a(2):='C';
+  g:-new outfile("BIN"); g.open(blanks(80));
+  g.outchar('X'); put(g,i,j,x,y,c,b,t,a);
+  outint(g.pos,4); outimage;
+  for k:=1 step 1 until g.pos-1 do begin
+    outint(rank(g.image.sub(k,1).getchar),4);
+    if mod(k,16)=0 then outimage
+  end;
+  outimage; g.outimage; g.close;
+  i:=0; j:=0; x:=0; y:=0; c:='?'; b:=false; t:="---";
+  a(1):='?'; a(2):='?';
+  f:-new infile("BIN"); f.open(blanks(80));
+  f.inimage; f.setpos(2); get(f,i,j,x,y,c,b,t,a);
+  outint(i,9); outint(j,5);
+  if x=1.5 and y=-256.5 and b then outchar(c);
+  outtext(t); outchar(a(1)); outchar(a(2)); outimage; f.close
+end

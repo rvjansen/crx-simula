@@ -58,3 +58,7 @@ binary-array 0 ibm370 out/arrays
 binary-rank 0 ibm370 out/ranks
 binary-get 0 native
 binary-get 0 ibm370
+binary-037 0 native out/BIN
+binary-037 0 decimal out/BIN
+binary-037 0 ibm370 out/BIN
+binary-octets 0 ibm370 out/octets

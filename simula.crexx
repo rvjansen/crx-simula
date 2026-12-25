@@ -956,8 +956,19 @@ libraryvalue: procedure = .string expose tok libraryused inputused
   if left(result,1) = 'S' then call textframe result
   return result
 
-/* NCC section 14. Determine the size before advancing either image.
-   Fixed unconverted records preserve all 256 octet values. */
+/* File images contain host characters. On CP037 files undo conversion
+   for raw fields on input, and compensate for it before OUTIMAGE. */
+binarymap: procedure
+  arg field = .string, encoded = .string, writing = .boolean
+  skip = fresh('L')
+  fn = 'imagebytes'
+  if writing then fn = 'bytesimage'
+  call emit 'brf' skip || ',' || encoded
+  call emit 'call1' field || ',' || fn || '(),' || field
+  call emit skip || ':'
+  return
+
+/* NCC section 14. Determine the size before advancing either image. */
 binaryio: procedure expose names slots tok kind libraryused
   arg writing = .boolean
   call need '('
@@ -976,8 +987,8 @@ binaryio: procedure expose names slots tok kind libraryused
   image = reg(fresh('S'))
   call emit 'attrgeti' tmp || ',' || obj || ',g58'
   call emit 'ichkrng' tmp || ',1,1'
-  call emit 'attrgeti' tmp || ',' || obj || ',g66'
-  call emit 'ichkrng' tmp || ',0,0'
+  encoded = reg(fresh('I'))
+  call emit 'attrgeti' encoded || ',' || obj || ',g66'
   call emit 'load' total || ',0'
   items = ''
   sizes = ''
@@ -1079,6 +1090,7 @@ binaryio: procedure expose names slots tok kind libraryused
       if writing then do
         call emit 'strlen' tmp || ',' || image
         call emit 'iadd' stopat || ',' || stopat || ',' || tmp
+        call binarymap header,encoded,writing
         call emit 'append' image || ',' || header
       end
       else do
@@ -1086,6 +1098,7 @@ binaryio: procedure expose names slots tok kind libraryused
         call emit 'strlen' tmp || ',' || header
         call emit 'substring' reg(part) || ',' || image || ',' || cur || ',' || tmp
         call emit 'iadd' cur || ',' || cur || ',' || tmp
+        call binarymap reg(part),encoded,writing
         call emit 'call4' tmp || ',bincheck(),' || header || ',' || reg(part) || ',' || reg(substr(item,2)) || ',' || width
       end
     end
@@ -1115,11 +1128,13 @@ binaryio: procedure expose names slots tok kind libraryused
       else do
         if realtype(t) then call emit 'call2' reg(part) || ',packhfp(),' || r || ',' || width
         else call emit 'call2' reg(part) || ',packint(),' || r || ',' || width
+        call binarymap reg(part),encoded,writing
         call emit 'append' image || ',' || reg(part)
       end
     end
     else do
       call emit 'substring' reg(part) || ',' || image || ',' || cur || ',' || width
+      if t <> 'S' & t <> 'C' then call binarymap reg(part),encoded,writing
       if t = 'S' then call textassign item,part
       else if t = 'C' then call emit 'copy' r || ',' || reg(part)
       else if realtype(t) then call emit 'call2' r || ',unpackhfp(),' || reg(part) || ',' || width
@@ -4959,6 +4974,11 @@ methodtarget: procedure expose bindings
 
 /* ISO-8859-1 to IBM code page 037 and the inverse, indexed by byte.
    The compiler source remains decoded text. */
+cp037table: procedure = .string
+  arg encode = .boolean
+  if encode then return '0x00010203372d2e2f1605250b0c0d0e0f101112133c3d322618193f271c1d1e1f405a7f7b5b6c507d4d5d5c4e6b604b61f0f1f2f3f4f5f6f7f8f97a5e4c7e6e6f7cc1c2c3c4c5c6c7c8c9d1d2d3d4d5d6d7d8d9e2e3e4e5e6e7e8e9bae0bbb06d79818283848586878889919293949596979899a2a3a4a5a6a7a8a9c04fd0a107202122232415061728292a2b2c090a1b30311a333435360838393a3b04143eff41aa4ab19fb26ab5bdb49a8a5fcaafbc908feafabea0b6b39dda9b8bb7b8b9ab6465626663679e687471727378757677ac69edeeebefecbf80fdfefbfcadae594445424643479c4854515253585556578c49cdcecbcfcce170dddedbdc8d8edf'
+  return '0x000102039c09867f978d8e0b0c0d0e0f101112139d8508871819928f1c1d1e1f80818283840a171b88898a8b8c050607909116939495960498999a9b14159e1a20a0e2e4e0e1e3e5e7f1a22e3c282b7c26e9eaebe8edeeefecdf21242a293bac2d2fc2c4c0c1c3c5c7d1a62c255f3e3ff8c9cacbc8cdcecfcc603a2340273d22d8616263646566676869abbbf0fdfeb1b06a6b6c6d6e6f707172aabae6b8c6a4b57e737475767778797aa1bfd0dddeae5ea3a5b7a9a7b6bcbdbe5b5dafa8b4d77b414243444546474849adf4f6f2f3f57d4a4b4c4d4e4f505152b9fbfcf9faff5cf7535455565758595ab2d4d6d2d3d530313233343536373839b3dbdcd9da9f'
+
 ebcdicrank: procedure = .string
   arg x = .string
   call checktype x,'C'
@@ -4968,7 +4988,7 @@ ebcdicrank: procedure = .string
   call emit 'load' ix || ',0'
   call emit 'strchar' ix || ',' || reg(x) || ',' || ix
   call emit 'ichkrng' ix || ',0,255'
-  call emit 'bgetu8' r || ',0x00010203372d2e2f1605250b0c0d0e0f101112133c3d322618193f271c1d1e1f405a7f7b5b6c507d4d5d5c4e6b604b61f0f1f2f3f4f5f6f7f8f97a5e4c7e6e6f7cc1c2c3c4c5c6c7c8c9d1d2d3d4d5d6d7d8d9e2e3e4e5e6e7e8e9bae0bbb06d79818283848586878889919293949596979899a2a3a4a5a6a7a8a9c04fd0a107202122232415061728292a2b2c090a1b30311a333435360838393a3b04143eff41aa4ab19fb26ab5bdb49a8a5fcaafbc908feafabea0b6b39dda9b8bb7b8b9ab6465626663679e687471727378757677ac69edeeebefecbf80fdfefbfcadae594445424643479c4854515253585556578c49cdcecbcfcce170dddedbdc8d8edf,' || ix
+  call emit 'bgetu8' r || ',' || cp037table(1) || ',' || ix
   return item
 
 characterfn: procedure = .string expose tok
@@ -4982,7 +5002,7 @@ characterfn: procedure = .string expose tok
   item = fresh('C')
   cp = reg(fresh('I'))
   call emit 'ichkrng' reg(x) || ',0,255'
-  call emit 'bgetu8' cp || ',0x000102039c09867f978d8e0b0c0d0e0f101112139d8508871819928f1c1d1e1f80818283840a171b88898a8b8c050607909116939495960498999a9b14159e1a20a0e2e4e0e1e3e5e7f1a22e3c282b7c26e9eaebe8edeeefecdf21242a293bac2d2fc2c4c0c1c3c5c7d1a62c255f3e3ff8c9cacbc8cdcecfcc603a2340273d22d8616263646566676869abbbf0fdfeb1b06a6b6c6d6e6f707172aabae6b8c6a4b57e737475767778797aa1bfd0dddeae5ea3a5b7a9a7b6bcbdbe5b5dafa8b4d77b414243444546474849adf4f6f2f3f57d4a4b4c4d4e4f505152b9fbfcf9faff5cf7535455565758595ab2d4d6d2d3d530313233343536373839b3dbdcd9da9f,' || reg(x)
+  call emit 'bgetu8' cp || ',' || cp037table(0) || ',' || reg(x)
   call emit 'load' reg(item) || ',""'
   call emit 'appendchar' reg(item) || ',' || cp
   return item
@@ -6634,6 +6654,23 @@ libraryruntime: procedure expose timed libraryused
   if wordpos('#BINARRAY',libraryused) > 0 then call binaryarrayruntime
   if wordpos('#HFP',libraryused) > 0 then call binaryrealruntime
   if wordpos('#BINARY',libraryused) > 0 then do
+    do direction = 0 to 1
+      fn = word('bytesimage imagebytes',direction+1)
+      say fn || '() .locals=7'
+      say ' load r1,""'
+      say ' load r2,0'
+      say ' strlen r3,a1'
+      say fn || 'next:'
+      say ' igte r4,r2,r3'
+      say ' brt' fn || 'done,r4'
+      say ' strchar r5,a1,r2'
+      say ' bgetu8 r6,' || cp037table(direction) || ',r5'
+      say ' appendchar r1,r6'
+      say ' iadd r2,r2,1'
+      say ' br' fn || 'next'
+      say fn || 'done:'
+      say ' ret r1'
+    end
     say 'packint() .locals=8'
     say ' iand r1,a1,72057594037927935'
     say ' copy r2,a2'
@@ -8739,7 +8776,7 @@ ioruntime: procedure expose libraryused
   say ' call1 r1,readoctet(),a2'
   say ' attrgeti r2,a1,g66'
   say ' brf plainpoint,r2'
-  say ' bgetu8 r3,0x000102039c09867f978d8e0b0c0d0e0f101112139d8508871819928f1c1d1e1f80818283840a171b88898a8b8c050607909116939495960498999a9b14159e1a20a0e2e4e0e1e3e5e7f1a22e3c282b7c26e9eaebe8edeeefecdf21242a293bac2d2fc2c4c0c1c3c5c7d1a62c255f3e3ff8c9cacbc8cdcecfcc603a2340273d22d8616263646566676869abbbf0fdfeb1b06a6b6c6d6e6f707172aabae6b8c6a4b57e737475767778797aa1bfd0dddeae5ea3a5b7a9a7b6bcbdbe5b5dafa8b4d77b414243444546474849adf4f6f2f3f57d4a4b4c4d4e4f505152b9fbfcf9faff5cf7535455565758595ab2d4d6d2d3d530313233343536373839b3dbdcd9da9f,r1'
+  say ' bgetu8 r3,' || cp037table(0) || ',r1'
   say ' ret r3'
   say 'plainpoint:'
   say ' ret r1'
@@ -8758,7 +8795,7 @@ ioruntime: procedure expose libraryused
   say ' strchar r6,a3,r4'
   say ' ichkrng r6,0,255'
   say ' brf rawbyte,r2'
-  say ' bgetu8 r7,0x00010203372d2e2f1605250b0c0d0e0f101112133c3d322618193f271c1d1e1f405a7f7b5b6c507d4d5d5c4e6b604b61f0f1f2f3f4f5f6f7f8f97a5e4c7e6e6f7cc1c2c3c4c5c6c7c8c9d1d2d3d4d5d6d7d8d9e2e3e4e5e6e7e8e9bae0bbb06d79818283848586878889919293949596979899a2a3a4a5a6a7a8a9c04fd0a107202122232415061728292a2b2c090a1b30311a333435360838393a3b04143eff41aa4ab19fb26ab5bdb49a8a5fcaafbc908feafabea0b6b39dda9b8bb7b8b9ab6465626663679e687471727378757677ac69edeeebefecbf80fdfefbfcadae594445424643479c4854515253585556578c49cdcecbcfcce170dddedbdc8d8edf,r6'
+  say ' bgetu8 r7,' || cp037table(1) || ',r6'
   say ' copy r6,r7'
   say 'rawbyte:'
   say ' call2 r7,writeoctet(),a2,r6'
@@ -8793,7 +8830,7 @@ ioruntime: procedure expose libraryused
   say 'fixedfirst:'
   say ' attrgeti r6,a1,g66'
   say ' brf fixedplain,r6'
-  say ' bgetu8 r7,0x000102039c09867f978d8e0b0c0d0e0f101112139d8508871819928f1c1d1e1f80818283840a171b88898a8b8c050607909116939495960498999a9b14159e1a20a0e2e4e0e1e3e5e7f1a22e3c282b7c26e9eaebe8edeeefecdf21242a293bac2d2fc2c4c0c1c3c5c7d1a62c255f3e3ff8c9cacbc8cdcecfcc603a2340273d22d8616263646566676869abbbf0fdfeb1b06a6b6c6d6e6f707172aabae6b8c6a4b57e737475767778797aa1bfd0dddeae5ea3a5b7a9a7b6bcbdbe5b5dafa8b4d77b414243444546474849adf4f6f2f3f57d4a4b4c4d4e4f505152b9fbfcf9faff5cf7535455565758595ab2d4d6d2d3d530313233343536373839b3dbdcd9da9f,r4'
+  say ' bgetu8 r7,' || cp037table(0) || ',r4'
   say ' copy r4,r7'
   say 'fixedplain:'
   say ' appendchar r5,r4'

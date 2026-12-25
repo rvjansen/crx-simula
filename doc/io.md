@@ -194,8 +194,10 @@ data sets. It does not reproduce BDAM allocation or space reclamation.
 
 ## Binary transfers
 
-Declare `external assembly procedure get, put;` and select
-`setaccess("FIXED")` before opening the file. Leave CP037 conversion off.
+Declare `external assembly procedure get, put;` and select a fixed
+record format before opening the file. Use `setaccess("FIXED")` for
+Latin-1 character data or `setaccess("CP037")` for IBM EBCDIC.
+Use the same encoding when reading the file.
 Use GET with an INFILE, PUT with an OUTFILE, or both with a DIRECTFILE.
 Call INIMAGE before the first GET and OUTIMAGE after the last PUT.
 Each call starts at the current position. If the group of variables
@@ -204,8 +206,12 @@ next record. A group larger than the image raises a range error.
 
 INTEGER and SHORT INTEGER occupy four and two bytes respectively,
 most significant byte first. Boolean values use one byte (0 or 1).
-Characters use one Latin-1 byte. TEXT transfers the current frame
-length, so allocate the receiving text before GET.
+Characters use one byte in the selected encoding. TEXT transfers the
+current frame length, so allocate the receiving text before GET.
+CP037 conversion applies to CHARACTER and TEXT values, including array
+elements, and to blank record padding. Numeric and Boolean values,
+array descriptors and internal alignment bytes retain their binary
+representation. The file image remains accessible as host characters.
 
 REAL and LONG REAL use four- and eight-byte IBM hexadecimal floating-point
 formats in all arithmetic modes. PUT rounds the fraction to 24 or 56 bits,
@@ -232,8 +238,9 @@ different bounds from those in the original declaration.
 The [scalar](../tests/cases/binary.sim) and
 [floating-point](../tests/cases/binary-real.sim) tests use local byte
 fixtures. The [array fixtures](../tests/ibm/README.md#binary-array-records)
-use IBM PUT dumps. Character and text payloads require translation
-between Latin-1 and EBCDIC. Full dataset interchange remains unverified.
+use IBM PUT dumps. The [mixed CP037 test](../tests/cases/binary-037.sim)
+checks one fixed record against the occupied bytes from IBM job 570.
+These checks cover record contents, not dataset blocking or transport.
 
 ## IBM record options
 
