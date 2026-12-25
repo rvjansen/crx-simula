@@ -1,6 +1,7 @@
 # Byte fixtures must retain their exact record contents on every platform.
 tests/cases/*.bin binary
 tests/*/reference.txt text eol=lf
+*.cmd text eol=crlf
 
 # GitHub Linguist classification for cREXX and imported samples.
 *.crexx linguist-language=REXX

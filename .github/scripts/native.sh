@@ -19,4 +19,21 @@ cp "$sdk/LICENSE" "$work/package/CREXX-LICENSE"
     rxc native
     rxas native
     rxvm native.rxbin -a "$2"
+    if [[ "$2" == windows-x64 ]]; then
+        mkdir -p build
+        cp simula.rxbin build/
+        cp ../../simc.cmd .
+        # Exercise the source driver separately from the packaged executable.
+        awk '{sub(/\r$/, ""); printf "%-72s00000001\r\n", $0}' recursive.sim > "card input.sim"
+        cmd.exe //d //c 'simc.cmd --cards --mode decimal --digits 34 "card input.sim" driver.rxas'
+        rxas driver
+        rxvm driver.rxbin > driver.txt
+        cmp result.txt driver.txt
+        cp driver.rxas saved.rxas
+        echo 'BEGIN INTEGER ; END' > invalid.sim
+        if cmd.exe //d //c 'simc.cmd invalid.sim driver.rxas'; then
+            exit 1
+        fi
+        cmp saved.rxas driver.rxas
+    fi
 )

@@ -35,6 +35,23 @@ and bytecode. To invoke the compiler directly, run
 to standard output. The driver sends errors to standard error and
 preserves the previous assembly on a compilation failure.
 
+On Windows, run these commands from the repository root in Command Prompt
+or PowerShell with the cREXX SDK on PATH. The first three commands build
+the compiler. Repeat the last three to compile and run a program.
+
+```bat
+mkdir build
+rxc -o build\simula simula
+rxas build\simula
+.\simc.cmd examples\recursive.sim build\recursive.rxas
+rxas build\recursive.rxas
+rxvm build\recursive.rxbin
+```
+
+The [Windows driver](simc.cmd) accepts the same options and optional output
+path as `./simc`. Only `--cards` requires Windows PowerShell for trimming
+source records to 72 bytes.
+
 ## Native compiler downloads
 
 The [Native compiler workflow](.github/workflows/native.yml) builds on pushes,
