@@ -31,8 +31,27 @@ array dumps, converts AB and XYZ from EBCDIC to Latin-1 and fills unused
 record space with ASCII blanks. Job 564 produced allocations of 88, 72,
 88 and 48 bytes for ranks 3, 4, 5 and 1. The [120-byte fixture](../cases/binary-rank.ranks.out.bin)
 preserves these bytes and adds ASCII blank padding. Run `make cases`
-to check the local output against both fixtures. The GET mismatch tests
-are local checks of the guide's rules.
+to check the local output against both fixtures.
+
+### Reading a different array descriptor
+
+TK5R jobs 565–567 used a six-element INTEGER array with bounds
+`(1:2,1:3)`. To generate the same SIMCG tests, run
+
+```sh
+sh tests/ibm/binary/get.sh "$JOBNAME" declared >build/declared.jcl
+sh tests/ibm/binary/get.sh "$JOBNAME" source >build/source.jcl
+sh tests/ibm/binary/get.sh "$JOBNAME" alias >build/alias.jcl
+```
+
+| Job | Observation |
+| --- | --- |
+| 565 | GET rejected a different rank, type or padded allocation with ZYQ077. It accepted five elements in the same 56 bytes. Receivers with shifted bounds and reshaped dimensions reached position 57, then failed when indexed using their declared bounds. |
+| 566 | All three receivers returned `11 21 12 22 13 23` using the source subscripts and ended with code 0000. |
+| 567 | Both `(3,1)` and `(-1,3)` returned 12. Both positions map to the same linear index as `(1,2)`. |
+
+The [local GET test](../cases/binary-get.sim) combines the five-element
+receiver with both alias reads. It runs in native and IBM 370 modes.
 
 ## Pet store application
 

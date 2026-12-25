@@ -56,3 +56,5 @@ binary-array 0 native out/arrays
 binary-array 0 decimal out/arrays
 binary-array 0 ibm370 out/arrays
 binary-rank 0 ibm370 out/ranks
+binary-get 0 native
+binary-get 0 ibm370

@@ -1079,7 +1079,7 @@ binaryio: procedure expose names slots tok kind libraryused
         call emit 'strlen' tmp || ',' || header
         call emit 'substring' reg(part) || ',' || image || ',' || cur || ',' || tmp
         call emit 'iadd' cur || ',' || cur || ',' || tmp
-        call emit 'call2' tmp || ',bincheck(),' || header || ',' || reg(part)
+        call emit 'call4' tmp || ',bincheck(),' || header || ',' || reg(part) || ',' || reg(substr(item,2)) || ',' || width
       end
     end
     if whole then do
@@ -2439,7 +2439,7 @@ component: procedure = .string
 
 /* Each array stores its rank and lower/upper pairs before the data.
    Passing the vector by reference preserves both shape and elements. */
-subscript: procedure = .string expose tok
+subscript: procedure = .string expose tok libraryused
   arg spec = .string
   arr = reg(substr(spec,2))
   call need '('
@@ -2448,6 +2448,15 @@ subscript: procedure = .string expose tok
   lo = reg(fresh('I'))
   hi = reg(fresh('I'))
   extent = reg(fresh('I'))
+  /* Binary GET installs a linear descriptor. Other arrays retain
+     per-axis checks. The marker lives on the rank cell, not the data. */
+  linear = reg(fresh('I'))
+  stride = reg(fresh('I'))
+  call emit 'load' stride || ',1'
+  call emit 'attrlink' linear || ',' || arr || ',' || stride
+  marker = reg(fresh('I'))
+  call emit 'getattrs' marker || ',' || linear
+  if wordpos('#FREEARRAY',libraryused) = 0 then libraryused = libraryused '#FREEARRAY'
   call emit 'attrgeti' rank || ',1,' || arr
   call emit 'load' off || ',0'
   dim = 1
@@ -2457,19 +2466,38 @@ subscript: procedure = .string expose tok
     call emit 'ichkrng' rank || ',' || dim || ',10000000'
     call emit 'attrgeti' lo || ',' || (dim*2) || ',' || arr
     call emit 'attrgeti' hi || ',' || (dim*2+1) || ',' || arr
-    call emit 'ichkrng' reg(ix) || ',' || lo || ',' || hi
     call emit 'isub' extent || ',' || hi || ',' || lo
     call emit 'iadd' extent || ',' || extent || ',1'
+    ordinary = fresh('L')
+    nextaxis = fresh('L')
+    call emit 'brf' ordinary || ',' || marker
+    call emit 'isub' hi || ',' || reg(ix) || ',' || lo
+    call emit 'imult' hi || ',' || hi || ',' || stride
+    call emit 'iadd' off || ',' || off || ',' || hi
+    call emit 'imult' stride || ',' || stride || ',' || extent
+    call emit 'br' nextaxis
+    call emit ordinary || ':'
+    call emit 'ichkrng' reg(ix) || ',' || lo || ',' || hi
     call emit 'imult' off || ',' || off || ',' || extent
     call emit 'iadd' off || ',' || off || ',' || reg(ix)
     call emit 'isub' off || ',' || off || ',' || lo
+    call emit nextaxis || ':'
     if tok <> ',' then leave
     call scan
     dim = dim+1
   end
   call need ')'
   call emit 'ichkrng' rank || ',' || dim || ',' || dim
+  normal = fresh('L')
+  done = fresh('L')
+  call emit 'brf' normal || ',' || marker
+  call emit 'isub' stride || ',' || stride || ',1'
+  call emit 'ichkrng' off || ',0,' || stride
+  call emit 'call2' off || ',freeoffset(),' || arr || ',' || off
+  call emit 'br' done
+  call emit normal || ':'
   call emit 'iadd' off || ',' || off || ',' || (dim*2+2)
+  call emit done || ':'
   return off
 
 /* An array attribute is stored in the indexed field of its owner.
@@ -7584,9 +7612,10 @@ binaryarrayruntime: procedure
   say ' substring r3,a1,r1,r2'
   say ' call2 r4,unpackint(),r3,r2'
   say ' ret r4'
-  /* Compare allocation, rank, element type and unpadded element count.
-     The receiving array retains its own lower bounds. */
-  say 'bincheck() .locals=12'
+  /* Jobs 565-567: allocation is compared after doubleword rounding.
+     Restore the strides and linear interval, even if the padded size
+     hides a different number of elements. */
+  say 'bincheck() .locals=26'
   say ' call1 r1,binsize(),a1'
   say ' call1 r2,binsize(),a2'
   say ' ichkrng r2,r1,r1'
@@ -7596,20 +7625,68 @@ binaryarrayruntime: procedure
   say ' substring r6,a2,r3,r4'
   say ' seq r7,r5,r6'
   say ' ichkrng r7,1,1'
-  say ' call1 r8,bincount(),a1'
-  say ' call1 r9,bincount(),a2'
-  say ' ichkrng r9,r8,r8'
+  say ' load r3,20'
+  say ' load r4,4'
+  say ' substring r5,a2,r3,r4'
+  say ' call2 r8,unpackint(),r5,r4'
+  say ' load r3,24'
+  say ' substring r5,a2,r3,r4'
+  say ' call2 r9,unpackint(),r5,r4'
+  say ' isub r9,r9,r8'
+  say ' iadd r9,r9,1'
+  say ' ichkrng r9,1,32767'
+  say ' strlen r10,a2'
+  say ' imult r11,r9,a4'
+  say ' iadd r11,r11,r10'
+  say ' isub r12,r1,7'
+  say ' ichkrng r11,r12,r1'
+  say ' attrgeti r13,1,a3'
+  say ' seq r7,a1,a2'
+  say ' brt binmark,r7'
+  say ' imult r14,r13,2'
+  say ' iadd r14,r14,1'
+  say ' iadd r25,r9,r14'
+  say ' setattrs a3,r25'
+  say ' attrseti a3,1,r13'
+  /* A descriptor has no individual lower bounds. Choose one-based
+     higher axes and absorb the remaining origin in the first axis. */
+  say ' load r15,1'
+  say ' load r16,30'
+  say ' load r17,2'
+  say ' load r18,2'
+  say 'binextent:'
+  say ' isub r19,r14,1'
+  say ' ieq r7,r17,r19'
+  say ' brt binlastaxis,r7'
+  say ' substring r5,a2,r16,r18'
+  say ' call2 r20,unpackint(),r5,r18'
+  say ' ichkrng r20,1,r9'
+  say ' isub r8,r8,r20'
+  say ' iadd r16,r16,2'
+  say ' br binstride'
+  say 'binlastaxis:'
+  say ' copy r20,r9'
+  say 'binstride:'
+  say ' imod r21,r20,r15'
+  say ' ichkrng r21,0,0'
+  say ' idiv r22,r20,r15'
+  say ' attrseti a3,r17,1'
+  say ' iadd r17,r17,1'
+  say ' attrseti a3,r17,r22'
+  say ' copy r15,r20'
+  say ' iadd r17,r17,1'
+  say ' ilt r7,r17,r14'
+  say ' brt binextent,r7'
+  say ' attrgeti r22,3,a3'
+  say ' iadd r22,r22,r8'
+  say ' isub r22,r22,1'
+  say ' attrseti a3,2,r8'
+  say ' attrseti a3,3,r22'
+  say 'binmark:'
+  say ' load r23,1'
+  say ' attrlink r24,a3,r23'
+  say ' setattrs r24,1'
   say ' ret r9'
-  say 'bincount() .locals=7'
-  say ' load r1,20'
-  say ' load r2,4'
-  say ' substring r3,a1,r1,r2'
-  say ' call2 r4,unpackint(),r3,r2'
-  say ' load r1,24'
-  say ' substring r3,a1,r1,r2'
-  say ' call2 r5,unpackint(),r3,r2'
-  say ' isub r6,r5,r4'
-  say ' ret r6'
   return
 
 decimalruntime: procedure

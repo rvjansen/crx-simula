@@ -240,3 +240,8 @@
 ||
 @binary-rank
 ||
+@binary-get
+|BEFORE|
+|AFTER 57|
+| 11 21 12 22 13 23 12 12|
+||

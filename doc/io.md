@@ -216,9 +216,18 @@ lose low fraction bits. Use IBM 370 mode to preserve the full fraction.
 Whole arrays count as one argument each. The first subscript varies
 fastest. For non-text arrays, PUT includes the IBM Release 12 descriptor
 and pads the allocation to a multiple of eight bytes. GET checks the
-element type, rank, allocation size and element count before filling
-the receiving array. It retains the receiver's bounds. TEXT arrays
-have no descriptor. Allocate each receiving frame to the expected length.
+element type, rank and padded allocation size. Equal allocations can
+hold different element counts. GET adopts the stored element count,
+strides and linear index range. Subscripts on the loaded array are
+checked against that combined range. Ordinary arrays keep per-axis
+checks. TEXT arrays have no descriptor. Allocate each receiving frame
+to the expected length.
+
+The IBM descriptor does not record individual lower bounds. If the
+descriptor differs from the receiver's, the compiler uses one-based
+higher dimensions and adjusts the first lower bound to reproduce the
+stored linear origin. LOWERBOUND and UPPERBOUND can therefore report
+different bounds from those in the original declaration.
 
 The [scalar](../tests/cases/binary.sim) and
 [floating-point](../tests/cases/binary-real.sim) tests use local byte

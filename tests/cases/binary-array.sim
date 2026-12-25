@@ -15,7 +15,7 @@ begin
   put(g,d); g.outimage; put(g,e); g.outimage; put(g,h); g.outimage;
   put(g,t); g.outimage;
   g.locate(1); g.inimage; get(g,z);
-  outint(z(2,1),2); outint(z(1,2),3);
+  outint(z(0,3),2); outint(z(-1,4),3);
   b(1):=0; c(1):=0; d(2):=0; e(1):=false; h(2):='?';
   t(1):="--"; t(2):="-";
   g.inimage; get(g,b); g.inimage; get(g,c); g.inimage; get(g,d);
