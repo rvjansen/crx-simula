@@ -1,0 +1,10 @@
+begin
+  external assembly procedure get,put;
+  ref(infile) f; ref(outfile) g; long real y;
+  f :- new infile("lowin"); f.setaccess("fixed"); f.open(blanks(8));
+  g :- new outfile("lowout"); g.setaccess("fixed"); g.open(blanks(8));
+  f.inimage; while not f.endfile do begin
+    get(f,y); put(g,y); g.outimage; f.inimage
+  end;
+  f.close; g.close
+end

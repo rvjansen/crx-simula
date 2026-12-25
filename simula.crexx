@@ -983,7 +983,7 @@ binaryio: procedure expose names slots tok kind libraryused
     if kind <> 'ID' then call fail 'Expected binary variable'
     item = lookup()
     t = left(item,1)
-    if pos(t,'IBCS') = 0 | (tok <> ',' & tok <> ')') then call fail 'Unsupported binary variable'
+    if pos(t,'IBCSFQ') = 0 | (tok <> ',' & tok <> ')') then call fail 'Unsupported binary variable'
     width = reg(fresh('I'))
     if t = 'S' then do
       call textrefresh item
@@ -991,9 +991,15 @@ binaryio: procedure expose names slots tok kind libraryused
     end
     else do
       n = 1
+      m = wordpos('#width' || item,names)
+      if realtype(t) then do
+        n = 4
+        if t = 'Q' then n = 8
+        if m > 0 then if word(slots,m) = 'LONG' then n = 8
+        if wordpos('#HFP',libraryused) = 0 then libraryused = libraryused '#HFP'
+      end
       if t = 'I' then do
         n = 4
-        m = wordpos('#width' || item,names)
         if m > 0 then if word(slots,m) = 'SHORT' then n = 2
       end
       call emit 'load' width || ',' || n
@@ -1040,7 +1046,8 @@ binaryio: procedure expose names slots tok kind libraryused
         call emit 'append' image || ',' || r
       end
       else do
-        call emit 'call2' reg(part) || ',packint(),' || r || ',' || width
+        if realtype(t) then call emit 'call2' reg(part) || ',packhfp(),' || r || ',' || width
+        else call emit 'call2' reg(part) || ',packint(),' || r || ',' || width
         call emit 'append' image || ',' || reg(part)
       end
     end
@@ -1048,6 +1055,7 @@ binaryio: procedure expose names slots tok kind libraryused
       call emit 'substring' reg(part) || ',' || image || ',' || cur || ',' || width
       if t = 'S' then call textassign item,part
       else if t = 'C' then call emit 'copy' r || ',' || reg(part)
+      else if realtype(t) then call emit 'call2' r || ',unpackhfp(),' || reg(part) || ',' || width
       else call emit 'call2' r || ',unpackint(),' || reg(part) || ',' || width
       call emit 'iadd' cur || ',' || cur || ',' || width
     end
@@ -6445,9 +6453,10 @@ fieldarray: procedure = .string
   return 'A' || arr
 
 libraryruntime: procedure expose libraryused
+  if wordpos('#HFP',libraryused) > 0 then call binaryrealruntime
   if wordpos('#BINARY',libraryused) > 0 then do
     say 'packint() .locals=8'
-    say ' iand r1,a1,4294967295'
+    say ' iand r1,a1,72057594037927935'
     say ' copy r2,a2'
     say ' load r3,""'
     say 'packnext:'
@@ -7321,6 +7330,106 @@ numericline: procedure = .string expose backend
   result = prefix || 'd' || suffix dest || ',' || a || ',' || b
   if hexop & wordpos(suffix,'mult div pow mod') > 0 then result = result || nl || 'call2' dest || ',hchop(),' || dest || ',' || scale
   return result
+
+/* HFP stores a biased base-16 exponent and a 24- or 56-bit fraction.
+   Use working precision here, without rounding each scaling operation
+   to a Simula REAL. The fraction fits in a signed VM integer. */
+binaryrealruntime: procedure expose backend workingdigits
+  say 'packhfp() .locals=12'
+  if backend = 'decimal' then say ' setnumdgts 200'
+  say ' copy r1,a1'
+  say ' load r2,64'
+  say ' load r3,0'
+  say numericline('feq r4,r1,0.0',0)
+  say ' brt hfpzero,r4'
+  say numericline('flt r4,r1,0.0',0)
+  say ' brf hfphigh,r4'
+  say ' load r3,128'
+  say numericline('fsub r1,0.0,r1',0)
+  say 'hfphigh:'
+  say numericline('flt r4,r1,1.0',0)
+  say ' brt hfplow,r4'
+  say numericline('fdiv r1,r1,16.0',0)
+  say ' iadd r2,r2,1'
+  say ' ichkrng r2,0,127'
+  say ' br hfphigh'
+  say 'hfplow:'
+  say numericline('fgte r4,r1,0.0625',0)
+  say ' brt hfpfraction,r4'
+  say ' isub r2,r2,1'
+  say ' ilt r4,r2,0'
+  say ' brt hfpzero,r4'
+  say numericline('fmult r1,r1,16.0',0)
+  say ' br hfplow'
+  say 'hfpfraction:'
+  say ' load r5,16777216'
+  say ' ieq r4,a2,4'
+  say ' brt hfpscale,r4'
+  say ' load r5,72057594037927936'
+  say 'hfpscale:'
+  say numericline('itof r6,r5',0)
+  say numericline('fmult r1,r1,r6',0)
+  say numericline('fidiv r7,r1,1.0',0)
+  say numericline('fsub r8,r1,r7',0)
+  say numericline('ftoi r7',0)
+  say numericline('flt r4,r8,0.5',0)
+  say ' brt hfpheader,r4'
+  say ' iadd r7,r7,1'
+  say ' ilt r4,r7,r5'
+  say ' brt hfpheader,r4'
+  say ' idiv r7,r7,16'
+  say ' iadd r2,r2,1'
+  say ' ichkrng r2,0,127'
+  say 'hfpheader:'
+  say ' iadd r2,r2,r3'
+  say ' br hfpbytes'
+  say 'hfpzero:'
+  say ' load r2,0'
+  say ' load r7,0'
+  say 'hfpbytes:'
+  say ' isub r8,a2,1'
+  say ' call2 r9,packint(),r7,r8'
+  say ' load r10,""'
+  say ' appendchar r10,r2'
+  say ' append r10,r9'
+  if backend = 'decimal' then say ' setnumdgts' workingdigits
+  say ' ret r10'
+  say 'unpackhfp() .locals=9'
+  if backend = 'decimal' then say ' setnumdgts 200'
+  say ' load r1,0'
+  say ' strchar r2,a1,r1'
+  say ' iand r3,r2,127'
+  say ' isub r3,r3,64'
+  say ' load r4,0'
+  say 'hfpread:'
+  say ' iadd r1,r1,1'
+  say ' strchar r5,a1,r1'
+  say ' imult r4,r4,256'
+  say ' iadd r4,r4,r5'
+  say ' isub r3,r3,2'
+  say ' iadd r5,r1,1'
+  say ' ilt r6,r5,a2'
+  say ' brt hfpread,r6'
+  say ' ilt r6,r2,128'
+  say ' brt hfppositive,r6'
+  say ' imult r4,r4,-1'
+  say 'hfppositive:'
+  say numericline('itof r7,r4',0)
+  say 'hfpup:'
+  say ' igte r6,r3,0'
+  say ' brt hfpdown,r6'
+  say numericline('fdiv r7,r7,16.0',0)
+  say ' iadd r3,r3,1'
+  say ' br hfpup'
+  say 'hfpdown:'
+  say ' brf hfpdone,r3'
+  say numericline('fmult r7,r7,16.0',0)
+  say ' isub r3,r3,1'
+  say ' br hfpdown'
+  say 'hfpdone:'
+  if backend = 'decimal' then say ' setnumdgts' workingdigits
+  say ' ret r7'
+  return
 
 decimalruntime: procedure
   say 'decget() .locals=3'

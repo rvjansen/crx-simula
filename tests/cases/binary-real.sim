@@ -1,0 +1,16 @@
+begin
+  external assembly procedure get,put;
+  ref(directfile) d;
+  real x; long real y;
+  d :- new directfile("floats"); d.setaccess("fixed"); d.open(blanks(12));
+  x := 1.5; y := -256.5; put(d,x,y);
+  x := -0.5; y := 1 + 1.0&&0 / 4294967296.0&&0; put(d,x,y);
+  x := 0; y := 0; put(d,x,y);
+  x := 1.0 / 256; y := 16; put(d,x,y); d.outimage;
+  d.locate(1); d.inimage;
+  get(d,x,y); if x = 1.5 and y = -256.5 then outtext("first");
+  get(d,x,y); if x = -0.5 and y > 1 then outtext(" second");
+  get(d,x,y); if x = 0 and y = 0 then outtext(" zero");
+  get(d,x,y); if x = 1.0 / 256 and y = 16 then outtext(" powers");
+  outimage; d.close
+end

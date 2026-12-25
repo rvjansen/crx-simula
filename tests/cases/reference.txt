@@ -224,3 +224,8 @@
 |-254 -2 7|
 |256 -1|
 ||
+@binary-real
+|first second zero powers|
+||
+@hfp-bits
+||

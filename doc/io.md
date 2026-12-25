@@ -205,9 +205,17 @@ next record. A group larger than the image raises a range error.
 INTEGER and SHORT INTEGER occupy four and two bytes respectively,
 most significant byte first. Boolean values use one byte (0 or 1).
 Characters use one Latin-1 byte. TEXT transfers the current frame
-length, so allocate the receiving text before GET. These encodings
-have been checked against [local byte fixtures](../tests/cases/binary.sim).
-Interchange with IBM datasets remains unverified.
+length, so allocate the receiving text before GET.
+
+REAL and LONG REAL use four- and eight-byte IBM hexadecimal floating-point
+formats in all arithmetic modes. PUT rounds the fraction to 24 or 56 bits,
+with ties away from zero. Underflow produces zero and overflow raises a
+range error. Native arithmetic uses binary64, so reading a LONG REAL can
+lose low fraction bits. Use IBM 370 mode to preserve the full fraction.
+
+The [scalar](../tests/cases/binary.sim) and
+[floating-point](../tests/cases/binary-real.sim) tests compare output
+with local byte fixtures. Interchange with IBM datasets remains unverified.
 
 ## IBM record options
 

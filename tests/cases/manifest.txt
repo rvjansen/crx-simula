@@ -45,3 +45,7 @@ freeio 0 ibm370 in/data out/result out/records
 freeio 0 native in/data out/result out/records
 binary 0 native out/packed out/raw
 binary 0 ibm370 out/packed out/raw
+binary-real 0 native out/floats
+binary-real 0 decimal out/floats
+binary-real 0 ibm370 out/floats
+hfp-bits 0 ibm370 in/lowin out/lowout
