@@ -9,6 +9,27 @@ enquiry() {
     printf '%s\n' "$2" | diff -u - "$work/result"
 }
 enquiry bits ' 32 32 16 64 32  8'
+unset SIMULA_STORAGE_BYTES
+enquiry freebits '     6091328
+     192
+     192
+     256
+    8128
+    8128
+       0
+     128
+     256
+       0'
+enquiry bitsizes '     6091328
+      64
+     128
+     192
+     256
+     192
+    3776
+       0'
+enquiry bitsnested '  768    0saved'
+SIMULA_STORAGE_BYTES=64 enquiry bitsbudget '512 320 0 512'
 enquiry bounds '   5.397605E-79   5.397605E-79   7.237005E+75   7.237006E+75'
 enquiry filename '[  SAMPLE]'
 enquiry linecnt '   60'

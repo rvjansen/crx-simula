@@ -50,7 +50,7 @@ usage: procedure
 say 'usage: simc [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int
   syscards = cardsarg
   ibmlabels = labelarg
@@ -78,6 +78,8 @@ compile: procedure expose timed timerdepth gcobjects looplimit localroots pollre
   code = ''
   count = 1
   globals = 114
+  bitsrequest = 0
+  bitarrays = ''
   safepoints = ''
   cardimage = 0
   gcroots = ''
@@ -318,7 +320,7 @@ compile: procedure expose timed timerdepth gcobjects looplimit localroots pollre
   say code || funcs
   /* The packaged beta.3 assembler can still run scalar programs without
      the later attribute instructions used by the Simula heap. */
-  if gcclasses <> '' | textused | pos(',g81',funcs) > 0 then call gcruntime
+  if gcclasses <> '' | textused | pos(',g81',funcs) > 0 | wordpos('BITS',libraryused) > 0 then call gcruntime
   else do
     say 'collect() .locals=1'
     say ' ret'
@@ -798,8 +800,8 @@ librarydecl: procedure = .string expose names slots tok
   arg localnames = .string
   entries = 'CLOCK TIMER CPUTIME TIMEOFDAY PARM GETID MAXINT MAXSHORT ERROR SETCC MIN MAX'
   entries = entries 'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH'
-  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT GET PUT SETTIME'
-  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVVVVV'
+  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT GET PUT SETTIME BITS'
+  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVVVVVI'
   implicit = tok = '%'
   t = 'V'
   call scan
@@ -854,7 +856,7 @@ libraryentry: procedure = .boolean expose names slots
   if n = 0 then return 0
   return left(word(slots,n),1) = 'X'
 
-libraryvalue: procedure = .string expose tok libraryused inputused
+libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused inputused
   fn = tok
   entry = lookup()
   if entry = 'XV' then call fail 'Procedure has no result'
@@ -862,6 +864,19 @@ libraryvalue: procedure = .string expose tok libraryused inputused
   result = fresh(substr(entry,2))
   r = reg(result)
   if fn = 'MAXINT' then call emit 'load' r || ',2147483647'
+  else if fn = 'BITS' then do
+    bitsrequest = 1
+    used = reg(fresh('I'))
+    call emit 'load' used || ',0'
+    do ai = 1 to words(bitarrays) by 3
+      vector = word(bitarrays,ai)
+      call emit 'load' r || ',' || word(bitarrays,ai+1)
+      call emit 'call2' r || ',bitsarray(),' || vector || ',' || r
+      call emit 'iadd' used || ',' || used || ',' || r
+      if word(bitarrays,ai+2) = 'nested' then call emit 'iadd' used || ',' || used || ',40'
+    end
+    call emit 'call1' r || ',bits(),' || used
+  end
   else if fn = 'MAXSHORT' then call emit 'load' r || ',32767'
   else if wordpos(fn,'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH') > 0 then do
     field = wordpos(fn,'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH')
@@ -1437,9 +1452,10 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose timed timerdepth localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
+block: procedure expose bitarrays current timed timerdepth localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
   arg mainblock = .int
   declaredblock = mainblock
+  outerarrays = bitarrays
   savedroots = localroots
   imports = ''
   p = .int
@@ -1641,6 +1657,14 @@ block: procedure expose timed timerdepth localroots names slots tok kind idx ln 
           call emit 'attrseti' reg(item) || ',' || (1+d) || ',' || word(shape,d)
         end
         if realtype(typ) then call initreals reg(item),1+words(shape)
+        if current = '' then do
+          bytes = bitswidth(typ)
+          if declaredsize = 'SHORT' then bytes = 2
+          if declaredsize = 'LONG' then bytes = 8
+          scope = 'main'
+          if mainblock = 0 & bitarrays = outerarrays then scope = 'nested'
+          bitarrays = bitarrays reg(item) bytes scope
+        end
         slots = 'A' || item slots
       end
       else do
@@ -1742,6 +1766,7 @@ block: procedure expose timed timerdepth localroots names slots tok kind idx ln 
   end
   names = outer
   slots = saved
+  bitarrays = outerarrays
   localroots = savedroots
   return
 
@@ -1990,7 +2015,18 @@ timerpoll: procedure
   call emit skip || ':'
   return
 
-statement: procedure expose timed states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
+/* BITS requests the ordinary safe-point trace before evaluation. Never
+   sweep in the middle of an expression with unrooted temporary operands. */
+statement: procedure expose bitsrequest code
+  prior = bitsrequest
+  bitsrequest = 0
+  start = length(code)
+  call statementbody
+  if bitsrequest then code = left(code,start) || ' load g91,0' || '0a'x || substr(code,start+1)
+  bitsrequest = prior
+  return
+
+statementbody: procedure expose timed states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
   if timed then call timerpoll
   /* At statement boundaries any connected receivers are in localroots. */
   mainpoint = current = ''
@@ -6633,7 +6669,103 @@ fieldarray: procedure = .string
   if left(arr,1) = 'R' then arr = arr || ':' || refclass(field)
   return 'A' || arr
 
+/* Release 12 storage estimate. Jobs 572 and 573 measured an eight-byte
+   class header, sixteen-byte text header and doubleword rounding. */
+bitswidth: procedure = .int
+  arg t = .string
+  if t = 'C' | t = 'B' then return 1
+  if t = 'S' then return 16
+  if t = 'Q' then return 8
+  return 4
+
+bitsruntime: procedure expose gcclasses
+  say 'bitsarray() .locals=8'
+  say ' getattrs r1,a1'
+  say ' attrgeti r2,1,a1'
+  say ' imult r2,r2,2'
+  say ' isub r1,r1,r2'
+  say ' isub r1,r1,1'
+  say ' imult r1,r1,a2'
+  say ' iadd r2,r2,28'
+  say ' iadd r2,r2,a2'
+  say ' isub r2,r2,1'
+  say ' idiv r2,r2,a2'
+  say ' imult r2,r2,a2'
+  say ' iadd r1,r1,r2'
+  say ' iadd r1,r1,7'
+  say ' idiv r1,r1,8'
+  say ' imult r1,r1,8'
+  say ' ret r1'
+  say 'bits() .locals=12'
+  say ' load r1,761416'
+  say ' getenv r2,"SIMULA_STORAGE_BYTES"'
+  say ' strlen r3,r2'
+  say ' brf bitsbudget,r3'
+  say ' load r1,0'
+  say ' load r4,0'
+  say 'bitsdigit:'
+  say ' strchar r5,r2,r4'
+  say ' ichkrng r5,48,57'
+  say ' imult r1,r1,10'
+  say ' iadd r1,r1,r5'
+  say ' isub r1,r1,48'
+  say ' ichkrng r1,0,268435455'
+  say ' iadd r4,r4,1'
+  say ' ilt r5,r4,r3'
+  say ' brt bitsdigit,r5'
+  say 'bitsbudget:'
+  say ' isub r1,r1,a1'
+  say ' copy r2,g0'
+  say 'bitstext:'
+  say ' brf bitsobjects,r2'
+  say ' attrgets r3,r2,g78'
+  say ' strlen r4,r3'
+  say ' brf bitsnexttext,r4'
+  say ' iadd r4,r4,23'
+  say ' idiv r4,r4,8'
+  say ' imult r4,r4,8'
+  say ' isub r1,r1,r4'
+  say 'bitsnexttext:'
+  say ' isub r2,r2,1'
+  say ' br bitstext'
+  say 'bitsobjects:'
+  say ' copy r2,g4'
+  say 'bitsobject:'
+  say ' brf bitsresult,r2'
+  say ' attrgeti r3,r2,g5'
+  say ' brf bitsnext,r3'
+  say ' ieq r4,r2,g52'
+  say ' brt bitsnext,r4'
+  say ' load r5,8'
+  do j = 1 to words(gcclasses)
+    fields = translate(word(gcclasses,j),' ',':')
+    tag = substr(word(fields,1),3)
+    bytes = 8
+    do k = 3 to words(fields)
+      bytes = bytes+bitswidth(left(word(fields,k),1))
+    end
+    say ' ine r4,r3,' || tag
+    say ' brt bitsclass' || j || ',r4'
+    say ' load r5,' || (bytes+7-((bytes+7)%8))
+    say ' br bitscharge'
+    say 'bitsclass' || j || ':'
+  end
+  say 'bitscharge:'
+  say ' isub r1,r1,r5'
+  say 'bitsnext:'
+  say ' isub r2,r2,1'
+  say ' br bitsobject'
+  say 'bitsresult:'
+  say ' igte r2,r1,0'
+  say ' brt bitspositive,r2'
+  say ' load r1,0'
+  say 'bitspositive:'
+  say ' imult r1,r1,8'
+  say ' ret r1'
+  return
+
 libraryruntime: procedure expose timed libraryused
+  if wordpos('BITS',libraryused) > 0 then call bitsruntime
   if timed then do
     say 'checktimer() .locals=3'
     say ' xtime r1,"T"'

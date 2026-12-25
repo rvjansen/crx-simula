@@ -32,6 +32,7 @@ assembler object or copy library is required.
 | 4 | SETTIME | Schedule a one-shot CPU timer in hundredths of a second. Expiry transfers to the optional label or terminates with status zero |
 | 6 | TIMER | First call returns zero. Subsequent calls count 38,400 units per second using UTC time of day, with one midnight rollover |
 | 8 | MAXSHORT, MAXINT | IBM limits of 32,767 and 2,147,483,647 |
+| 8 | BITS | Requests garbage collection and estimates free bits under the [Simula storage budget](storage.md#the-bits-enquiry) |
 | 8 | BITSININ, BITSINRE, BITSINSI, BITSINLR, BITSINRF, BITSINCH | IBM widths of 32, 32, 16, 64, 32 and 8 bits |
 | 8 | SMALLREAL, SMALLONG, MAXREAL, MAXLONGR | Normalized hexadecimal floating-point limits, converted to the chosen arithmetic mode |
 | 9 | ERROR | Declared library call prints ZYQ104 and a 16-character message, then exits with code 8. The default message is FORCED ERROR |
@@ -77,8 +78,8 @@ no IBM RTS TIME budget against which to reject a longer request.
 
 - TIMER cannot measure full
   days. CPUTIME inherits the host C library's clock semantics.
-- BITS would need a free-storage model and a forced collection. The
-  implemented width enquiries describe IBM storage, regardless of VM size.
+- BITS estimates storage. The width enquiries describe IBM storage,
+  regardless of VM size.
 - Binary GET/PUT require fixed records. CP037 and Latin-1 are supported.
 - Use LINECNT without arguments for SYSOUT. Job 560 reported
   60 lines. Explicit SYSOUT arguments to LINECNT and FILENAME raised

@@ -1,0 +1,12 @@
+begin
+%COPY OSSIMULA
+  text t;
+  integer n;
+  procedure probe;
+  begin text u;
+    u:-blanks(80);
+    outint(n-bits,5); u:-notext; outint(n-bits,5);
+    outtext(t); outimage
+  end;
+  t:-copy("saved"); n:=bits; probe
+end

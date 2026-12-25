@@ -12,6 +12,36 @@ The environment setting requests one final collection and appends the
 statistics to standard output. Leave it unset when comparing application
 output. Allocation pressure still triggers collection.
 
+## The BITS enquiry
+
+Declare `external assembly integer procedure bits;` to estimate free
+Simula storage in bits. The initial budget defaults to 761,416 bytes,
+the free space measured at the start of the [IBM probe](../tests/enquiries/freebits.sim).
+The IBM loader's available space varies with the program and job.
+Set `SIMULA_STORAGE_BYTES` to a decimal number from 0 to 268435455
+to choose a different budget. For example, to model a 512 KiB pool, run
+
+    SIMULA_STORAGE_BYTES=524288 rxvm program.rxbin
+
+The budget affects only the enquiry. Programs can keep allocating after
+BITS reaches zero. The result does not measure host memory or VM capacity.
+
+The compiler requests a collection at the safe point before a statement
+that evaluates BITS. Multiple enquiries in one statement share that
+request. Collection can be deferred in contexts where temporary values
+or continuations cannot be traced safely. Allocations made during the
+expression can therefore still count toward the result.
+
+The estimate counts each occupied TEXT frame once, including a 16-byte
+header and contents rounded up to eight bytes. SUB views share the
+charge. Ordinary objects have an eight-byte header plus estimated field
+widths rounded to a doubleword. Main-program arrays in lexical scope
+include their descriptors and padding, with 40 additional bytes for a
+nested block containing arrays. Procedure activations, captured frames,
+class-owned array payloads, file buffers and host allocation overhead
+are outside this model. Use changes in BITS to compare storage usage
+across calls.
+
 ## How it works
 
 An object reference is an integer slot shared by its class tag, field

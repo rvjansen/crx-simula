@@ -1,0 +1,20 @@
+begin
+  external assembly integer procedure bits;
+  class empty;;
+  class one; begin integer i; end;
+  class three; begin integer i,j,k; end;
+  class five; begin integer i,j,k,l,m; end;
+  class txt; begin text t; end;
+  ref(empty) a; ref(one) b; ref(three) c; ref(five) d;
+  ref(txt) e; integer n,m;
+  n:=bits; outint(n,12); outimage;
+  a:-new empty; outint(n-bits,8); outimage; a:-none;
+  b:-new one; outint(n-bits,8); outimage; b:-none;
+  c:-new three; outint(n-bits,8); outimage; c:-none;
+  d:-new five; outint(n-bits,8); outimage; d:-none;
+  e:-new txt; outint(n-bits,8); outimage; e:-none;
+  begin integer array x(1:100);
+    outint(n-bits,8); outimage
+  end;
+  outint(n-bits,8); outimage
+end

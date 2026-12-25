@@ -1,0 +1,8 @@
+begin
+  external assembly integer procedure bits;
+  text t;
+  outint(bits,3);
+  t:-blanks(1); outint(bits,4);
+  t:-blanks(80); outint(bits,2);
+  t:-notext; outint(bits,4); outimage
+end

@@ -1,0 +1,17 @@
+begin
+  external assembly integer procedure bits;
+  class box; begin integer i; ref(box) next; end;
+  ref(box) p;
+  text t,u;
+  integer n;
+  n:=bits; outint(n,12); outimage;
+  t:-blanks(1); outint(n-bits,8); outimage;
+  t:-blanks(8); outint(n-bits,8); outimage;
+  t:-blanks(9); outint(n-bits,8); outimage;
+  t:-blanks(1000); outint(n-bits,8); outimage;
+  u:-t.sub(1,5); t:-notext; outint(n-bits,8); outimage;
+  u:-notext; outint(n-bits,8); outimage;
+  p:-new box; outint(n-bits,8); outimage;
+  p.next:-new box; outint(n-bits,8); outimage;
+  p:-none; outint(n-bits,8); outimage
+end

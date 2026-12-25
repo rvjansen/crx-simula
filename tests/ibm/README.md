@@ -12,6 +12,19 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## BITS
+
+TK5R Release 12 jobs 572 and 573 ran [freebits](../enquiries/freebits.sim)
+and [bitsizes](../enquiries/bitsizes.sim) on 25 December 2026. Both
+programs started with 6,091,328 free bits and returned 0000. The runtime
+reported ten and eight storage collections respectively. A minimal
+program in job 573 started with 6,124,352 free bits. The local default
+uses the starting value from the two allocation probes.
+
+Run `make enquiries` to compare the changes in free space and test a
+local 64-byte budget. Generate a combined IBM job with
+`sh tests/ibm/deck.sh "$JOBNAME" bits >build/bits.jcl`.
+
 ## SETTIME
 
 TK5R Release 12 jobs 568 and 569 ran the six [timer cases](../enquiries/settime.txt)
