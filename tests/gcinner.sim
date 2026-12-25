@@ -1,0 +1,17 @@
+begin
+  class token(n); integer n; begin end;
+  class base;
+  begin
+    begin
+      ref(token) keep;
+      keep :- new token(17); inner; outint(keep.n,2)
+    end
+  end;
+  base class child; detach;
+  ref(base) b;
+  integer i;
+  b :- new child;
+  for i:=1 step 1 until 600 do new token(i);
+  call(b); outimage; b :- none;
+  for i:=1 step 1 until 1200 do new token(i)
+end

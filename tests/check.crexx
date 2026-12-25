@@ -724,6 +724,8 @@ storagechecks: procedure expose work nl
     if metric(report,'collections') < 2 then call fail 'No automatic sweep'
     if metric(report,'object_live') <> word(row,2) then call fail 'Wrong surviving object count'
     if slots > word(row,3) then call fail 'Excess object slots' slots
+    if key = 'gcclass' & metric(report,'deferred') <> 0 then call fail 'Prefix DETACH deferred collection'
+    if key = 'gcinner' & metric(report,'deferred') = 0 then call fail 'Unprotected explicit INNER'
     if metric(report,'text_slots') > 512 then call fail 'Text slots not recycled'
     if key = 'gccycles' & metric(report,'text_live') <> 2 then call fail 'Wrong text frame count'
     if key = 'gcframes' | key = 'gcparameters' then do

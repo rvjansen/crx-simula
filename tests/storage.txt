@@ -18,3 +18,5 @@ gcinspect 1 300 |42
 gcexpression 0 512 |1723OK42
 gcexit 0 300 |OK
 gcnameloop 0 700 |46
+gcclass 0 300 |OK42
+gcinner 0 900 |17

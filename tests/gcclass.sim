@@ -1,0 +1,11 @@
+begin
+  class token(n); integer n; begin end;
+  class base(t,x); text t; ref(token) x; detach;
+  base class child; begin outtext(t); outint(x.n,2) end;
+  ref(base) b;
+  integer i;
+  b :- new child(copy("XOKY").sub(2,2),new token(42));
+  for i:=1 step 1 until 2000 do new token(i);
+  call(b); outimage; b :- none;
+  for i:=1 step 1 until 2000 do new token(i)
+end

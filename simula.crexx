@@ -2043,8 +2043,11 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
   /* A scheduled process can sweep its own live frame at a statement
      boundary. Do not propagate this permission into a suspending call. */
   saferule = 0
-  if context <> '' & withinmethod = 0 then saferule = wordpos('#gcsafe' || classkey(context),names) > 0
-  activepoint = saferule & pollreg <> ''
+  if context <> '' & withinmethod = 0 then do
+    safety = wordpos('#gcsafe' || classkey(context),names)
+    if safety > 0 then saferule = word(slots,safety)+0
+  end
+  activepoint = (saferule = 2) & pollreg <> ''
   if gcpoint() | activepoint then do
     skipgc = fresh('L')
     if mainpoint = 0 then call emit 'brf' skipgc || ',' || pollreg
@@ -2157,7 +2160,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
     previouscount = words(states)
     call simstatement
     /* A suspended block saves connected receivers alongside local cells. */
-    if saferule & wordpos(cmd,'DETACH HOLD WAIT PASSIVATE') > 0 then do
+    if saferule <> 0 & wordpos(cmd,'DETACH HOLD WAIT PASSIVATE') > 0 then do
       if words(states) = previouscount+1 then do
         roots = '-'
         do kroot = 1 to words(localroots)
@@ -6672,11 +6675,13 @@ nextrule: procedure expose context innerchain idx ln tok kind names slots finish
   kind = 'ID'
   singlebody = wordpos('#single' || classkey(cls),names) > 0
   if tok <> ';' & singlebody = 0 then call blocklabels
-  /* Explicit INNER can leave prefix temporaries live after the call. */
-  if tailentry & cls = context then do
-    names = '#gcsafe' || classkey(cls) names
-    slots = '-' slots
-  end
+  /* A prefix can describe its own suspended registers. Only the final
+     rule may sweep while running. Explicit INNER must shadow the outer
+     permission because prefix temporaries can survive the call. */
+  names = '#gcsafe' || classkey(context) names
+  if tailentry = 0 then slots = '0' slots
+  else if cls = context then slots = '2' slots
+  else slots = '1' slots
   if singlebody then do
     call statement
     if tok <> ';' then call fail 'Expected semicolon after class body'

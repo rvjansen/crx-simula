@@ -133,9 +133,18 @@ traces their saved cells alongside the persistent fields. In
 the event queue keeps the watcher alive through 4,000 temporary allocations.
 The test checks its TEXT and REF fields after resumption.
 The [inherited case](../tests/gcinherited.sim) also traces fields initialized
-by a process prefix. Implicit INNER at the end of the prefix leaves no
-following statements that could use temporary values. Explicit INNER
-continues to use the conservative path.
+by a process prefix. [gcclass](../tests/gcclass.sim) suspends in the
+prefix itself. The saved state belongs to the concrete child class.
+Tracing it keeps a TEXT slice and an object parameter alive across
+2,000 allocations before CALL, then reclaims them after the last
+reference disappears. The test allows at most 300 slots for 4,002
+allocations and requires zero deferred sweeps.
+
+Implicit INNER at the end of the prefix leaves no following statements
+that could use temporary values. With explicit INNER, a prefix can still
+need a temporary after the child returns. [gcinner](../tests/gcinner.sim)
+checks that the collector defers while the child is suspended and
+reclaims the objects after CALL.
 
 [gcprocedure](../tests/gcprocedure.sim) checks that temporary objects and
 TEXT frames are recycled during one procedure call.
