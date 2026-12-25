@@ -1,0 +1,6 @@
+begin
+  integer i,u;
+  u:=-5;
+  for i:=1 step 1 until 9 do outfix(uniform(0,1,u),7,11);
+  outimage
+end

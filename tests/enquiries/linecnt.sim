@@ -1,0 +1,4 @@
+begin
+  external assembly integer procedure linecnt;
+  outint(linecnt,5); outimage
+end

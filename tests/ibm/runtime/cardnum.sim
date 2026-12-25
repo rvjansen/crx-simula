@@ -1,0 +1,7 @@
+begin
+  integer n;
+  while not sysin.lastitem do n:=n+sysin.inint;
+  outint(n,3);
+  if sysin.endfile then outtext("E");
+  outimage
+end

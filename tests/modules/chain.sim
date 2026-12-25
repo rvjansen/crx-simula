@@ -1,0 +1,2 @@
+external integer procedure via,fact;
+begin outint(via(3),2); outint(fact(3),1); outimage end

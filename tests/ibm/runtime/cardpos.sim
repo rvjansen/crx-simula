@@ -1,0 +1,6 @@
+begin
+  outint(sysin.length,3); outint(sysin.pos,3);
+  inimage;
+  outint(sysin.length,3); outint(sysin.pos,3);
+  outchar(sysin.inchar); outint(sysin.pos,3); outimage
+end

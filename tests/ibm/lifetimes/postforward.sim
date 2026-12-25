@@ -1,0 +1,17 @@
+simulation begin
+  procedure keep(x); integer array x;
+  begin
+    process class worker;
+    begin
+      hold(1);
+      x(1):=x(1)+1; outint(x(1),2);
+      hold(1); outint(x(1),2)
+    end;
+    activate new worker
+  end;
+  procedure relay(v); integer array v; keep(v);
+  procedure make(n); integer n;
+  begin integer array y(1:1); y(1):=n; relay(y); y(1):=n+5 end;
+  make(1); make(4);
+  hold(5); outimage
+end

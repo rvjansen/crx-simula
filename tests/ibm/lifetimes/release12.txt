@@ -1,0 +1,14 @@
+name 0000 0000 | 2 5 2 2 5 5|
+postname 0008 - || SIM505
+array 0000 0000 | 2 5 2 2 5 5|
+postarray 0008 - || SIM505
+callback 0000 0000 | 1 4 1 1 4 4|
+postcallback 0008 - || SIM505
+expr 0000 0000 | 3 6 3 6|
+postexpr 0008 - || SIM505
+value 0000 0000 | 2 5 2 1 5 4|
+postvalue 0008 - || SIM505
+relay 0000 0000 | 2 5 2 2 5 5|
+postrelay 0008 - || SIM505
+forward 0000 0000 | 2 5 2 2 5 5|
+postforward 0008 - || SIM505

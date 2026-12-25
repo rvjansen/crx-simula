@@ -50,3 +50,37 @@ rxas "$lib/factors"
 test "$(rxvm "$lib/factors")" = 'PRIME FACTORS OF 12 => [2, 2, 3]
 PRIME FACTORS OF 1957 => [19, 103]'
 echo 'PASS bounded prime decomposition'
+
+# Both caller and callee can supply a procedure or a NAME evaluator.
+for member in fact bump change apply usebump choose leaveit twice via pause; do
+    ./simc --module --lib "$lib" "tests/modules/$member.sim" "$lib/$member.smi"
+done
+for client in parameters chain suspend; do
+    ./simc --lib "$lib" "tests/modules/$client.sim" "$lib/$client.rxas"
+    rxas "$lib/$client"
+done
+test "$(rxvm "$lib/parameters")" = 3746248Y
+test "$(rxvm "$lib/chain")" = 486
+test "$(rxvm "$lib/suspend")" = 47
+test "$(grep -c '^ext_FACT_p1() ' "$lib/chain.rxas")" = 1
+
+# FACT is imported directly and through VIA -> TWICE. Replace just its body.
+echo 'integer procedure fact(n); integer n; fact:=n+1;' >"$lib/new.sim"
+./simc --module "$lib/new.sim" "$lib/fact.smi"
+./simc --relink --lib "$lib" "$lib/chain.rxas" "$lib/replacement.rxas"
+rxas "$lib/replacement"
+test "$(rxvm "$lib/replacement")" = 104
+echo 'procedure bump(x); integer x; x:=x+1;' >"$lib/new.sim"
+./simc --module "$lib/new.sim" "$lib/bump.smi"
+rejectmodule 'Incompatible procedure object' --relink --lib "$lib" "$lib/chain.rxas"
+rejectmodule 'Incompatible procedure dependency' --lib "$lib" tests/modules/chain.sim
+echo 'PASS external parameter modes, callbacks, suspension and transitive relinking'
+
+# Qualified references are resolved when the client binds the class image.
+./simc --module --lib "$lib" tests/modules/meters.sim "$lib/meters.smi"
+./simc --lib "$lib" tests/modules/refs.sim "$lib/refs.rxas"
+rxas "$lib/refs"
+test "$(rxvm "$lib/refs")" = 6
+sed 's/ref(meter) procedure/ref(other) procedure/' tests/modules/refs.sim >"$lib/bad.sim"
+rejectmodule 'External declaration mismatch' --lib "$lib" "$lib/bad.sim"
+echo 'PASS qualified external reference result and parameter'

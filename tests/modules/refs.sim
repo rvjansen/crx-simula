@@ -1,0 +1,7 @@
+external ref(meter) procedure another=meters;
+begin
+  ref(meter) m;
+  m :- new meter(4);
+  increment(m); m :- another(m);
+  outint(m.n,1); outimage
+end

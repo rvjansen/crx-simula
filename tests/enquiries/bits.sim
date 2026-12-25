@@ -1,0 +1,7 @@
+begin
+  external assembly integer procedure bitsinin,bitsinre,
+  bitsinsi,bitsinlr,bitsinrf,bitsinch;
+  outint(bitsinin,3); outint(bitsinre,3);
+  outint(bitsinsi,3); outint(bitsinlr,3);
+  outint(bitsinrf,3); outint(bitsinch,3); outimage
+end

@@ -13,12 +13,12 @@ build/%.rxbin: build/%.rxas
 	rxas $<
 
 .SECONDARY:
-test: build/simula.rxbin conformance ibmformat petstore petrush storage designators
+test: build/simula.rxbin enquiries conformance ibmformat petstore petrush storage designators lifetimes runtime dispatch
 	sh tests/run.sh
 
-.PHONY: ibmformat petstore petimport petrush rushimport storage control designators
-differential: petstore petrush control designators
-conformance differential ibmprobes ibmformat petstore petrush storage control designators: build/simula.rxbin build/check.rxbin
+.PHONY: ibmformat petstore petimport petrush rushimport storage control designators lifetimes runtime dispatch
+differential: petstore petrush control designators lifetimes runtime dispatch
+conformance differential ibmprobes ibmformat petstore petrush storage control designators lifetimes runtime dispatch: build/simula.rxbin build/check.rxbin
 	sh tests/check $@
 
 petimport: build/check.rxbin
@@ -55,3 +55,7 @@ precision hercules: build/check.rxbin
 INDEX_DECK ?= ../jcl/appendix-i.jcl
 appendix: build/simula.rxbin
 	sh tests/ibm/appendix.sh "$(INDEX_DECK)"
+
+.PHONY: enquiries
+enquiries: build/simula.rxbin
+	sh tests/enquiries/run.sh

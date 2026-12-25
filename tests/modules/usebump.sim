@@ -1,0 +1,2 @@
+procedure usebump(f); procedure f is procedure f(x); name x; integer x;;
+begin integer n; n:=7; f(n); outint(n,1) end;

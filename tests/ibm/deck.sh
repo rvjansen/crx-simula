@@ -10,6 +10,9 @@ tag=PDF
 if [ "${2-}" = probes ]; then root=tests/ibm/probes; tag=PROBE; fi
 if [ "${2-}" = control ]; then root=tests/ibm/control; tag=CONTROL; fi
 if [ "${2-}" = designators ]; then root=tests/ibm/designators; tag=DESIGN; fi
+if [ "${2-}" = lifetimes ]; then root=tests/ibm/lifetimes; tag=LIFE; fi
+if [ "${2-}" = runtime ]; then root=tests/ibm/runtime; tag=RUNTIME; fi
+if [ "${2-}" = dispatch ]; then root=tests/ibm/dispatch; tag=DISPATCH; fi
 n=0
 while read -r key page rest; do
     n=$((n+1))

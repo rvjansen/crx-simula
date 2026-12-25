@@ -41,6 +41,10 @@ number when exactly one state is emitted. At these points the collector
 can trace persistent fields. In [gcsuspended](../tests/gcsuspended.sim),
 the event queue keeps the watcher alive through 4,000 temporary allocations.
 The test checks its TEXT and REF fields after resumption.
+The [inherited case](../tests/gcinherited.sim) also traces fields initialized
+by a process prefix. Implicit INNER at the end of the prefix leaves no
+following statements that could use temporary values. Explicit INNER
+continues to use the conservative path.
 
 If tracing reaches an unrecognized suspended state or an object
 with a captured activation, collection defers the sweep of **all** pools.
@@ -49,6 +53,23 @@ Once no such object is reachable, captured frames can be released as a
 group. Long-lived suspended processes, conservative roots for nested
 blocks and large live queues can therefore increase storage use.
 There is no moving compaction.
+
+## Parameters retained by local classes
+
+A procedure-local class can refer to an argument long after both the
+procedure and its caller have returned. The compiler detects local class
+declarations while scanning procedure bodies. It conservatively keeps
+caller cells for calls that pass NAME arguments, ordinary arrays, switches
+or callbacks when those declarations are present. This can retain cells
+even if a particular call creates no object.
+
+Each receiving activation takes its own copy of the parameter descriptor.
+A NAME descriptor and a nested callback still refer to the original cells.
+An ordinary array parameter aliases its array directly. A VALUE array
+has independent elements. The [combined regression](../tests/gcparameters.sim)
+mutates the same cells through three routes after two calls have returned.
+The test forces collection attempts while the workers are live, resumes
+them, drops both references and checks that no captured frames remain.
 
 ## Reading the counters
 

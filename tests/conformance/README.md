@@ -37,10 +37,17 @@ Derive the expectation from the rule before running the compiler.
 Diagnostic wording and exit codes are local conventions. The specification
 determines which programs are invalid and when a runtime error is required.
 
-The runner also reads 13 annotated rows from the
+The 52 checks include the original 20 cases and 13 annotated rows from the
 [control manifest](../ibm/control/manifest.txt). These exercise recursive
 suspension, label lifetimes, local prefixes, NAME indexing and TEXT
 transmission. A `runtime` row requires exit 1 and the specified message.
 Rows with just a name and a page are IBM probes only. Pages identify
 related language topics. The separate Release 12 records supply the
-observed IBM results for all 34 rows.
+observed IBM results for all 34 control rows.
+
+The runner also reads 12 [designational expression cases](../ibm/designators/manifest.txt)
+and seven [parameter lifetime cases](../ibm/lifetimes/manifest.txt).
+They check conditional and nested targets, lazy selection, forwarding,
+and how local state survives suspension. Rows marked `extension`
+exercise the default dialect under `make lifetimes` and are excluded
+from the language checks.

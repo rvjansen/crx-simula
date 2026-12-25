@@ -1,0 +1,2 @@
+integer procedure apply(f,x); integer procedure f; integer x;
+apply:=f(x);

@@ -1,0 +1,4 @@
+external class meter=library;
+procedure increment(m); ref(meter) m; m.n:=m.next;
+ref(meter) procedure another(m); ref(meter) m;
+  another :- new meter(m.next);

@@ -1,0 +1,7 @@
+begin
+  inimage; outchar(sysin.inchar);
+  inimage; outchar(sysin.inchar);
+  inimage;
+  if sysin.endfile then outtext("E");
+  outtext(sysin.image.sub(1,2)); outimage
+end

@@ -1,0 +1,6 @@
+begin
+  inimage;
+  sysin.setpos(80);
+  if sysin.more then outtext("M");
+  outchar(sysin.inchar); outchar(sysin.inchar); outimage
+end

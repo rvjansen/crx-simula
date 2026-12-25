@@ -1,0 +1,15 @@
+simulation begin
+  procedure keep(x); name x; integer x;
+  begin
+    process class worker;
+    begin
+      hold(1);
+      x:=x+1; outint(x,2);
+      hold(1); outint(x,2)
+    end;
+    activate new worker
+  end;
+  procedure make(n); integer n; begin keep(n); n:=n+5 end;
+  make(1); make(4);
+  hold(5); outimage
+end

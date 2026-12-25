@@ -87,6 +87,39 @@ The relinker checks the procedure name, types, backend and runtime
 requirements recorded in the assembly. It rejects a changed interface.
 Keep the generated SIMULA-OBJECT and SIMULA-END comments intact.
 
+## Parameter modes and dependencies
+
+[The parameter client](../tests/modules/parameters.sim) combines scalar
+NAME, VALUE array, LABEL and SWITCH arguments with ordinary and profiled
+procedure parameters. Each object records its parameter modes and the
+dispatch entries the main program must supply. Symbolic entry names
+distinguish callbacks and NAME evaluators from different members.
+
+A procedure can import other compiled procedures. For the
+[chain example](../tests/modules/chain.sim), build `fact`, `bump`, `twice`
+and `via` in that order. Use the same library for each compilation.
+
+```sh
+for member in fact bump twice via; do
+    ./simc --module --lib build/lib "tests/modules/$member.sim" "build/lib/$member.smi"
+done
+./simc --lib build/lib tests/modules/chain.sim build/chain.rxas
+rxas build/chain
+rxvm build/chain
+# 486
+```
+
+The client gets one copy of FACT even though VIA also reaches it through
+TWICE. Dependency names stay private. A changed interface requires
+recompiling the dependent objects. Rebuild existing members after a
+compiler upgrade before relinking old programs.
+
+A procedure that needs a class qualification can travel in a class image.
+[meters.sim](../tests/modules/meters.sim) imports METER and exports two
+procedures using it. The [client](../tests/modules/refs.sim) checks the
+declared result qualification with `external ref(meter) procedure another=meters;`.
+Compile the image using `--module --lib build/lib` after building library.smi.
+
 ## Limits
 
 - These are local compiler formats. IBM binary decks and load modules
@@ -95,11 +128,13 @@ Keep the generated SIMULA-OBJECT and SIMULA-END comments intact.
 - External names use the compiler's twelve significant characters.
   IBM used seven. Use unique names of seven characters or fewer for
   portability.
-- Compile one standalone procedure per object. Simple scalars and
-  ordinary value-type array parameters are supported. External NAME,
-  VALUE arrays, REF, formal procedure, LABEL and SWITCH parameters,
-  procedure objects calling other external procedure objects, and
-  coroutine suspension across object boundaries are outside this subset.
+- Compile one standalone procedure per RXAS object. Use a class image for
+  REF arguments or results. A class image cannot embed separately linked
+  RXAS procedure objects. Cyclic dependencies require another arrangement.
+- [Suspension through an external procedure](../tests/modules/suspend.sim)
+  is tested in the default dialect. Compile all members with the intended
+  scope settings. Arbitrary suspension through callback chains across
+  module boundaries remains unverified.
 - The declaration-only prefix form requires the named prefix directly
   after its import. A nested class can use its enclosing object's fields
   in an ordinary program. The prefix image format still requires a

@@ -39,6 +39,16 @@ Other file IMAGE queries return a text snapshot. Edits made directly through
 `file.image` are written back. An independently saved text descriptor or
 the argument supplied to OPEN does not track later changes automatically.
 
+### SYSIN card images
+
+With `--sysin-cards`, SYSIN starts with length 80 and position 81.
+Each host line supplies one image. Short lines are padded with blanks
+and columns beyond 80 are discarded. At end of input, INIMAGE supplies
+`/*` followed by blanks. Direct `SYSIN.IMAGE.SUB` views follow subsequent
+reads. This is independent of `--cards`, which reads source columns 1–72.
+The [input probes](../tests/ibm/runtime) include an empty card between two
+numeric records and a character read across the column 80 boundary.
+
 ## Numeric editing
 
 | Operation | Integer | Fraction | Fixed | Scientific |

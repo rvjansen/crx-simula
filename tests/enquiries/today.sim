@@ -1,0 +1,4 @@
+begin
+  external assembly text procedure date;
+  outtext(date); outimage
+end

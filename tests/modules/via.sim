@@ -1,0 +1,4 @@
+external integer procedure twice;
+external procedure bump;
+integer procedure via(n); integer n;
+begin bump(n); via:=twice(n) end;

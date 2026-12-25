@@ -1,0 +1,2 @@
+procedure change(a); value a; integer array a;
+begin a(1):=7; outint(a(1),1) end;

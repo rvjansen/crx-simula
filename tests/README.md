@@ -1,14 +1,18 @@
 # Running the checks
 
 Use a recent cREXX toolchain on PATH. The [test driver](check.crexx)
-uses Level B for inline VM file and integer operations. The compiler
-and native packaging driver use Level L. The shell launcher creates
+uses Level B for inline VM file and integer operations. The compiler uses Level G
+and the native packaging driver uses Level L. The shell launcher creates
 and removes a private work directory. Install GNU coreutils for
 `timeout` or `gtimeout`. The Make targets run from the project root.
 
 | Target | Coverage |
 | --- | --- |
 | `make test` | Compiler smoke tests and diagnostics |
+| `make conformance` | 52 checks linked to Common Base Language topics |
+| `make differential` | Offline comparison with IBM Release 12 listings, including reported differences |
+| `make enquiries` | Date, numeric limits, storage widths and file enquiries |
+| `make storage` | Collection of objects, TEXT and captured activations, including inherited process fields |
 | `make cases` | Numeric functions, arithmetic modes, compiler options and I/O |
 | `make compat` | Cases plus the [original and adapted corpus](compat/README.md) |
 | `make seven` | [Seven examples](seven/README.md), including two class libraries |

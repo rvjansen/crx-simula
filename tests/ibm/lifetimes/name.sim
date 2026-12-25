@@ -1,0 +1,16 @@
+begin
+  class launcher(seed); integer seed;
+  begin
+  procedure keep(x); name x; integer x;
+  begin
+    detach;
+    x:=x+1; outint(x,2);
+    detach; outint(x,2)
+  end;
+  procedure make(n); integer n; begin keep(n); outint(n,2) end;
+    make(seed)
+  end;
+  ref(launcher) a,b;
+  a :- new launcher(1); b :- new launcher(4);
+  resume(a); resume(b); resume(a); resume(b); outimage
+end

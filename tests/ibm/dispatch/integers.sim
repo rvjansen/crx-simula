@@ -1,0 +1,8 @@
+begin
+  integer i,u;
+  u:=-5;
+  for i:=1 step 1 until 5 do begin
+    outint(randint(1,100,u),4); outint(u,12)
+  end;
+  outimage
+end

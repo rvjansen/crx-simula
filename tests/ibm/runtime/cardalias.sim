@@ -1,0 +1,6 @@
+begin
+  text field;
+  field :- sysin.image.sub(1,2);
+  inimage; outtext(field);
+  inimage; outtext(field); outimage
+end

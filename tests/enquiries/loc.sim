@@ -1,0 +1,11 @@
+begin
+  external assembly integer procedure maxloc,linecnt;
+  ref(directfile) f;
+  ref(printfile) p;
+  p :- new printfile("PR");
+  p.open(blanks(20)); p.linesperpage(20);
+  outint(linecnt(p),3); p.close;
+  f :- new directfile("DB"); f.open(blanks(5));
+  f.locate(2); f.outtext("X"); f.outimage;
+  outint(maxloc(f),3); f.close; outimage
+end

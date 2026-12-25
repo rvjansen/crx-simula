@@ -1,0 +1,22 @@
+simulation begin
+  comment Five jobs from the Programmer's Guide scheduling example;
+  integer seed,i;
+  ref(head) pending,completed;
+  process class job(number); integer number;
+  begin
+    real started;
+    started:=time;
+    this job.into(pending);
+    reactivate this job delay normal(38,3,seed);
+    outint(number,2); outfix(time-started,2,6);
+    wait(completed)
+  end;
+  seed:=inint;
+  pending :- new head;
+  completed :- new head;
+  for i:=1 step 1 until 5 do activate new job(i);
+  hold(60);
+  outtext(" LEFT"); outint(pending.cardinal,2);
+  outtext(" DONE"); outint(completed.cardinal,2);
+  outimage
+end

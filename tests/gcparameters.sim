@@ -1,0 +1,28 @@
+begin
+  class base; begin end;
+  ref(base) left,right;
+  integer i;
+  procedure keep(x,y,f); name x; integer x; integer array y;
+    integer procedure f;
+  begin
+    base class worker;
+    begin
+      detach;
+      x:=x+1; y(1):=y(1)+2;
+      outint(f,3)
+    end;
+    if x=1 then left :- new worker else right :- new worker
+  end;
+  procedure create(n); integer n;
+  begin
+    integer array a(1:1);
+    integer procedure total; total:=10*n+a(1);
+    a(1):=n; keep(n,a,total);
+    n:=n+1; a(1):=a(1)+1
+  end;
+  create(1); create(4);
+  for i:=1 step 1 until 600 do new base;
+  resume(left); resume(right); outimage;
+  left :- none; right :- none;
+  for i:=1 step 1 until 1800 do new base
+end

@@ -1,0 +1,17 @@
+external procedure bump, change, usebump, choose, leaveit;
+external integer procedure apply,fact;
+begin
+  integer n;
+  integer array a(1:1);
+  switch s := bad,ok;
+  procedure local(f); integer procedure f; outint(f(3),1);
+  n:=2; bump(n); outint(n,1);
+  a(1):=4; change(a); outint(a(1),1);
+  local(fact); outint(apply(fact,4),2);
+  usebump(bump);
+  choose(s);
+  bad: outtext("X");
+  ok: leaveit(done);
+  outtext("X");
+  done: outtext("Y"); outimage
+end

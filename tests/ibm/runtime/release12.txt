@@ -1,0 +1,9 @@
+outer 0000 0000 |PQTM|
+returned 0000 0008 |ZYQ077|
+inner 0000 0000 |PMQT|
+callback 0000 0000 |PMQT|
+cardpos 0000 0000 | 80 81 80  1A  2|
+cardalias 0000 0000 |ABCD|
+cardend 0000 0000 |ACE/*|
+cardmore 0000 0000 |M C|
+cardnum 0000 0000 | 24E|

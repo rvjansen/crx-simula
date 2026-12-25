@@ -19,6 +19,7 @@ check tests/mainframe.sim '240 1930
 10'
 check tests/parameters.sim '-13957'
 check tests/callback.sim '8'
+check tests/boundmethod.sim ' 715'
 check tests/refcallback.sim '7'
 check tests/value-real.sim ' 3.5 2.0'
 check tests/jumps.sim 'ok'

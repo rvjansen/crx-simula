@@ -1,0 +1,6 @@
+begin
+  procedure pause; begin outtext("P"); detach; outtext("Q") end;
+  class task; begin pause; outtext("T") end;
+  ref(task) a;
+  a :- new task; outtext("M"); outimage
+end

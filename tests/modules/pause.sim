@@ -1,0 +1,2 @@
+procedure pause(x); name x; integer x;
+begin x:=x+1; detach; x:=x+2 end;

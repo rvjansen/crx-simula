@@ -3,13 +3,17 @@
 A Simula 67 compiler in cREXX targeting source compatibility with Simula for
 IBM System/360 and System/370. The scanner, recursive descent parser,
 type checks and RXAS generator live in [simula.crexx](simula.crexx)
-and compile with `options levell`. The shell driver handles files and
+and compile with `options levelg`. The shell driver handles files and
 optional card columns. Generated programs run on the cREXX VM.
 
 For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 [comparison results](#compatibility-testing) and [known limits](#compatibility-limits).
 
 ## Build and run
+
+The tracked [simc](simc) is a POSIX shell script that runs compiler bytecode
+from `build/`. Extract native packages separately to avoid overwriting the
+script with the platform-specific executable of the same name.
 
 Put `rxc`, `rxas` and `rxvm` on PATH with the matching cREXX standard
 library installed. Tested with cREXX 1.0.0-beta.3+local.g309f8b0562d8.
@@ -118,7 +122,8 @@ rxvm build/switch.rxbin
 | Option | Effect |
 |---|---|
 | `--cards` | Read the first 72 columns of each source line. This option belongs to the shell driver. |
-| `--ibm-scope` | Enforce IBM restrictions on prefix declarations at another block level (SIM505) and remote access to objects with local classes (SIM531). |
+| `--sysin-cards` | Give SYSIN an 80-column image, blank-padded records and the IBM end-of-input marker. |
+| `--ibm-scope` | Apply IBM prefix and remote-access restrictions (SIM505 and SIM531) and bind DETACH to the lexical class. |
 | `--ibm-labels` | Reproduce Release 12 fall-through when a bare switch element is passed to a default LABEL parameter. |
 | `--mode ibm370` | Use experimental IBM hexadecimal arithmetic. |
 
@@ -133,18 +138,21 @@ show how the two behaviours were distinguished.
 ## Compatibility testing
 
 `make differential` replays stored [IBM Release 12.00 results](tests/ibm/README.md)
-offline. It runs the three comparison groups and the two pet store simulations.
+offline. It runs six comparison groups and the two pet store simulations.
 
 | Group | Verified result |
 |---|---|
-| [Control transfers, classes and card input](tests/ibm/control/release12.txt) | All 34 outcomes match IBM job 552 with the options above, including expected rejections and runtime failures. Run `make control` for this group alone. |
+| [Control transfers, classes and card input](tests/ibm/control/release12.txt) | All 34 outcomes match IBM job 552 in IBM scope, label and arithmetic modes, including expected rejections and runtime failures. Run `make control` for this group alone. |
 | [Designational expressions](tests/ibm/README.md#designational-expressions) | 21 of 22 outcomes match IBM job 554. One nested switch triggers an IBM protection error. Run `make designators` for this group alone. |
+| [Parameter lifetimes](tests/ibm/README.md#parameter-lifetimes) | IBM job 557 matched seven suspended-call results and seven scope rejections. Run `make lifetimes` to check both groups and the local extensions. |
+| [Coroutines and SYSIN](tests/ibm/README.md#coroutines-and-sysin) | All nine outcomes match job 558. Run `make runtime`. |
+| [Scheduling and random draws](tests/ibm/README.md#scheduling-and-random-draws) | Six of seven reports match job 562 exactly. Both five-job schedules match. One NORMAL draw differs in the sixth decimal place. Run `make dispatch`. |
 | [Original language comparisons](tests/ibm/release12.txt) | 13 of 20 outcomes match. Four of the seven differences involve letter case. |
 | [Pet store](examples/petstore.sim) | All 19 lines match [job 538](tests/ibm/petstore.txt) in all three arithmetic modes. |
 | [Two-counter pet store](examples/petrush.sim) | All 43 lines match [job 539](tests/ibm/petrush.txt) in all three arithmetic modes. |
 
 `make test` includes both simulations, 16 IBM numeric output checks
-(`make ibmformat`) and 33 [Common Base Language checks](tests/conformance/README.md)
+(`make ibmformat`) and 52 [Common Base Language checks](tests/conformance/README.md)
 (`make conformance`). The language checks use the specification as their
 reference and share some programs with the IBM comparisons. Each checks
 output, a compile-time rejection or a runtime error. Run `make ibmprobes`
@@ -157,10 +165,10 @@ All 14 lines match the archived output from IBM job 529.
 
 Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
-compiles all 110 supplied sources and separately exercises 20 variants
+compiles all [110 original sources](tests/compat/sources/) and separately exercises [20 variants](tests/compat/adapted/)
 formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
 include 74 exact output matches for originals and three separately built
-class images, up from 11 exact matches initially.
+class images, up from 11 exact matches in the [baseline](tests/compat/baseline.tsv).
 The complete report is regenerated as `build/compatibility.tsv`.
 
 The [Mandelbrot example](examples/mandelbrot.sim) renders 800 × 600 pixels
@@ -256,7 +264,10 @@ archive and tests 20 programs using two class libraries. Try
 - CHARACTER comparisons, CHAR and RANK use IBM code page 037 for
   Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
   modulus 2**32. A zero seed starts at one. DRAW, UNIFORM and NEGEXP use the
-  same generator. CLOCKTIME returns seconds since local midnight.
+  same generator. In `ibm370` mode, seeds are signed 32-bit integers
+  and UNIFORM uses the high 24 bits. NORMAL uses the signed coordinates
+  observed in Release 12. Native and decimal retain the guide's formula.
+  CLOCKTIME returns seconds since local midnight.
 - Sequential, printer, byte and direct files use host paths. Output OPEN
   truncates existing files. Modified direct files are rewritten on CLOSE.
   SETACCESS selects fixed or variable records, CP037 and ASA controls.
@@ -279,14 +290,18 @@ rxvm build/client
 
 The [module guide](doc/modules.md) covers EXTERNAL CLASS, member names,
 program prefixes and replacing procedure objects with `--relink`.
-Changing a class requires recompiling its clients.
+Procedure objects can call other members, accept callbacks, and pass NAME,
+VALUE array, LABEL and SWITCH arguments. Class images can export procedures
+with qualified REF parameters and results. Changing a class requires
+recompiling its clients.
 
 ## External procedures
 
 Use `EXTERNAL ASSEMBLY` declarations or a `%COPY OSSIMULA` card to enable
 the [supported NCC library procedures](doc/external-procedures.md).
 The implementation includes timing, identifier scanning, job parameters,
-numeric limits, extrema and program termination.
+DATE, numeric limits, IBM storage widths, file enquiries, extrema and
+program termination. Run `make enquiries` to check the library routines.
 
 ## Runtime storage
 
@@ -323,8 +338,11 @@ uses the classes visible in the declaration block. A nested class can
 use a sibling prefix declared earlier in the enclosing class.
 The default accepts the two extensions restricted by
 [`--ibm-scope`](#ibm-release-12-options).
-Captured NAME, array and callback arguments may still depend on caller
-storage. Tests cover label expiration on normal block exit and re-entry.
+Local classes can retain NAME arguments, array aliases and nested
+callbacks after the caller returns. [Storage tests](tests/gcparameters.sim)
+cover shared updates and later reclamation. Retention is conservative
+when a program declares classes inside procedures. Tests also cover label
+expiration on normal block exit and re-entry.
 Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
@@ -332,8 +350,8 @@ Text ordering follows the VM. Storage may grow between collection points,
 particularly inside a long procedure or a simulation that never returns
 control to the main program.
 
-SHORT INTEGER uses VM integers. IBM exception handling, antithetic
-random draws and hardware printer channels are not emulated. Source
+SHORT INTEGER uses VM integers. Full IBM exception handling and hardware
+printer channels remain open. Source
 input is decoded text. The scanner reads sources smaller than 16 MiB into memory.
 The [floating-point assessment](doc/floating-point.md) compares cREXX
 binary and decimal arithmetic with System/370 instructions under

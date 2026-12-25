@@ -1,0 +1,16 @@
+begin
+  integer procedure apply(f,n); integer procedure f; integer n;
+    apply:=f(n);
+  class base(v); integer v;
+  virtual: integer procedure score;
+  begin
+    integer procedure score(n); integer n; score:=v+n;
+    integer procedure compute; compute:=apply(score,3);
+  end;
+  base class child; begin
+    integer procedure score(n); integer n; score:=v*n;
+  end;
+  ref(base) item;
+  item :- new base(4); outint(item.compute,2);
+  item :- new child(5); outint(item.compute,2); outimage
+end

@@ -1,0 +1,1 @@
+procedure choose(s); switch s; goto s(2);

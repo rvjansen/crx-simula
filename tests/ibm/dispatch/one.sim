@@ -1,0 +1,8 @@
+begin
+  integer i,u;
+  u:=1;
+  for i:=1 step 1 until 5 do begin
+    outfix(normal(0,1,u),6,11); outint(u,12)
+  end;
+  outimage
+end

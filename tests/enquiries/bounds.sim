@@ -1,0 +1,6 @@
+begin
+  external assembly long real procedure smallreal,maxreal,
+  smallong,maxlongr;
+  outreal(smallreal,7,15); outreal(smallong,7,15);
+  outreal(maxreal,7,15); outreal(maxlongr,7,15); outimage
+end

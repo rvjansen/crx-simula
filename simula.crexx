@@ -1,10 +1,11 @@
-options levell
+options levelg
 import rxfnsb
 
 arg argv = .string[]
 sourcefile = ''
 moduleflag = 0
 scopeflag = 0
+inputflag = 0
 labelflag = 0
 relinkflag = 0
 librarypath = '.'
@@ -14,6 +15,7 @@ i = 1
 do while i <= argv[0]
   option = argv[i]
   if option = '--module' then moduleflag = 1
+  else if option = '--sysin-cards' then inputflag = 1
   else if option = '--ibm-labels' then labelflag = 1
   else if option = '--ibm-scope' then scopeflag = 1
   else if option = '--relink' then relinkflag = 1
@@ -42,14 +44,15 @@ if relinkflag then do
   if moduleflag then call usage
   call relink sourcefile,librarypath
 end
-else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag
+else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag
 return
 usage: procedure
-say 'usage: simc [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
-  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int
+compile: procedure expose syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int
+  syscards = cardsarg
   ibmlabels = labelarg
   ibmscope = scopearg
   objectname = ''
@@ -94,7 +97,8 @@ compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcro
      the requested transfer. g20 propagates suspension up the VM stack. */
   if unit | pos('EXTERNAL',upper(src)) > 0 then call prepareunits
   sourcecase = upper(src)
-  transfers = pos('GO',sourcecase) > 0 | pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
+  canescape = 0
+  transfers = unit | wordpos('TRANSFERS',objectoptions) > 0 | pos('GO',sourcecase) > 0 | pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
   if transfers then do
     call emit 'load g73,0'
     call emit 'load g75,0'
@@ -103,7 +107,7 @@ compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcro
        destination system. g104 records the birth epoch of objects. */
     call emit 'load g101,0'
   end
-  resumable = pos('DETACH',sourcecase) > 0 | pos('RESUME',sourcecase) > 0 | pos('SIMULATION',sourcecase) > 0
+  resumable = wordpos('SUSPENDS',objectoptions) > 0 | pos('DETACH',sourcecase) > 0 | pos('RESUME',sourcecase) > 0 | pos('SIMULATION',sourcecase) > 0
   call emit 'load g25,0'
   call emit 'load g26,0'
   call emit 'load g20,0'
@@ -135,11 +139,26 @@ compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcro
   serial = 0
   defined = ''
   funcs = linked
+  if unit then funcs = ''
   if wordpos('TEXT',objectoptions) > 0 then textused = 1
   if wordpos('INPUT',objectoptions) > 0 then inputused = 1
+  if wordpos('CARDS',objectoptions) > 0 then syscards = 1
+  if wordpos('IMAGE',objectoptions) > 0 then cardimage = 1
   if wordpos('REAL',objectoptions) > 0 then realused = 1
   if wordpos('NORMAL',objectoptions) > 0 then normalused = 1
   libraryused = objectoptions
+  if unit then libraryused = ''
+  /* Import dispatch requirements from compiled procedure bodies. The
+     caller supplies the actual callbacks and NAME expression evaluators. */
+  jmain = .int
+  do jmain = 1 to words(objectoptions)
+    optionword = word(objectoptions,jmain)
+    if left(optionword,2) = 'M=' then templates = templates substr(optionword,3)
+    if left(optionword,2) = 'C=' then callbacks = callbacks substr(optionword,3)
+    if left(optionword,2) = 'T=' then thunks = thunks substr(optionword,3)
+    if left(optionword,2) = 'B=' then bindings = bindings substr(optionword,3)
+    if optionword = 'THUNK' then needthunk = 1
+  end
   current = ''
   retval = ''
   names = ''
@@ -170,14 +189,31 @@ compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcro
   /* Source identifiers have twelve significant characters. */
   names = 'INFILE OUTFILE INBYTEFILE OUTBYTEFILE PRINTFILE DIRECTFILE DIRECTBYTEFI' names
   slots = 'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40 Kg63:1:Sg40 Kg64:1:Sg40 Kg65:1:Sg40' slots
-  call block
+  call block 1
   if tok = ';' then call scan
   if kind <> 'EOF' then call fail 'Unexpected trailing input'
   if unit then do
     if exports = '' then call fail 'No module exports'
     if objectname <> '' then do
-      if words(exports) <> 1 | linked <> '' then call fail 'Compile one external procedure at a time'
-      if globals <> 108 | callbacks <> '' | thunks <> '' | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if words(exports) <> 1 then call fail 'Compile one external procedure at a time'
+      if globals <> 108 | bodies <> '' then call fail 'Unsupported external procedure environment'
+      do jmain = 1 to words(thunks)
+        objectoptions = objectoptions 'T=' || word(thunks,jmain)
+      end
+      do jmain = 1 to words(bindings)
+        objectoptions = objectoptions 'B=' || word(bindings,jmain)
+      end
+      if transfers then objectoptions = objectoptions 'TRANSFERS'
+      if resumable then objectoptions = objectoptions 'SUSPENDS'
+      if needthunk then objectoptions = objectoptions 'THUNK'
+      do jmain = 1 to words(templates)
+        objectoptions = objectoptions 'M=' || word(templates,jmain)
+      end
+      do jmain = 1 to words(callbacks)
+        objectoptions = objectoptions 'C=' || word(callbacks,jmain)
+      end
+      if inputused & syscards then objectoptions = objectoptions 'CARDS'
+      if cardimage then objectoptions = objectoptions 'IMAGE'
       if inputused then objectoptions = objectoptions 'INPUT'
       if realused then objectoptions = objectoptions 'REAL'
       if normalused then objectoptions = objectoptions 'NORMAL'
@@ -186,9 +222,14 @@ compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcro
       say left(funcs,length(funcs)-1)
       return
     end
+    if linked <> '' then call fail 'Procedure dependencies require a procedure object'
     say 'SIMULA67-1' backend strip(exports)
     say left(unitbody,length(unitbody)-1)
     return
+  end
+  if syscards & inputused then do
+    cardimage = 1
+    textused = 1
   end
   statements = code
   code = startup
@@ -209,6 +250,7 @@ compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcro
     if backend = 'ibm370' then call emit 'attrseti g53,g52,132'
     else call emit 'attrseti g53,g52,32767'
     call emit 'attrseti g61,g52,5'
+    call emit 'attrseti g57,g52,60'
   end
   else do
     /* Scalar SYSOUT for programs that never reference a file object.
@@ -224,6 +266,11 @@ compile: procedure expose needthunk ibmlabels ibmscope safepoints cardimage gcro
     call emit 'load g105,"' || copies(' ',80) || '"'
     call emit 'call1 r1,txnew(),g105'
     call emit 'load g106,0'
+    if syscards then do
+      call emit 'copy g6,g105'
+      call emit 'load g7,80'
+      call emit 'load g8,80'
+    end
   end
   code = code || statements
   call emit 'call finishout()'
@@ -333,11 +380,53 @@ relink: procedure expose ln tok
 recordtoken: procedure = .string expose ln kind tok
   return ln || ':' || kind || ':' || tok || '0a'x
 
+/* A dependency records the member and its complete expected interface.
+   Emit each linked body once, including diamonds in the import graph.
+   Dependency names never enter the importing program's lexical scope. */
+linkmember: procedure expose objects objectoptions unit libdir linked backend
+  arg member = .string, header = .string, body = .string
+  key = substr(word(header,3),4)
+  if wordpos(key,objects) > 0 then do
+    if pos('/* SIMULA-OBJECT' member strip(header) '*/',linked) = 0 then call fail 'Conflicting external procedure' key
+    return
+  end
+  objects = objects key
+  linked = linked || objectblock(member,header,body)
+  if unit then objectoptions = objectoptions 'D=' || member || '=' || translate(strip(header),'|',' ')
+  do fieldno = 5 to words(header)
+    item = word(header,fieldno)
+    if left(item,2) = 'D=' then do
+      sep = pos('=',item,3)
+      if sep <= 3 | sep > 15 then call fail 'Invalid dependency name'
+      dependency = substr(item,3,sep-3)
+      if verify(dependency,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') <> 0 then call fail 'Invalid dependency name'
+      path = libdir || '/' || lower(dependency) || '.smi'
+      image = loadtext(path,'0a'x,'return')
+      split = pos('0a'x,image)
+      if split <= 1 | split = length(image) then call fail 'Missing procedure dependency' dependency
+      depheader = strip(left(image,split-1))
+      if word(depheader,1) <> 'SIMULA67-P1' | word(depheader,2) <> backend | translate(depheader,'|',' ') <> substr(item,sep+1) then call fail 'Incompatible procedure dependency' dependency
+      if unit = 0 then call linkmember dependency,depheader,substr(image,split+1)
+    end
+    else if unit = 0 then objectoptions = objectoptions item
+  end
+  return
+
 importunit: procedure = .string expose linked objects objectoptions unit tok kind libdir provided backend
   requested = 'C'
+  resultclass = ''
   if tok = 'CLASS' then call scan
   else do
     requested = 'V'
+    if tok = 'REF' then do
+      call scan
+      call need '('
+      if kind <> 'ID' then call fail 'Expected external result qualification'
+      resultclass = tok
+      call scan
+      call need ')'
+      requested = 'R'
+    end
     wide = tok = 'LONG'
     if wide | tok = 'SHORT' then call scan
     k = wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER')
@@ -362,6 +451,7 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
       call scan
     end
     symbol = requested || ':' || key
+    if resultclass <> '' then symbol = symbol || ':' || resultclass
     if wordpos(symbol,provided) = 0 then do
       path = libdir || '/' || lower(member) || '.smi'
       image = loadtext(path,'0a'x,'return')
@@ -383,16 +473,10 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
       if wordpos(symbol,entries) = 0 then call fail 'External declaration mismatch for' key
       if split >= length(image) then call fail 'Empty external member' key
       if format = 'SIMULA67-P1' then do
-        if unit then call fail 'Procedure objects require a main program'
         spec = word(header,4)
         if word(header,3) <> symbol | left(spec,2) <> requested | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'Invalid procedure interface' key
-        if wordpos(key,objects) = 0 then do
-          objects = objects key
-          objectoptions = objectoptions subword(header,5)
-          linked = linked || objectblock(member,header,substr(image,split+1))
-        end
-        else if pos('/* SIMULA-OBJECT' member strip(header) '*/',linked) = 0 then call fail 'Conflicting external procedure' key
-        result = result || '1:OBJ:' || key || ' ' || spec || '0a'x
+        call linkmember member,header,substr(image,split+1)
+        result = result || '1:OBJ:' || key || ' ' || spec || ' ' || subword(header,5) || '0a'x
       end
       else do
         provided = provided entries
@@ -688,7 +772,9 @@ lookup: procedure = .string expose names slots tok
 librarydecl: procedure = .string expose names slots tok
   arg localnames = .string
   entries = 'CLOCK TIMER CPUTIME TIMEOFDAY PARM GETID MAXINT MAXSHORT ERROR SETCC MIN MAX'
-  results = 'IIFSSSIIVVAA'
+  entries = entries 'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH'
+  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR'
+  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFF'
   implicit = tok = '%'
   t = 'V'
   call scan
@@ -752,6 +838,58 @@ libraryvalue: procedure = .string expose tok libraryused inputused
   r = reg(result)
   if fn = 'MAXINT' then call emit 'load' r || ',2147483647'
   else if fn = 'MAXSHORT' then call emit 'load' r || ',32767'
+  else if wordpos(fn,'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH') > 0 then do
+    field = wordpos(fn,'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH')
+    call emit 'load' r || ',' || word('32 32 16 64 32 8',field)
+  end
+  else if wordpos(fn,'SMALLREAL SMALLONG MAXREAL MAXLONGR') > 0 then do
+    /* IBM HFP normalized limits: 16^-65 through
+       (1 - 16^-precision) * 16^63, with 6 or 14 fraction digits. */
+    limit = '0.00000000000000000000000000000000000000000000000000000000000000000000000000000053976053469340278908664699142502497319475002277726758656398146688553698769765169112321921896701801416003420587163435397481219368417699666835331273606612967341789044439792633056640625'
+    if fn = 'MAXREAL' then limit = '7237005145973115539562949848370752848515283263408224491816939302836806615040.0'
+    if fn = 'MAXLONGR' then limit = '7237005577332262113539558796856102019456743270279872594828411889070018396160.0'
+    result = longtype() || substr(result,2)
+    if left(result,1) = 'Q' then call emit 'qload' r || ',' || limit
+    else call emit 'load' r || ',' || limit
+  end
+  else if wordpos(fn,'FILENAME LINECNT MAXLOC') > 0 then do
+    call usefiles
+    obj = 'g52'
+    ft = 5
+    if tok = '(' then do
+      call scan
+      if tok = 'SYSIN' | tok = 'SYSOUT' then do
+        if tok = 'SYSIN' then ft = 1
+        call scan
+        if fn = 'FILENAME' | ft <> 5 then call fail 'Expected a named file object'
+      end
+      else do
+        filearg = expression(1)
+        call checktype filearg,'R'
+        ft = filetype(refclass(filearg))
+        if ft = 0 then call fail 'Expected a file reference'
+        obj = reg(filearg)
+      end
+      call need ')'
+    end
+    else if fn <> 'LINECNT' then call fail 'Expected file argument'
+    if fn = 'FILENAME' then do
+      call emit 'attrgets' r || ',' || obj || ',g40'
+      call textframe result
+      size = fresh('I')
+      call emit 'strlen' reg(size) || ',' || r
+      return striptext(r,size)
+    end
+    if fn = 'LINECNT' then do
+      if ft <> 5 then call fail 'Expected PRINTFILE'
+      call emit 'attrgeti' r || ',' || obj || ',g57'
+    end
+    else do
+      if ft <> 6 then call fail 'Expected DIRECTFILE'
+      h = filehandle(obj,0)
+      call emit 'attrgeti' r || ',' || obj || ',g69'
+    end
+  end
   else if fn = 'GETID' then do
     explicit = tok = '('
     if explicit then call scan
@@ -813,7 +951,10 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope
+block: procedure expose names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
+  arg mainblock = .int
+  imports = ''
+  p = .int
   topunit = unit & tokenstart = 1
   call need 'BEGIN'
   outer = names
@@ -831,8 +972,18 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       objkey = word(tok,1)
       if wordpos(objkey,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = objkey localnames
+      imports = imports objkey
       names = objkey names
       slots = word(tok,2) slots
+      do p = 3 to words(tok)
+        field = word(tok,p)
+        if unit & left(field,2) = 'M=' then templates = templates substr(field,3)
+        if left(field,2) = 'P=' then do
+          parts = translate(substr(field,3),' ','=')
+          names = '#proc' || word(parts,1) || entryof(word(tok,2)) names
+          slots = word(parts,2) slots
+        end
+      end
       call scan
       iterate
     end
@@ -855,7 +1006,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
         kind = 'ID'
         leave
       end
-      if ibmscope & wordpos(prefixname,classes) = 0 & wordpos(prefixname,'LINK HEAD PROCESS') = 0 & filetype(base) = 0 then call fail 'SIM505 Prefix declared at another block level'
+      if ibmscope & wordpos(prefixname,classes) = 0 & (mainblock = 0 | wordpos(prefixname,'LINK HEAD PROCESS') = 0) & filetype(base) = 0 then call fail 'SIM505 Prefix declared at another block level'
       call scan
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
@@ -952,7 +1103,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       call scan
       if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
       localnames = tok localnames
-      if topunit & exports = '' & words(localnames) = 1 then objectname = tok
+      if topunit & exports = '' & words(localnames) = words(imports)+1 then objectname = tok
       pending = pending routine(typ,0)
       call need ';'
       iterate
@@ -1032,6 +1183,7 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
     if tok <> 'END' then call fail 'Expected module declarations only'
     if exports = '' then do u = 1 to words(localnames)
       exported = word(localnames,u)
+      if wordpos(exported,imports) > 0 then iterate
       desc = metadata(exported)
       if left(desc,1) = 'K' then do
         if left(exported,3) = 'ZYG' then call fail 'Reserved external class name' exported
@@ -1040,13 +1192,32 @@ block: procedure expose names slots tok kind idx ln tokenstart unit exports obje
       else if left(desc,1) = 'P' then do
         if left(exported,3) = 'ZYQ' then call fail 'Reserved external procedure name' exported
         if objectname <> '' then do
-          if namemodes(entryof(desc)) <> '' then call fail 'Unsupported external parameter mode'
           do p = 2 to pos(':',desc)-1
-            if pos(substr(desc,p,1),'VIFQBCSifqbcs') = 0 then call fail 'Unsupported external parameter type'
+            if pos(substr(desc,p,1),'VIFQBCSifqbcsUJW') = 0 then call fail 'Unsupported external parameter type'
+            if substr(desc,p,1) = 'U' then do
+              profile = metadata('#proc' || (p-2) || entryof(desc))
+              if pos('R',left(profile,pos(':',profile)-1)) > 0 then call fail 'Unsupported external callback qualification'
+              objectoptions = objectoptions 'P=' || (p-2) || '=' || profile
+            end
           end
           objects = desc
         end
-        exports = exports left(desc,2) || ':' || exported
+        symbol = left(desc,2) || ':' || exported
+        if left(desc,2) = 'PR' then do
+          qualifier = metadata('#result' || entryof(desc))
+          if left(qualifier,1) = '~' then resultname = substr(qualifier,2)
+          else do
+            jqual = wordpos(qualifier,slots)
+            do while jqual > 0
+              if wordpos(word(names,jqual),localnames) > 0 then leave
+              jqual = wordpos(qualifier,slots,jqual+1)
+            end
+            if jqual = 0 then call fail 'Missing external result class'
+            resultname = word(names,jqual)
+          end
+          symbol = symbol || ':' || resultname
+        end
+        exports = exports symbol
       end
       else call fail 'Expected external class or procedure' exported
     end
@@ -1308,7 +1479,7 @@ expression: procedure = .string expose tok kind backend
   end
   return lhs
 
-statement: procedure expose tok current retval kind names slots defined idx ln transfers
+statement: procedure expose system context tok current retval kind names slots defined idx ln transfers
   /* No live expression temporaries or active procedure calls here.
      INSPECT and prefixed blocks can retain an anonymous receiver. */
   if current = '' & pos('#this',names) = 0 then do
@@ -1392,6 +1563,13 @@ statement: procedure expose tok current retval kind names slots defined idx ln t
     if tok = '.' | tok = 'QUA' then call objectstmt value
     return
   end
+  if system <> '' & context <> '' & wordpos(cmd,names) = 0 then do
+    if wordpos(cmd,'OUT INTO FOLLOW PRECEDE CLEAR') > 0 then do
+      call scan
+      call setoperation metadata('#this' || classkey(context)),cmd
+      return
+    end
+  end
   if issimstmt(cmd) then do
     call simstatement
     return
@@ -1408,13 +1586,13 @@ statement: procedure expose tok current retval kind names slots defined idx ln t
       call emit 'iadd g75,g75,1'
       call emit 'copy g101,g75'
     end
-    call block
+    call block 0
     if transfers then call emit 'copy g101,' || previoussystem
     names = before
     slots = previous
     return
   end
-  if cmd = 'BEGIN' then call block
+  if cmd = 'BEGIN' then call block 0
   else if cmd = 'IF' | cmd = 'WHILE' then do
     call scan
     top = fresh('L')
@@ -1871,12 +2049,19 @@ procprofile: procedure = .string expose names slots tok
   end
   return profile
 
-bindproc: procedure = .string expose bindings
+bindproc: procedure = .string expose bindings names
   arg profile = .string
   actual = lookup()
+  parts = ''
+  receiver = ''
+  if left(actual,1) = 'M' then do
+    parts = translate(substr(actual,2),' ','#')
+    receiver = word(parts,1)
+    actual = resolved(word(parts,2),word(parts,3))
+  end
+  else if wordpos('#method' || entryof(actual),names) > 0 then receiver = metadata('#method' || entryof(actual))
   call checktype actual,'P'
   entry = entryof(actual)
-  if left(entry,4) = 'ext_' then call fail 'External procedure callbacks unsupported'
   key = word(translate(entry,' ','@'),1)
   if left(entry,2) = 'cb' then key = substr(entry,pos('~',entry)+1)
   if substr(profile,2,1) <> substr(actual,2,1) then call fail 'Procedure result mismatch'
@@ -1896,9 +2081,18 @@ bindproc: procedure = .string expose bindings
     if metadata('#result' || entryof(profile)) <> metadata('#result' || key) then call fail 'Procedure qualification mismatch'
   end
   if left(entry,2) = 'cb' then return 'I' || substr(entry,4,pos('~',entry)-4)
-  if wordpos(actual,bindings) = 0 then bindings = bindings actual
   desc = fresh('I')
-  call emit 'load' reg(desc) || ',' || substr(key,2,pos('(',key)-2)
+  /* Select a virtual override at binding time and retain the receiver. */
+  if receiver <> '' then do
+    if parts <> '' then call virtualcall parts,actual,reg(desc),'',1
+    else call methodtarget actual,reg(desc),'',1
+    call emit 'setattrs' reg(desc) || ',1'
+    call emit 'attrseti' reg(desc) || ',1,' || receiver
+    return desc
+  end
+  if wordpos(actual,bindings) = 0 then bindings = bindings actual
+  /* Symbolic dispatch keys stay unique across separate compilations. */
+  call emit 'load' reg(desc) || ',"' || key || '"'
   if pos('@',entry) > 0 then do
     frame = substr(entry,pos('@',entry)+1)+0
     capture = reg(fresh('I'))
@@ -1926,16 +2120,23 @@ callbackruntime: procedure expose callbacks bindings
       if namemodes(key) <> namemodes(word(route,2)) then iterate
       frame = 1
       if words(parts) = 2 then frame = word(parts,2)+0
+      boundmethod = frame = 0
       n = arity+frame-1
+      if boundmethod then n = arity+1
       if n+5 > high then high = n+5
       skip = fresh('L')
-      body = body || ' ieq r1,a1,' || substr(key,2,pos('(',key)-2) || '0a'x || ' brf ' || skip || ',r1' || '0a'x
+      body = body || ' seq r1,a1,"' || key || '"' || '0a'x || ' brf ' || skip || ',r1' || '0a'x
       suffix = ''
       if n > 0 then do
         body = body || ' load r3,' || n || '0a'x
+        offset = 3
+        if boundmethod then do
+          offset = 4
+          body = body || ' attrgeti r4,1,a1' || '0a'x
+        end
         j = 0
         do j = 1 to arity
-          body = body || ' link r' || (3+j) || ',a' || (1+j) || '0a'x
+          body = body || ' link r' || (offset+j) || ',a' || (1+j) || '0a'x
         end
         do j = 2 to frame
           body = body || ' attrlink r1,a1,' || j || '0a'x || ' reflink r' || (2+arity+j) || ',r1' || '0a'x
@@ -2174,7 +2375,7 @@ jumpdispatch: procedure expose jumpowner destinations current
   return
 
 /* Signatures are P, result type, argument types, colon, RXAS entry. */
-routine: procedure = .string expose names slots tok kind idx ln templates
+routine: procedure = .string expose canescape names slots tok kind idx ln templates
   arg typ = .string, methodinfo = .int
   if kind <> 'ID' then call fail 'Expected procedure name'
   pname = tok
@@ -2303,6 +2504,9 @@ routine: procedure = .string expose names slots tok kind idx ln templates
   depth = 0
   do while depth > 0 | tok <> ';'
     if kind = 'EOF' then call fail 'Unterminated procedure'
+    /* Only a procedure-local class can retain a returning activation.
+       Discover these while indexing bodies, before compiling siblings. */
+    if kind = 'ID' & tok = 'CLASS' then canescape = 1
     if tok = 'BEGIN' then depth = depth+1
     if tok = 'END' then do
       if depth = 0 then call fail 'Expected semicolon after procedure'
@@ -2338,7 +2542,7 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
+compilebody: procedure expose canescape retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
   arg record = .string, methodinfo = .int
   oldretained = retained
   retained = 1
@@ -2395,7 +2599,11 @@ compilebody: procedure expose retained context jumpowner destinations transfers 
       else if formal = lower(formal) then item = 'A' || item
       else if substr(modes,i,1) = 'N' then item = 'N' || item
       slots = item slots
-      aliases = aliases || ' link ' || localreg || ',a' || (i+methodinfo) || '0a'x
+      /* A call site may reuse its descriptor after this call returns.
+         Copy the descriptor once, retaining its references to the caller.
+         Ordinary array formals must continue to alias the array itself. */
+      if canescape & (formal = upper(formal) | substr(modes,i,1) = 'D') then call emit 'copy' localreg || ',a' || (i+methodinfo)
+      else aliases = aliases || ' link ' || localreg || ',a' || (i+methodinfo) || '0a'x
     end
     else do
       slots = item slots
@@ -2475,7 +2683,7 @@ checktransfer: procedure expose transfers thunkexit
   end
   return
 
-invoke: procedure = .string expose code tok callbacks names
+invoke: procedure = .string expose canescape retained current count code tok callbacks names
   arg spec = .string, receiver = .string
   arity = pos(':',spec)-3
   entry = substr(spec,arity+4)
@@ -2518,6 +2726,13 @@ invoke: procedure = .string expose code tok callbacks names
     do i = 1 to arity
       if i > 1 then call need ','
       t = substr(spec,i+2,1)
+      /* Local classes can retain references through a callee's formals.
+         Give the caller's referenced cells the same lifetime as the
+         captured activation, including through forwarding procedures. */
+      if canescape & current <> '' & left(current,9) <> 'PV:object' then do
+        mode = substr(modes,i,1)
+        if t = 'U' | t = 'W' | mode = 'N' | (t = lower(t) & mode <> 'D') then retained = max(retained,count)
+      end
       if t = 'U' then value = bindproc(metadata('#proc' || i || key))
       else if t = 'W' | (t = 'J' & substr(modes,i,1) <> 'N') then value = bindjump(t)
       else if substr(modes,i,1) = 'N' then do
@@ -2572,7 +2787,7 @@ invoke: procedure = .string expose code tok callbacks names
     suffix = ',' || packet
   end
   prefix = op reg(dest) || ','
-  if words(route) = 3 then call virtualcall route,spec,prefix,suffix
+  if words(route) = 3 then call virtualcall route,spec,prefix,suffix,0
   else call emit prefix || entry || suffix
   call endcall guarded
   call checktransfer
@@ -3625,7 +3840,7 @@ readtext: procedure = .string expose inputused
   call textframe item
   return item
 
-sysimage: procedure = .string expose inputused tok
+sysimage: procedure = .string expose syscards inputused tok
   inputused = 1
   call need 'SYSIN'
   call need '.'
@@ -3654,8 +3869,14 @@ sysimage: procedure = .string expose inputused tok
   end
   call need 'IMAGE'
   item = fresh('S')
-  call emit 'copy' reg(item) || ',g6'
-  call textframe item
+  if syscards then do
+    call emit 'copy' reg(item) || ',g105'
+    call emit 'call1 r1,txread(),' || reg(item)
+  end
+  else do
+    call emit 'copy' reg(item) || ',g6'
+    call textframe item
+  end
   call emit 'attrseti' reg(item) || ',1,g7'
   return item
 
@@ -3665,7 +3886,7 @@ useinput: procedure expose inputused
   inputused = 1
   return
 
-inputruntime: procedure expose cardimage
+inputruntime: procedure expose syscards cardimage
   say 'syschar() .locals=4'
   say 'syscharline:'
   say ' ilt r1,g7,g8'
@@ -3703,12 +3924,22 @@ inputruntime: procedure expose cardimage
   say ' ieq g3,g8,0'
   say 'recorddone:'
   if cardimage then do
+    if syscards then do
+      say ' brf carddata,g3'
+      say ' load g6,"/*"'
+      say 'carddata:'
+    end
     say ' attrgeti r1,2,g105'
     say ' load r2,32'
     say ' load r3,80'
     say ' padstr r4,r2,r3'
-    say ' concat r4,g6,r4'
-    say ' attrsets g78,r1,r4'
+    say ' concat r2,g6,r4'
+    if syscards then do
+      say ' load g8,80'
+      say ' substring g6,r2,g7,g8'
+      say ' attrsets g78,r1,g6'
+    end
+    else say ' attrsets g78,r1,r2'
     say ' iadd g106,g106,1'
   end
   say ' ret'
@@ -3893,7 +4124,7 @@ seedvariable: procedure = .string
   call checktype seed,'I'
   return seed
 
-drawint: procedure = .string
+drawint: procedure = .string expose backend
   call need 'RANDINT'
   call need '('
   a = expression(1)
@@ -3920,6 +4151,14 @@ drawint: procedure = .string
   call emit 'imult' u || ',' || u || ',1220703125'
   call emit 'iand' u || ',' || u || ',4294967295'
   call emit 'idiv' r || ',' || u || ',2'
+  if backend = 'ibm370' then do
+    positive = fresh('L')
+    signflag = reg(fresh('B'))
+    call emit 'ilte' signflag || ',' || u || ',2147483647'
+    call emit 'brt' positive || ',' || signflag
+    call emit 'isub' u || ',' || u || ',4294967296'
+    call emit positive || ':'
+  end
   call emit 'imult' r || ',' || r || ',' || width
   call emit 'idiv' r || ',' || r || ',2147483648'
   call emit 'iadd' r || ',' || r || ',' || reg(a)
@@ -3982,7 +4221,7 @@ dispatch: procedure expose names slots resumable states context
    the actual receiver. The same call sequence serves functions and
    statements, including argument packets larger than four slots. */
 virtualcall: procedure expose names slots
-  arg route = .string, spec = .string, prefix = .string, suffix = .string
+  arg route = .string, spec = .string, prefix = .string, suffix = .string, binding = .int
   receiver = word(route,1)
   cls = word(route,2)
   name = word(route,3)
@@ -3992,7 +4231,7 @@ virtualcall: procedure expose names slots
     node = parentclass(node)
   end
   if node = '' then do
-    call emit prefix || entryof(spec) || suffix
+    call methodtarget spec,prefix,suffix,binding
     return
   end
   tag = reg(fresh('I'))
@@ -4014,12 +4253,23 @@ virtualcall: procedure expose names slots
     skip = fresh('L')
     call emit 'ieq' flag || ',' || tag || ',' || substr(classkey(candidate),2)
     call emit 'brf' skip || ',' || flag
-    call emit prefix || entryof(override) || suffix
+    call methodtarget override,prefix,suffix,binding
     call emit 'br' done
     call emit skip || ':'
   end
-  call emit prefix || entryof(spec) || suffix
+  call methodtarget spec,prefix,suffix,binding
   call emit done || ':'
+  return
+
+methodtarget: procedure expose bindings
+  arg spec = .string, prefix = .string, suffix = .string, binding = .int
+  if binding then do
+    /* Frame size zero identifies callbacks with an implicit receiver. */
+    boundentry = spec || '@0'
+    if wordpos(boundentry,bindings) = 0 then bindings = bindings boundentry
+    call emit 'load' prefix || ',"' || entryof(spec) || '"'
+  end
+  else call emit prefix || entryof(spec) || suffix
   return
 
 /* ISO-8859-1 to IBM code page 037 and the inverse, indexed by byte.
@@ -4100,7 +4350,7 @@ makethunk: procedure = .string expose transfers thunkexit tok idx kind tokenstar
   capture = reg(fresh('I'))
   entry = fresh('p')
   thunks = thunks entry
-  call emit 'load' reg(descriptor) || ',' || substr(entry,2)
+  call emit 'load' reg(descriptor) || ',"' || entry || '"'
   call emit 'minattrs' reg(descriptor) || ',' || watermark
   j = 0
   do j = 2 to watermark
@@ -4154,7 +4404,7 @@ nameruntime: procedure expose thunks
   say 'thunk() .locals=4'
   do j = 1 to words(thunks)
     entry = word(thunks,j)
-    say ' ieq r1,a1,' || substr(entry,2)
+    say ' seq r1,a1,"' || entry || '"'
     say ' brf skip' || entry || ',r1'
     say ' call2 r2,' || entry || '(),a1,a2'
     say ' ret r2'
@@ -4649,7 +4899,7 @@ operating: procedure expose withinmethod jumpowner destinations transfers names 
     call emit 'copy' jumpowner || ',g75'
   end
   lasttok = tok
-  call nextrule
+  call nextrule 1
   idx = finishedidx
   ln = finishedln
   tok = 'END'
@@ -4790,7 +5040,7 @@ issimstmt: procedure = .boolean expose system
   if wordpos(cmd,'RESUME DETACH CALL') > 0 then return 1
   return system = 'SIMULATION' & wordpos(cmd,'ACTIVATE REACTIVATE HOLD PASSIVATE WAIT CANCEL') > 0
 
-simstatement: procedure expose tok context driveused methodstates withinmethod transfers
+simstatement: procedure expose ibmscope tok context driveused methodstates withinmethod transfers
   cmd = tok
   call scan
   sink = reg(fresh('I'))
@@ -4799,6 +5049,9 @@ simstatement: procedure expose tok context driveused methodstates withinmethod t
     return
   end
   if cmd = 'DETACH' then do
+    /* Release 12 binds DETACH to the lexical class, even when called
+       from a coroutine through an outer procedure. */
+    if ibmscope & context = '' & withinmethod then return
     call suspend '0'
     return
   end
@@ -5271,10 +5524,9 @@ drawnormal: procedure = .string expose normalused
   call emit 'call3' reg(item) || ',normal(),' || reg(mean) || ',' || reg(deviation) || ',' || reg(seed)
   return realresult(item)
 
-/* IBM guide NORMAL uses rejection in a half disk followed by a radial
-   draw. Evaluate ln(u) by range reduction and the odd atanh series. */
-
-normalruntime: procedure
+/* Release 12 job 561 uses two signed coordinates for disk rejection.
+   The guide's printed second coordinate lacks this transformation. */
+normalruntime: procedure expose backend
   say 'uniformdraw() .locals=5'
   say ' link r1,a1'
   say ' ine r2,r1,0'
@@ -5283,22 +5535,44 @@ normalruntime: procedure
   say 'haveinput:'
   say ' imult r1,r1,1220703125'
   say ' iand r1,r1,4294967295'
-  say numericline('itof r3,r1',0)
-  say numericline('fdiv r3,r3,4294967296.0',0)
+  if backend = 'ibm370' then do
+    /* XI uses the upper 24 bits. The seed retains all 32 bits and
+       appears to the caller as a signed INTEGER. */
+    say ' idiv r4,r1,256'
+    say ' ilte r2,r1,2147483647'
+    say ' brt drawpositive,r2'
+    say ' isub r1,r1,4294967296'
+    say 'drawpositive:'
+    say numericline('itof r3,r4',0)
+    say numericline('fdiv r3,r3,16777216.0',0)
+  end
+  else do
+    say numericline('itof r3,r1',0)
+    say numericline('fdiv r3,r3,4294967296.0',0)
+  end
   say ' ret r3'
   say 'normal() .locals=18'
   say ' link r1,a3'
   say 'normtrial:'
   say ' call1 r2,uniformdraw(),r1'
-  say numericline('fmult r2,r2,2.0',0)
-  say numericline('fsub r2,r2,1.0',0)
+  say numericline('fmult r2,r2,2.0',1)
+  say numericline('fsub r2,r2,1.0',1)
   say ' call1 r3,uniformdraw(),r1'
-  say numericline('fmult r3,r3,r3',0)
-  say numericline('fmult r4,r2,r2',0)
-  say numericline('fadd r3,r3,r4',0)
+  if backend = 'ibm370' then do
+    say numericline('fmult r3,r3,2.0',1)
+    say numericline('fsub r3,r3,1.0',1)
+  end
+  say numericline('fmult r3,r3,r3',1)
+  say numericline('fmult r4,r2,r2',1)
+  say numericline('fadd r3,r3,r4',1)
   say numericline('fgt r5,r3,1.0',0)
   say ' brt normtrial,r5'
+  say numericline('feq r5,r3,0.0',0)
+  say ' brt normtrial,r5'
+  say 'normradius:'
   say ' call1 r6,uniformdraw(),r1'
+  say numericline('feq r5,r6,0.0',0)
+  say ' brt normradius,r5'
   say ' call1 r7,neglog(),r6'
   say numericline('fmult r7,r7,2.0',0)
   say numericline('fdiv r7,r7,r3',0)
@@ -5523,10 +5797,11 @@ inspectstmt: procedure expose tok names slots inputused cardimage textused
 innerstmt: procedure expose context current
   if context = '' | left(current,9) <> 'PV:object' then call fail 'INNER outside class body'
   call scan
-  call nextrule
+  call nextrule 0
   return
 
 nextrule: procedure expose safepoints states context innerchain idx ln tok kind names slots finishedidx finishedln tokenstart
+  arg tailentry = .int
   if words(innerchain) = 0 then return
   cls = word(innerchain,1)
   innerchain = subword(innerchain,2)
@@ -5575,17 +5850,16 @@ nextrule: procedure expose safepoints states context innerchain idx ln tok kind 
     simple = wordpos(tok,'DETACH HOLD WAIT PASSIVATE') > 0 & cls = context
     previouscount = words(states)
     if tok <> ';' then call statement
-    if simple & words(states) = previouscount+1 then do
-      ancestor = parentclass(cls)
-      if ancestor = '' | ancestor = 'Kg24:0' | ancestor = 'Kg22:0' then safepoints = safepoints substr(classkey(cls),2) words(states)
-    end
+    /* Implicit INNER is a tail transfer. Explicit INNER can leave
+       live prefix temporaries for the statements following it. */
+    if tailentry & simple & words(states) = previouscount+1 then safepoints = safepoints substr(classkey(cls),2) words(states)
     if tok <> 'END' then call need ';'
   end
   if finalpart then do
     finishedidx = idx
     finishedln = ln
   end
-  else if words(innerchain) > 0 then call nextrule
+  else if words(innerchain) > 0 then call nextrule tailentry
   idx = oldidx
   ln = oldln
   tok = oldtok
@@ -5697,6 +5971,71 @@ libraryruntime: procedure expose libraryused
     say ' imult r2,r2,24'
     say ' idiv r2,r2,625'
     say ' ret r2'
+  end
+  if wordpos('DATE',libraryused) > 0 then do
+    /* TIME uses local standard seconds since 1970. MTIME supplies the
+       wall clock, allowing a daylight-saving rollover at midnight. */
+    say 'date() .locals=12'
+    say ' mtime r3'
+    say ' time r1'
+    say ' mtime r2'
+    say ' ilt r4,r2,r3'
+    say ' brf dateepoch,r4'
+    say ' time r1'
+    say 'dateepoch:'
+    say ' idiv r2,r2,1000000'
+    say ' imod r3,r1,86400'
+    say ' isub r2,r2,r3'
+    say ' idiv r1,r1,86400'
+    say ' ilt r3,r2,-43200'
+    say ' iadd r1,r1,r3'
+    say ' igt r3,r2,43200'
+    say ' isub r1,r1,r3'
+    /* Convert Julian day to Gregorian year, month and day. */
+    say ' iadd r1,r1,2509157'
+    say ' imult r2,r1,4'
+    say ' idiv r2,r2,146097'
+    say ' imult r3,r2,146097'
+    say ' iadd r3,r3,3'
+    say ' idiv r3,r3,4'
+    say ' isub r1,r1,r3'
+    say ' iadd r4,r1,1'
+    say ' imult r4,r4,4000'
+    say ' idiv r4,r4,1461001'
+    say ' imult r3,r4,1461'
+    say ' idiv r3,r3,4'
+    say ' isub r1,r1,r3'
+    say ' iadd r1,r1,31'
+    say ' imult r5,r1,80'
+    say ' idiv r5,r5,2447'
+    say ' imult r3,r5,2447'
+    say ' idiv r3,r3,80'
+    say ' isub r1,r1,r3'
+    say ' idiv r3,r5,11'
+    say ' iadd r5,r5,2'
+    say ' imult r6,r3,12'
+    say ' isub r5,r5,r6'
+    say ' isub r2,r2,49'
+    say ' imult r2,r2,100'
+    say ' iadd r2,r2,r4'
+    say ' iadd r2,r2,r3'
+    say ' iadd r1,r1,100'
+    say ' itos r1'
+    say ' itos r2'
+    say ' load r7,1'
+    say ' load r8,2'
+    say ' substring r9,r1,r7,r8'
+    say ' load r6,"JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC"'
+    say ' isub r5,r5,1'
+    say ' imult r5,r5,3'
+    say ' load r8,3'
+    say ' substring r10,r6,r5,r8'
+    say ' load r7,32'
+    say ' appendchar r9,r7'
+    say ' append r9,r10'
+    say ' appendchar r9,r7'
+    say ' append r9,r2'
+    say ' ret r9'
   end
   if wordpos('TIMEOFDAY',libraryused) > 0 then do
     say 'timeofday() .locals=9'

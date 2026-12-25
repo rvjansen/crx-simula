@@ -205,6 +205,72 @@ compare build/ibm.txt with designators/release12.txt.
   The local runtime evaluates the function once and continues safely.
   It prints IPRF with `--ibm-labels` and IPB with default options.
 
+## Parameter lifetimes
+
+`make lifetimes` compares [14 cases](lifetimes/manifest.txt) with
+[Release 12 job 557](lifetimes/release12.txt). Both `make test` and
+`make differential` include this group.
+
+* Seven programs interleave two instances of a class. A procedure
+  declared inside the class detaches twice. The output checks NAME
+  variables and expressions, nested callbacks, ordinary and VALUE arrays,
+  and forwarding through another procedure. The ordinary array reflects
+  writes by the callee. The VALUE array leaves the caller's elements intact.
+* The seven `post` cases declare a PROCESS subclass inside a procedure.
+  Release 12 rejects this cross-level prefix with SIM505. The runner
+  checks that diagnostic with `--ibm-scope`, then compiles without it
+  and compares the output with the local expectation after the vertical
+  bar in the manifest. These successful executions test a cREXX extension.
+  They have no IBM execution result.
+
+The placement of DETACH matters. In exploratory job 556, moving the
+procedures outside the class let both calls finish before RESUME and
+produced ZYQ077 on IBM. The default dialect suspends the calling object. The IBM scope option now
+reproduces the lexical behaviour. See the [runtime probes](#coroutines-and-sysin).
+
+Generate the deck with `sh tests/ibm/deck.sh "$JOBNAME" lifetimes >build/lifetimes.jcl`.
+After submission, run `make jesimport PDF="$PDF"` and compare
+build/ibm.txt with lifetimes/release12.txt.
+
+## Coroutines and SYSIN
+
+`make runtime` checks [job 558](runtime/release12.txt) with
+`--ibm-scope --ibm-labels --mode ibm370 --cards --sysin-cards`.
+
+* [Outer procedure](runtime/outer.sim) prints PQTM. With IBM scope rules,
+  DETACH in this procedure has no enclosing class instance to suspend.
+  The caller finishes before the main program prints M. Attempting to
+  [resume that object](runtime/returned.sim) gives ZYQ077 on IBM and
+  `Object is not detached` locally. The test compares the failure stage.
+* [Local procedure](runtime/inner.sim) and [callback](runtime/callback.sim)
+  both print PMQT. A procedure passed as an argument retains its receiver.
+* Five card programs check initial position, shared IMAGE fields, the
+  end-of-input marker, column 80 and numeric input across an empty card.
+
+## Scheduling and random draws
+
+`make dispatch` compares the [seven reports](dispatch/release12.txt)
+from job 562. The [five-job simulation](dispatch/model.sim) adapts the
+scheduling scenario in the Programmer's Guide dynamic profile example.
+It prints the completion order and queue counts in place of the machine
+storage dump. Both explicit and [implicit INTO](dispatch/implicit.sim)
+produce the same report. With seed 5 the jobs finish in order 5, 1, 3, 4, 2.
+
+Release 12 uses two signed coordinates for the rejection step in NORMAL.
+The printed algorithm in the guide transforms only the first coordinate.
+The IBM arithmetic mode now follows the observed sequence. It retains
+a signed 32-bit seed and forms XI from the upper 24 bits. The [positive](dispatch/xi.sim)
+and [negative](dispatch/anti.sim) UNIFORM streams and [RANDINT](dispatch/integers.sim)
+values and seeds match. For [NORMAL with seed 1](dispatch/one.sim)
+the second result is 0.285197 here and 0.285196 on IBM. The test reports
+that difference and verifies every remaining digit, including the seeds.
+
+Generate either comparison deck using
+`sh tests/ibm/deck.sh "$JOBNAME" runtime >build/runtime.jcl` or
+`sh tests/ibm/deck.sh "$JOBNAME" dispatch >build/dispatch.jcl`.
+After submission, import the printer PDF with `make jesimport PDF="$PDF"`
+and compare build/ibm.txt with the corresponding release12.txt.
+
 ## Appendix I
 
 `make appendix` extracts the index builder and 18 input cards from the
