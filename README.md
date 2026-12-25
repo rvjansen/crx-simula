@@ -172,7 +172,7 @@ offline. It runs nine comparison groups and the two pet store simulations.
 | [Two-counter pet store](examples/petrush.sim) | All 43 lines match [job 539](tests/ibm/petrush.txt) in all three arithmetic modes. |
 
 `make test` includes both simulations, 16 IBM numeric output checks
-(`make ibmformat`) and 61 [Common Base Language checks](tests/conformance/README.md)
+(`make ibmformat`) and 64 [Common Base Language checks](tests/conformance/README.md)
 (`make conformance`). The language checks use the specification as their
 reference and share some programs with the IBM comparisons. Each checks
 output, a compile-time rejection or a runtime error. Run `make ibmprobes`
@@ -253,7 +253,8 @@ archive and tests 20 programs using two class libraries. Try
   the callback arguments and modes, including scalar NAME parameters.
   [Reference results](tests/refcallback.sim) retain their class qualification.
 - [Classes](tests/prefix.sim) support inherited parameters and fields,
-  operating rules with INNER, typed methods, reference fields and
+  operating rules with INNER, [single-statement bodies](tests/conformance/extended/class-statement.sim),
+  typed methods, reference fields and
   [array attributes](tests/arrayfield.sim). Base methods can call virtual
   overrides declared later in the same block. IBM-style
   [typed virtual procedures](tests/ibm/probes/typed.sim) check the result

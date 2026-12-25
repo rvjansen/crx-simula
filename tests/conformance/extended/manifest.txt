@@ -1,3 +1,6 @@
 nested 76 run 12
 suspended 76 runtime Inactive label activation
 virtual-name 28 run 9
+class-statement 21 run P2CNC
+class-detach 21 run ACB
+class-separator 21 reject Expected semicolon after class body

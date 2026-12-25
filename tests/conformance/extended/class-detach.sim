@@ -1,0 +1,6 @@
+begin
+  class base; detach;
+  base class child; begin outtext("C") end;
+  ref(base) b;
+  b :- new child; outtext("A"); call(b); outtext("B"); outimage
+end

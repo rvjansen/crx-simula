@@ -1,0 +1,6 @@
+begin
+  class base(n); integer n;
+    if n > 0 then begin outtext("P"); outint(n,1) end else outtext("N");
+  base class child; outtext("C");
+  new child(2); new child(0); outimage
+end

@@ -37,7 +37,7 @@ Derive the expectation from the rule before running the compiler.
 Diagnostic wording and exit codes are local conventions. The specification
 determines which programs are invalid and when a runtime error is required.
 
-The 61 checks include the original 20 cases and 19 annotated rows from the
+The 64 checks include the original 20 cases and 19 annotated rows from the
 [control manifest](../ibm/control/manifest.txt). These exercise recursive
 suspension, label lifetimes, local prefixes, NAME indexing and TEXT
 transmission. A `runtime` row requires exit 1 and the specified message.
@@ -52,7 +52,8 @@ and how local state survives suspension. Rows marked `extension`
 exercise the default dialect under `make lifetimes` and are excluded
 from the language checks.
 
-The three [additional cases](extended/manifest.txt) test a recursive jump
+The six [additional cases](extended/manifest.txt) test a recursive jump
 through two attached objects on repeated invocations, a jump to a
 suspended caller, and virtual dispatch through a local prefix with a
-NAME parameter across two calls. These cases have no IBM transcript.
+NAME parameter across two calls. Three also check single-statement class
+bodies, including prefix order, DETACH and missing separators. These cases have no IBM transcript.

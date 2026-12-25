@@ -1,0 +1,1 @@
+begin class a; outtext("A") outtext("B"); new a end

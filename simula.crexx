@@ -3752,7 +3752,14 @@ classdecl: procedure expose names slots tok kind current idx ln
     end
     call need ';'
   end
-  if inside = 0 then call fail 'Expected class body'
+  /* CBL 2.2 also permits a single statement as the class body.
+     Index it now and resolve it with the other operating rules. */
+  if inside = 0 then do
+    if kind <> 'ID' | tok = 'END' then call fail 'Expected class body'
+    if words(fields) <> words(params) then call fail 'Missing parameter type'
+    names = '#single' || counter names
+    slots = '-' slots
+  end
   inherited = ''
   inheritedargs = 0
   if base <> '' then do
@@ -3798,13 +3805,16 @@ classdecl: procedure expose names slots tok kind current idx ln
   end
   hasbase = 0
   if base <> '' then hasbase = wordpos('#rule' || classkey(base),names)
-  if (inside = 1 & tok <> 'END') | arrays <> '' | hasbase > 0 then do
+  if inside = 0 | (inside = 1 & tok <> 'END') | arrays <> '' | hasbase > 0 then do
     names = '#rule' || counter names
     slots = idx || '/' || ln || '/' || tok || arrays slots
-    if inside = 1 then do
+    if inside <> 2 then do
       depth = 0
-      do while tok <> 'END' | depth > 0
-        if kind = 'EOF' then call fail 'Unterminated class'
+      terminator = "END"
+      if inside = 0 then terminator = ";"
+      do while tok <> terminator | depth > 0
+        if kind = "EOF" then call fail "Unterminated class"
+        if tok = "END" & depth = 0 then call fail "Expected semicolon after class body"
         if tok = 'BEGIN' then depth = depth+1
         if tok = 'END' then depth = depth-1
         call scan
@@ -6660,13 +6670,18 @@ nextrule: procedure expose context innerchain idx ln tok kind names slots finish
   ln = word(rec,2)+0
   tok = word(rec,3)
   kind = 'ID'
-  if tok <> ';' then call blocklabels
+  singlebody = wordpos('#single' || classkey(cls),names) > 0
+  if tok <> ';' & singlebody = 0 then call blocklabels
   /* Explicit INNER can leave prefix temporaries live after the call. */
   if tailentry & cls = context then do
     names = '#gcsafe' || classkey(cls) names
     slots = '-' slots
   end
-  if tok <> ';' then do while tok <> 'END'
+  if singlebody then do
+    call statement
+    if tok <> ';' then call fail 'Expected semicolon after class body'
+  end
+  else if tok <> ';' then do while tok <> 'END'
     if tok <> ';' then call statement
     if tok <> 'END' then call need ';'
   end
