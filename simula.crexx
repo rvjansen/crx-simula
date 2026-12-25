@@ -11,6 +11,7 @@ compiler: procedure
 arg argv = .string[]
 sourcefile = ''
 moduleflag = 0
+cimflag = 0
 scopeflag = 0
 inputflag = 0
 labelflag = 0
@@ -24,6 +25,7 @@ do while i <= argv[0]
   if option = '--module' then moduleflag = 1
   else if option = '--sysin-cards' then inputflag = 1
   else if option = '--ibm-labels' then labelflag = 1
+  else if option = '--cim' then cimflag = 1
   else if option = '--ibm-scope' then scopeflag = 1
   else if option = '--relink' then relinkflag = 1
   else if option = '--mode' | option = '--digits' | option = '--lib' then do
@@ -51,14 +53,15 @@ if relinkflag then do
   if moduleflag then call usage
   call relink sourcefile,librarypath
 end
-else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag
+else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag
 return
 usage: procedure
-say 'usage: simc [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc [--cim] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
-  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int
+compile: procedure expose cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int
+  cimstyle = cimarg
   syscards = cardsarg
   ibmlabels = labelarg
   ibmscope = scopearg
@@ -189,6 +192,12 @@ compile: procedure expose bitsrequest bitarrays timed timerdepth gcobjects loopl
   tok = ''
   kind = ''
   call scan
+  if cimstyle & kind = 'EOF' then do
+    src = 'BEGIN END'
+    taped = 0
+    idx = 1
+    call scan
+  end
   if tok = 'SIMSET' | tok = 'SIMULATION' then do
     system = tok
     names = 'LINK HEAD'
@@ -634,11 +643,12 @@ readtoken: procedure expose src idx ln kind tok tokenstart
   tok = substr(line,b+1)
   return
 
-scan: procedure expose src idx tok kind ln tokenstart taped
+scan: procedure expose cimstyle src idx tok kind ln tokenstart taped
   if taped then do
     call readtoken
     return
   end
+  afterend = cimstyle & tok = 'END'
   letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
   digits = '0123456789'
   do forever
@@ -659,7 +669,11 @@ scan: procedure expose src idx tok kind ln tokenstart taped
       do while pos(substr(src,idx,1),letters || digits || '_') > 0
         idx = idx+1
       end
-      tok = upper(substr(src,start,min(12,idx-start)))
+      if cimstyle then do
+        tok = upper(substr(src,start,idx-start))
+        if tok = 'DIRECTBYTEFILE' then tok = 'DIRECTBYTEFI'
+      end
+      else tok = upper(substr(src,start,min(12,idx-start)))
       alias = wordpos(tok,'EQ NE GT LT GE LE')
       if alias > 0 then tok = word('= <> > < >= <=',alias)
       kind = 'ID'
@@ -673,11 +687,16 @@ scan: procedure expose src idx tok kind ln tokenstart taped
     end
     if tok = '$' then tok = ';'
     if tok = '!' | tok = 'COMMENT' then do
-      do while pos(substr(src,idx,1),';$') = 0
+      terminators = ';$'
+      if cimstyle then terminators = ';'
+      do while pos(substr(src,idx,1),terminators) = 0
         if idx > length(src) then call fail 'Unterminated comment'
         if substr(src,idx,1) = '0a'x then ln = ln+1
         idx = idx+1
       end
+      /* After END the semicolon closes the end comment and
+         separates the following declaration. */
+      if afterend then iterate
       idx = idx+1
       iterate
     end
@@ -1711,6 +1730,14 @@ block: procedure expose bitarrays current timed timerdepth localroots names slot
     end
     call need ';'
   end
+  /* Bind deferred formal and result classes in their declaring block. */
+  do bindingindex = 1 to words(slots)-words(saved)
+    deferred = word(slots,bindingindex)
+    if left(deferred,1) <> '~' then iterate
+    classname = substr(deferred,2)
+    if isclass(classname) = 0 then call fail 'Unknown reference class' classname
+    slots = subword(slots,1,bindingindex-1) metadata(classname) subword(slots,bindingindex+1)
+  end
   do f = 1 to words(forwardrefs)
     if isclass(word(forwardrefs,f)) = 0 then call fail 'Unknown reference class' word(forwardrefs,f)
   end
@@ -1796,7 +1823,7 @@ promote: procedure = .string
   return tmp
 
 /* Precedence climbing, with the result in a typed VM register. */
-expression: procedure = .string expose tok kind backend
+expression: procedure = .string expose tok kind backend names
   arg minimum = .int
   dest = ''
   lhs = ''
@@ -1874,7 +1901,7 @@ expression: procedure = .string expose tok kind backend
     call emit 'fdiv' reg(lhs) || ',' || reg(lhs) || ',1000000.0'
   end
   else if tok = 'INREAL' | tok = 'ININT' | tok = 'INFRAC' | tok = 'LASTITEM' then lhs = readitem()
-  else if tok = 'MAX' | tok = 'MIN' then lhs = extremum()
+  else if (tok = 'MAX' | tok = 'MIN') & (wordpos(tok,names) = 0 | libraryentry(tok)) then lhs = extremum()
   else if libraryentry(tok) then lhs = libraryvalue()
   else if tok = 'MAXINT' then do
     lhs = fresh('I')
@@ -2506,6 +2533,7 @@ forloop: procedure expose tok looplimit
       call need 'UNTIL'
       bound = expression(1)
       if realtype(t) then bound = asreal(bound,t)
+      if t = 'I' & realtype(left(bound,1)) then bound = rounded(bound)
       call checktype bound,t
       call emit lower(t) || 'lt' flag || ',' || reg(delta) || ',' || zero
       call emit 'brt' down || ',' || flag
@@ -3076,8 +3104,14 @@ routine: procedure = .string expose canescape names slots tok kind idx ln templa
       if tok = 'REF' then do
         call scan
         call need '('
-        qualifier = lookup()
-        call checktype qualifier,'K'
+        if kind = 'ID' & wordpos(tok,names) = 0 then do
+          qualifier = '~' || tok
+          call scan
+        end
+        else do
+          qualifier = lookup()
+          call checktype qualifier,'K'
+        end
         call need ')'
         k = 6
       end
@@ -3453,6 +3487,7 @@ invoke: procedure = .string expose localroots pollreg canescape retained current
       else do
         value = expression(1)
         if realtype(t) then value = asreal(value,t)
+        if t = 'I' & realtype(left(value,1)) then value = rounded(value)
         call checktype value,t
         if t = 'R' then call qualify value,metadata('#' || i || entry)
       end
@@ -3698,6 +3733,8 @@ classdecl: procedure expose names slots tok kind current idx ln
         call scan
       end
     end
+    /* Keep a field's local class identity after its owner hides the name. */
+    if wordpos(reftype,children) > 0 then reftype = '.child' || counter || '.' || reftype
     fieldtype = substr('IFBSCRV',k,1)
     if widefield then fieldtype = longtype()
     if tok = 'PROCEDURE' & inside = 1 then do
@@ -3718,7 +3755,8 @@ classdecl: procedure expose names slots tok kind current idx ln
       methods = methods routine(fieldtype,0)
       names = counter || '.' || methodname subword(names,2)
       if k = 6 then do
-        returns = metadata(reftype)
+        returns = '~' || reftype
+        if wordpos(reftype,names) > 0 then returns = metadata(reftype)
         names = '#result' || entryof(word(slots,1)) names
         slots = returns slots
       end
@@ -3796,9 +3834,9 @@ classdecl: procedure expose names slots tok kind current idx ln
       child = word(children,j)
       do h = 1 to 2
         n = wordpos(child,names)
-        names = subword(names,1,n-1) '#child' || counter || '.' || child subword(names,n+1)
+        names = subword(names,1,n-1) '.child' || counter || '.' || child subword(names,n+1)
       end
-      childcls = metadata('#child' || counter || '.' || child)
+      childcls = metadata('.child' || counter || '.' || child)
       names = '#owner' || classkey(childcls) names
       slots = spec slots
     end
@@ -3867,7 +3905,7 @@ classbodies: procedure expose retained current count names slots idx ln tok kind
       children = translate(word(slots,childpos),' ','/')
       do h = 1 to words(children)
         child = word(children,h)
-        childcls = metadata('#child' || key || '.' || child)
+        childcls = metadata('.child' || key || '.' || child)
         names = child names
         slots = childcls slots
       end

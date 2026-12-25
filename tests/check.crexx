@@ -17,7 +17,7 @@ dispatch: procedure expose testroot work htab nl label refdata
   label = suite
   if left(testroot,12) <> 'build/check.' then call fail 'Use the tests/check launcher'
   call safename substr(testroot,13)
-  if suite = 'compat' then call corpus
+  if suite = 'compat' | suite = 'cim-corpus' then call corpus suite
   else if suite = 'conformance' | suite = 'differential' then call conformance suite
   else if suite = 'jesimport' then call jesimport
   else if wordpos(suite,'control designators lifetimes runtime dispatch printers sequential direct') > 0 then call controlchecks suite
@@ -310,6 +310,15 @@ reject: procedure expose work
   return
 
 corpus: procedure expose testroot work nl htab label
+  arg suite = .string
+  compiler = './simc'
+  driver = '"$OLDPWD/simc"'
+  output = 'build/compatibility.tsv'
+  if suite = 'cim-corpus' then do
+    compiler = compiler '--cim'
+    driver = driver '--cim'
+    output = 'build/cim-compatibility.tsv'
+  end
   file = .string
   key = .string
   call references 'tests/compat/reference.txt'
@@ -334,12 +343,12 @@ corpus: procedure expose testroot work nl htab label
     m = wordpos(key,'avl-tree-1 brace-expansion-1 pi-1')
     if m > 0 then do
       member = word('avl arraylists bignum',m)
-      call must './simc --module tests/compat/sources/' || file testroot || '/' || member || '.smi'
+      call must compiler '--module tests/compat/sources/' || file testroot || '/' || member || '.smi'
       state = 'module'
       diag = member || '.smi'
       modules = modules+1
     end
-    else status = shell('cd' work '&& timeout 10 "$OLDPWD/simc" --lib .. "$OLDPWD/tests/compat/sources/' || file || '" program.rxas 2>diagnostic')
+    else status = shell('cd' work '&& timeout 10' driver '--lib .. "$OLDPWD/tests/compat/sources/' || file || '" program.rxas 2>diagnostic')
     if status <> 0 then do
       diag = space(readfile(work || '/diagnostic'))
       if status <> 1 | left(diag,5) <> 'Line ' | hasref(key) | key = 'count-in-octal' then call fail diag
@@ -380,11 +389,12 @@ corpus: procedure expose testroot work nl htab label
     end
     report = report || file || htab || state || htab || diag || nl
   end
-  call writefile 'build/compatibility.tsv',report
+  call writefile output,report
   say total 'sources,' passed 'passed,' limited 'limited,' modules 'modules,' assembled 'assembled,' rejected 'rejected'
   /* The other entries are stdin, card cases, the PGM and the end marker. */
   originals = countstr(nl || '@',refdata)-countstr(nl || '@input/',refdata)-countstr(nl || '@card/',refdata)-2
   if passed+limited <> originals then call fail 'Missing original checks'
+  if suite = 'cim-corpus' then return
   list = testroot || '/cards'
   call must 'cd tests/compat/adapted && printf "%s\n" *.simula > ../../../' || list
   cards = 0

@@ -1,0 +1,66 @@
+#!/bin/sh
+set -eu
+work=$(mktemp -d build/cim.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+sources=tests/compat/sources
+for name in comments-1 comments-2 comments-3 binary-search zeckendorf-number-representation sum-multiples-of-3-and-5
+do
+    ./simc --cim --rxbin "$sources/$name.simula" "$work/$name.rxbin"
+    rxvm "$work/$name.rxbin" > "$work/$name.out"
+done
+for name in comments-1 comments-2 comments-3
+do
+    test ! -s "$work/$name.out"
+done
+grep -q 'LOOKUP RECURSIV 101' "$work/binary-search.out"
+grep -q '^1  *1$' "$work/zeckendorf-number-representation.out"
+grep -q '3 and 5: 233168' "$work/sum-multiples-of-3-and-5.out"
+for name in fibonacci-sequence rot-13 sorting-algorithms-quicksort
+do
+    ./simc --module "$sources/$name.simula" "$work/$name.smi"
+done
+
+# A method may use a later class in both its result and formal parameters.
+cat > "$work/forward.sim" <<'SIM'
+BEGIN
+    CLASS Store;
+    BEGIN
+        REF(Item) PROCEDURE identity(x); REF(Item) x;
+            identity :- x;
+    END;
+    CLASS Item(n); INTEGER n;
+    BEGIN END;
+    REF(Store) s;
+    s :- NEW Store;
+    OutInt(s.identity(NEW Item(42)).n, 0);
+    OutImage
+END
+SIM
+./simc --cim --rxbin "$work/forward.sim" "$work/forward.rxbin"
+test "$(rxvm "$work/forward.rxbin")" = 42
+
+# Exercise remote and inherited fields whose types are local to the owner.
+printf 'ab\nba\nabc\nbca\n' > "$work/unixdict.txt"
+printf 'one two one\n' > "$work/135-0.txt"
+primes=primes---allocate-descendants-to-their-ancestors
+for name in anagrams word-frequency "$primes"
+do
+    ./simc --cim --rxbin "$sources/$name.simula" "$work/$name.rxbin"
+    (cd "$work" && rxvm "$name.rxbin" > "$name.out")
+done
+printf 'ab: ab ba\nabc: abc bca\n' | cmp - "$work/anagrams.out"
+printf '%10d ONE\n%10d TWO\n' 2 1 | cmp - "$work/word-frequency.out"
+# Prime partitions of 1..99, excluding singleton primes and 2+2.
+test "$(tail -n 1 "$work/$primes.out")" = 'TOTAL DESCENDANTS 546986'
+
+# Deferred resolution must still reject unknown and out-of-scope classes.
+for declaration in \
+    'PROCEDURE P(X); REF(Missing) X; BEGIN END;' \
+    'CLASS A; BEGIN CLASS Hidden; BEGIN END; REF(Hidden) X; END; REF(Hidden) Y;'
+do
+    echo "BEGIN $declaration END" > "$work/invalid.sim"
+    if ./simc --cim "$work/invalid.sim" "$work/invalid.rxas" 2>"$work/diagnostic"; then
+        exit 1
+    fi
+    grep -q 'Unknown reference class' "$work/diagnostic"
+done

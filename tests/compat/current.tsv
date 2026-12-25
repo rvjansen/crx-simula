@@ -89,7 +89,7 @@ roman-numerals-encode.simula	passed	-
 rot-13.simula	rejected	Line 1: Expected BEGIN near [TEXT]
 runtime-evaluation-in-an-environment.simula	limited	ASCII SPACE assumption, see EBCDIC smoke test
 safe-primes-and-unsafe-primes.simula	assembled	Needs an output check
-set.simula	rejected	Line 7: Unknown identifier or unsupported construct near [ELEMENT]
+set.simula	rejected	Line 27: Virtual procedure name mismatch near [CLONE]
 short-circuit-evaluation.simula	passed	-
 sieve-of-eratosthenes-1.simula	passed	-
 sieve-of-eratosthenes-2.simula	passed	-

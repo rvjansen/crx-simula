@@ -27,7 +27,7 @@ clean:
 	@rmdir build/compiler 2>/dev/null || true
 	@$(RM) $(foreach ext,rxas rxbin actual expected,$(addsuffix .$(ext),$(addprefix build/,$(BUILD_STEMS))))
 	@$(RM) $(addprefix build/,$(addsuffix .sim,$(TEST_STEMS))) build/bounds.log build/error.log
-	@$(RM) build/compatibility.tsv build/ibm.txt build/jes2.txt build/petstore-jes.txt build/petrush-jes.txt
+	@$(RM) build/compatibility.tsv build/cim-compatibility.tsv build/ibm.txt build/jes2.txt build/petstore-jes.txt build/petrush-jes.txt
 	@rmdir build 2>/dev/null || true
 
 .PHONY: verify
@@ -92,3 +92,10 @@ appendix: $(SIMC)
 .PHONY: enquiries
 enquiries: $(SIMC)
 	sh tests/enquiries/run.sh
+
+.PHONY: cim-compat cim-corpus
+cim-corpus: $(SIMC) build/check.rxbin
+	sh tests/check cim-corpus
+
+cim-compat: $(SIMC)
+	sh tests/check-cim

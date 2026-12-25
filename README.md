@@ -99,6 +99,21 @@ The executable runs without cREXX or the forge add-on. Normal platform
 runtime requirements still apply, including the Microsoft Visual C++
 x64 runtime on Windows.
 
+### GNU Cim source compatibility
+
+Use `--cim` for GNU Cim sources that distinguish identifiers beyond
+the default 12 characters. For example, run
+
+```sh
+./simc --cim --run tests/compat/sources/binary-search.simula
+```
+
+Identifiers remain case-insensitive. This mode also accepts
+comment-only programs, treats dollar signs inside comments as text and
+preserves the separating semicolon of a comment immediately after END.
+It does not implement all Cim class lookup rules. Use `--module` for a
+standalone procedure or class. Run `make cim-compat` for focused tests.
+
 ### Choose the output
 
 Run `simc` without arguments for a usage summary. Use `simc -help` or
@@ -199,7 +214,8 @@ guide's SIMCG smoke test. Supply decoded text with one record per line.
 Use `./simc --cards deck.sim` to discard columns after 72, including
 sequence numbers. Extract the Simula source from JCL first.
 
-- Identifiers ignore case and use the first 12 characters. Text and
+- Identifiers ignore case and use the first 12 characters by default.
+  `--cim` makes subsequent characters significant. Text and
   character literals retain case. Double quotes inside text are doubled.
 - Both semicolon and dollar sign terminate statements. COMMENT and !
   comments run to a separator. END can carry a trailing comment.
@@ -281,11 +297,23 @@ All 14 lines match the archived output from IBM job 529.
 
 Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
-compiles all [110 original sources](tests/compat/sources/) and separately exercises [20 variants](tests/compat/adapted/)
-formatted for 72-column input. The [latest local results](tests/compat/current.tsv)
-include 74 exact output matches for originals and three separately built
-class images, up from 11 exact matches in the [baseline](tests/compat/baseline.tsv).
-The complete report is regenerated as `build/compatibility.tsv`.
+checks [110 original sources](tests/compat/sources/) and separately exercises
+[20 variants](tests/compat/adapted/) formatted for 72-column input.
+The table counts only the originals. A successful build produces an
+assembled program or one of three class images.
+
+| Compiler mode | Successful builds | Exact output matches | Rejected |
+| --- | ---: | ---: | ---: |
+| [Default](tests/compat/current.tsv) | 88/110 (80.0%) | 74/110 (67.3%) | 22 |
+| GNU Cim (`--cim`) | 97/110 (88.2%) | 74/110 (67.3%) | 13 |
+
+The [initial baseline](tests/compat/baseline.tsv) had 11 exact matches.
+With `--cim` enabled for all originals, nine more programs build.
+`make cim-compat` checks their output separately. The corpus runner
+counts them as assembled because its reference table lacks those cases.
+Run `make cim-corpus` to generate `build/cim-compatibility.tsv` for the
+110 originals. Run `make compat` for the default report in
+`build/compatibility.tsv` and the separate card tests.
 
 The [Mandelbrot example](examples/mandelbrot.sim) renders 800 × 600 pixels
 with a recursive escape test. Run it in the build directory because it
