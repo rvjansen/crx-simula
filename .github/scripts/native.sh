@@ -54,14 +54,20 @@ mv package "Simula kit"
 awk '{sub(/\r$/, ""); printf "%-72s00000001\r\n", $0}' recursive.sim > "card input.sim"
 echo 'BEGIN INTEGER ; END' > invalid.sim
 if [[ $platform == windows-x64 ]]; then
-    cmd.exe //d //c 'call "Simula kit\simc.cmd" --cards --mode decimal --digits 34 --rxbin "card input.sim" result.rxbin'
+    # Keep quotes out of the MSYS-to-cmd command line. The final batch
+    # invocation transfers control to simc.cmd and returns its exit code.
+    run_driver() {
+        printf '%s %s\r\n' '@"Simula kit\simc.cmd"' "$1" > run-driver.cmd
+        cmd.exe //d //c run-driver.cmd
+    }
+    run_driver '--cards --mode decimal --digits 34 --rxbin "card input.sim" result.rxbin'
     "Simula kit/rxlean.exe" result.rxbin > result.txt
     cp result.rxbin saved.rxbin
-    if cmd.exe //d //c 'call "Simula kit\simc.cmd" --rxbin invalid.sim result.rxbin'; then exit 1; fi
-    if cmd.exe //d //c 'call "Simula kit\simc.cmd" --native recursive.sim result.rxbin'; then exit 1; fi
+    if run_driver '--rxbin invalid.sim result.rxbin'; then exit 1; fi
+    if run_driver '--native recursive.sim result.rxbin'; then exit 1; fi
     cmp saved.rxbin result.rxbin
     mv addon/forge "Simula kit/"
-    cmd.exe //d //c 'call "Simula kit\simc.cmd" --native recursive.sim result.exe'
+    run_driver '--native recursive.sim result.exe'
     ./result.exe > native.txt
 else
     "Simula kit/simc" --cards --mode decimal --digits 34 --rxbin "card input.sim" result.rxbin
