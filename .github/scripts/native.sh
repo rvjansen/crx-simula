@@ -54,11 +54,14 @@ mv package "Simula kit"
 awk '{sub(/\r$/, ""); printf "%-72s00000001\r\n", $0}' recursive.sim > "card input.sim"
 echo 'BEGIN INTEGER ; END' > invalid.sim
 if [[ $platform == windows-x64 ]]; then
-    # Keep quotes out of the MSYS-to-cmd command line. The final batch
-    # invocation transfers control to simc.cmd and returns its exit code.
+    # Keep quotes out of the MSYS-to-cmd command line and pass the
+    # driver's status back to Bash explicitly, including negative tests.
     run_driver() {
-        printf '%s %s\r\n' '@"Simula kit\simc.cmd"' "$1" > run-driver.cmd
-        cmd.exe //d //c run-driver.cmd
+        local status=0
+        printf '%s %s\r\n%s\r\n' '@call "Simula kit\simc.cmd"' "$1" '@exit /b %errorlevel%' > run-driver.cmd
+        cmd.exe //d //c run-driver.cmd || status=$?
+        echo "simc.cmd $1 returned $status"
+        return "$status"
     }
     run_driver '--cards --mode decimal --digits 34 --rxbin "card input.sim" result.rxbin'
     "Simula kit/rxlean.exe" result.rxbin > result.txt
@@ -67,6 +70,7 @@ if [[ $platform == windows-x64 ]]; then
     if run_driver '--native recursive.sim result.rxbin'; then exit 1; fi
     cmp saved.rxbin result.rxbin
     mv addon/forge "Simula kit/"
+    echo "Testing installed Windows forge add-on"
     run_driver '--native recursive.sim result.exe'
     ./result.exe > native.txt
 else
