@@ -1,1 +1,5 @@
 /build/
+/simc
+/simc.exe
+/examples/*.rxbin
+/examples/*.rxas

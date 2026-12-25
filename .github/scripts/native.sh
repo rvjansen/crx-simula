@@ -33,14 +33,6 @@ cd "$work"
     rxc native
     rxas-boot native
     rxvm native.rxbin -a "$platform"
-    if [[ $platform == windows-x64 ]]; then
-        mkdir build
-        cp simula.rxbin build/
-        cp ../../simc.cmd .
-        cmd.exe //d //c 'simc.cmd --rxbin recursive.sim source.rxbin'
-        rxlean source.rxbin >source.txt
-        tr -d '\r' <source.txt | grep -Fx '5040/7'
-    fi
 )
 unset CREXX_HOME
 if [[ $platform == windows-x64 ]]; then

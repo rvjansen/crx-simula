@@ -339,9 +339,9 @@ corpus: procedure expose testroot work nl htab label
       diag = member || '.smi'
       modules = modules+1
     end
-    else status = shell('cd' work '&& timeout 10 rxvm "$OLDPWD/build/simula.rxbin" -a --lib .. "$OLDPWD/tests/compat/sources/' || file || '" >program.rxas')
+    else status = shell('cd' work '&& timeout 10 "$OLDPWD/simc" --lib .. "$OLDPWD/tests/compat/sources/' || file || '" program.rxas 2>diagnostic')
     if status <> 0 then do
-      diag = space(readfile(work || '/program.rxas'))
+      diag = space(readfile(work || '/diagnostic'))
       if status <> 1 | left(diag,5) <> 'Line ' | hasref(key) | key = 'count-in-octal' then call fail diag
       state = 'rejected'
       rejected = rejected+1

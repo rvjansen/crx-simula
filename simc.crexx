@@ -71,7 +71,14 @@ drive: procedure = .int
   home = rxfs..loadpath() || '/'
   asmtool = home || 'bin/rxas-boot' || suffix
   forge = home || 'forge/rxforge' || suffix
-  if mode = '--native' & rxfs..isfile(forge) <> 1 then return problem('Install the matching rxforge add-on beside simc')
+  runner = home || 'rxlean' || suffix
+  /* Source builds use the SDK on PATH. Packages carry their own tools. */
+  if rxfs..isfile(asmtool) <> 1 then do
+    asmtool = 'rxas-boot' || suffix
+    runner = 'rxlean' || suffix
+    forge = 'rxforge' || suffix
+  end
+  else if mode = '--native' & rxfs..isfile(forge) <> 1 then return problem('Install the matching rxforge add-on beside simc')
   if i < parameters[0] then output = parameters[i+1]
   else do
     slash = lastpos('/',source)
@@ -124,7 +131,6 @@ drive: procedure = .int
   if result = 0 & runafter then do
     program = .string[]
     program[1] = rxfs..abspath(output)
-    runner = home || 'rxlean' || suffix
     result = processrun(runner,program)
   on signal channel_error
     return problem('Cannot launch' runner)

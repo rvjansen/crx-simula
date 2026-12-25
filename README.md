@@ -114,64 +114,49 @@ and arithmetic mode are independent. The driver uses temporary files
 and replaces the output only on success. Use `--module` and `--relink`
 separately from these output options.
 
-## Build and run with a cREXX installation
+## Build the native compiler from source
 
-The [native build instructions](tests/README.md#test-the-distributable-toolchain)
-produce the downloadable packages. For development, the repository also
-provides shell and batch scripts that run the
-compiler bytecode in `build/simula.rxbin`. For `--native`, use a recent
-cREXX SDK with `rxforge`, its LLVM plugin and the lean forge library
-on the same platform. The beta.3 release lacks these tools.
+Run GNU Make from the repository root with a recent cREXX SDK on
+`PATH`. The build uses `rxc`, `rxas-boot`, `rxforge`, the static
+`rxfs` provider and a C toolchain. The beta.3 release predates
+`rxforge`. The [packaging workflow](.github/workflows/native.yml)
+lists the SDK builds used for testing.
 
-### macOS and Linux shell driver
-
-Run the [shell driver](simc) from the repository root.
-Put `rxc`, `rxas` and `rxvm` on PATH with the matching cREXX standard
-library installed. Tested with cREXX 1.0.0-beta.3+local.g309f8b0562d8.
+On macOS and Linux, run
 
 ```sh
 make
-./simc examples/recursive.sim build/recursive.rxas
-rxas build/recursive.rxas
-rxvm build/recursive.rxbin
-# 5040/7
-make test
-make compat
+./simc --run examples/hello.sim
+make clean
 ```
 
-Omit the second argument to write the assembly beside the source.
-For a bundled example, `make build/points.rxbin` produces both assembly
-and bytecode. To invoke the compiler directly, run
-`rxvm build/simula.rxbin -a program.sim`. It writes RXAS or a diagnostic
-to standard output. The driver sends errors to standard error and
-preserves the previous assembly on a compilation failure.
+On Windows, run GNU Make in a Git Bash environment with the x64
+Visual Studio build tools configured. The resulting `simc.exe` also
+runs directly from PowerShell or Command Prompt.
 
-### Windows driver script
-
-The [Windows driver](simc.cmd) runs the compiler bytecode through `rxvm`.
-This script is for source builds. The downloaded `simc.exe` needs no
-batch file or PowerShell, including for `--cards`.
-
-Run these commands from the repository root in Command Prompt
-or PowerShell with the cREXX SDK on PATH. The first three commands build
-the compiler. Repeat the last three to compile and run a program.
-
-```bat
-mkdir build
-rxc -o build\simula simula
-rxas build\simula
-.\simc.cmd examples\recursive.sim build\recursive.rxas
-rxas build\recursive.rxas
-rxvm build\recursive.rxbin
+```sh
+make
+./simc.exe --run examples/hello.sim
+make clean
 ```
 
-The batch script accepts the same options and optional output path as
-`./simc`. Its `--cards` option uses Windows PowerShell to trim source
-records to 72 bytes.
+The local executable uses the SDK tools on `PATH` for assembly,
+execution and native linking. Use `make SDK_BIN=/path/to/sdk/bin`
+if `library.rxbin` is installed separately from `rxc`. For a relocatable
+toolchain, follow the [packaging instructions](tests/README.md#test-the-distributable-toolchain).
+
+`make clean` removes the native compiler, intermediate files and
+generated test results. It preserves downloaded SDKs, packaged
+toolchains and files you create outside `build/`. To keep the example
+bytecode under `build/`, use `./simc --run examples/hello.sim build/hello.rxbin`.
+
+Run `make test` for the regression suite or `make verify` for the
+[full compatibility checks](#compatibility-testing). Both build the
+native compiler first.
 
 ## Floating-point modes
 
-Choose arithmetic at compile time. The native compiler and source drivers accept these options before the source file.
+Choose arithmetic at compile time. `simc` accepts these options before the source file.
 
 | Option | Arithmetic | Rows for −3 STEP 0.2 UNTIL 2.4 |
 | --- | --- | --- |
@@ -179,12 +164,10 @@ Choose arithmetic at compile time. The native compiler and source drivers accept
 | `--mode decimal` | cREXX decimal, 34 significant digits by default | 28 |
 | `--mode ibm370` | Experimental IBM hexadecimal arithmetic with 6 hex digits for REAL and 14 for LONG REAL | 27 |
 
-For example, using the shell driver with 80 significant digits,
+To run an example with 80 significant digits, use
 
 ```sh
-./simc --mode decimal --digits 80 examples/hello.sim build/hello.rxas
-rxas build/hello
-rxvm build/hello
+./simc --run --mode decimal --digits 80 examples/hello.sim build/hello.rxbin
 ```
 
 `--digits` accepts 1 through 1000 in decimal mode. Use the default cREXX
@@ -234,7 +217,7 @@ rxvm build/switch.rxbin
 
 | Option | Effect |
 |---|---|
-| `--cards` | Read the first 72 columns of each source line. The native compiler and source drivers support this option. |
+| `--cards` | Read the first 72 columns of each source line. |
 | `--sysin-cards` | Give SYSIN an 80-column image, blank-padded records and the IBM end-of-input marker. |
 | `--ibm-scope` | Apply IBM prefix and remote-access restrictions (SIM505 and SIM531) and bind DETACH to the lexical class. |
 | `--ibm-labels` | Reproduce Release 12 fall-through when a bare switch element is passed to a default LABEL parameter. |
