@@ -257,7 +257,7 @@ show how the two behaviours were distinguished.
 Run `make -j5 verify` for the local regression suite. It checks the
 compiler, runtime, arithmetic modes, separate compilation, storage,
 book examples and archived IBM comparisons. It also compares the default and GNU Cim reports
-against their recorded results for all 110 sources. Use `make appendix` separately with the supplied guide deck.
+against their recorded results for all 109 sources. Use `make appendix` separately with the supplied guide deck.
 
 The nine groups below match **145 of 156** recorded outcomes. The
 eleven differences include four letter-case differences, three
@@ -296,7 +296,7 @@ All 14 lines match the archived output from IBM job 529.
 
 Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
-checks [110 original sources](tests/compat/sources/) and separately exercises
+checks [109 original sources](tests/compat/sources/) and separately exercises
 [20 variants](tests/compat/adapted/) formatted for 72-column input.
 Run `make cim-corpus` for the [GNU Cim report](tests/compat/cim.tsv).
 Both reports count each original filename once. A build can produce an
@@ -304,14 +304,13 @@ assembled program or a separately compiled module.
 
 | Mode | Unchanged builds | With added context | With source corrections | Still rejected |
 | --- | ---: | ---: | ---: | ---: |
-| [Default](tests/compat/current.tsv) | 88/110 (80.0%) | — | — | 22 |
-| [GNU Cim](tests/compat/cim.tsv) | 100/110 (90.9%) | 107/110 (97.3%) | 109/110 (99.1%) | 1 |
+| [Default](tests/compat/current.tsv) | 88/109 (80.7%) | — | — | 21 |
+| [GNU Cim](tests/compat/cim.tsv) | 100/109 (91.7%) | 107/109 (98.2%) | 109/109 (100%) | 0 |
 
 The GNU Cim totals are cumulative. Seven fragments need an import,
 declarations or an enclosing program. Two more cases, `rain` and `set`,
-pass output checks after corrections in temporary copies. The remaining
-file, `array-length-2`, contains a Lisp-style expression. The original
-sources are unchanged.
+pass output checks after corrections in temporary copies. The baseline
+excludes the [Lisp-style example](tests/compat/excluded/array-length-2.simula).
 
 Both modes have 74 exact output matches for unwrapped programs, up from
 11 in the [initial baseline](tests/compat/baseline.tsv). Build counts

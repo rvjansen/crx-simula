@@ -40,7 +40,7 @@ exercise was transcribed or run.
 
 - `make test` runs [language probes](../tests/lamprecht.sim) and the existing compiler tests.
 - `make compat` compares [numeric results](../tests/numeric.sim) against
-  [reference values](../tests/cases/reference.txt) and runs the existing 110-source suite.
+  [reference values](../tests/cases/reference.txt) and runs the existing 109-source suite.
   The comparison uses 12 inputs and a tolerance of 0.000000051 for
   results printed to seven decimal places. It checks ordinary finite
   inputs, not accuracy near singularities or for very large arguments.

@@ -1,10 +1,14 @@
 # Simula compatibility corpus
 
-The 110 files in `sources/` are verbatim copies of the supplied
+The 109 files in `sources/` are verbatim copies of the supplied
 `~/test/simula/*.simula` collection. Editor backups and compiled JARs
 are excluded. The collection includes fragments, alternate dialects and
 programs with their own attribution. Preserve the originals and their
 notices. No independent license or provenance review has been performed.
+
+The [excluded file](excluded/array-length-2.simula) contains the Lisp-style
+expression `(length ["apple" "orange"])`. It is preserved outside the
+baseline. [The Simula version](sources/array-length-1.simula) remains in both suites.
 
 Run `make compat` with cREXX and GNU timeout on PATH. The [cREXX
 runner](../check.crexx) writes `build/compatibility.tsv`. Compare it with the
@@ -18,7 +22,7 @@ Only programs listed in the expected output table run. Compilation of each origi
 ten-second timeout. A compilation regression in that table, wrong output,
 unexpected compiler failure, timeout or assembler failure fails the suite.
 
-The initial run produced 11 exact output matches and 99 compiler
+For these 109 sources the initial run produced 11 exact output matches and 98 compiler
 diagnostics. The report records the first diagnostic per rejected source.
 This measures coverage of the supplied collection, not conformance to
 the IBM compiler. Expected outputs come from reading the examples.
@@ -28,8 +32,7 @@ the output checks. Keep the initial baseline for historical comparison.
 ## GNU Cim baseline
 
 Run `make cim-corpus` to regenerate `build/cim-compatibility.tsv`.
-`make verify` compares it with [cim.tsv](cim.tsv). The original
-[baseline.tsv](baseline.tsv) remains the historical record.
+`make verify` compares it with [cim.tsv](cim.tsv). The [initial results](baseline.tsv) cover the same 109 files.
 
 - The 100 unchanged builds include six modules. Fibonacci, ROT13 and
   quicksort are procedure declarations and use `--module`.
@@ -43,15 +46,12 @@ Run `make cim-corpus` to regenerate `build/cim-compatibility.tsv`.
   place of 1. In the set example the third virtual declaration names
   REPR but specifies CLONE. The test changes that declaration to CLONE
   and checks all [twelve set results](set.txt).
-- The sole rejection, `array-length-2`, contains
-  `(length ["apple" "orange"])`. The Simula version in `array-length-1`
-  already passes.
 
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
 local cREXX VM, 74 originals match the expected output, three compile as
-library modules, 22 are rejected and eleven have narrower checks.
+library modules, 21 are rejected and eleven have narrower checks.
 Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement

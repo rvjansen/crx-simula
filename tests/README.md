@@ -29,7 +29,7 @@ Both executions of `recursive.sim` must print `5040/7`.
 
 | Target | Coverage |
 | --- | --- |
-| `make verify` | Runs test, differential, compat, seven and ibmprobes, then compares the 110-source report with the checked-in baseline |
+| `make verify` | Runs test, differential, compat, cim-corpus, cim-compat, seven and ibmprobes, then checks both 109-source reports against their baselines |
 | `make test` | Compiler smoke tests and diagnostics |
 | `make conformance` | 64 checks linked to Common Base Language topics |
 | `make differential` | Offline comparison with IBM Release 12 listings, including reported differences |

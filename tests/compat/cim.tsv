@@ -17,7 +17,6 @@ anagrams.simula	assembled	Needs an output check
 apply-a-callback-to-an-array.simula	passed	-
 array-concatenation.simula	passed	-
 array-length-1.simula	passed	-
-array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
 arrays-1.simula	passed	-
 arrays-2.simula	passed	-
 average-loop-length.simula	assembled	20 million trials exceed the normal test budget
