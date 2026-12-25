@@ -26,12 +26,13 @@ object and TEXT counts. Checks run between main-program statements,
 including loop iterations. Two other execution paths can collect before
 returning to main.
 
-- A call from main to a local procedure or function passes a flag after
+- A call from main to a procedure or function passes a flag after
   evaluating the arguments. The procedure consumes it on entry and can
   pass it to nested and recursive calls, remote methods and callbacks.
   A method keeps its receiver alive even if the caller's last reference
-  changes. External procedure objects and delayed NAME evaluations stop
-  this propagation.
+  changes. [P2 procedure objects](modules.md#procedure-object-versions)
+  participate in the same checks. P1 calls and delayed NAME evaluations
+  stop this propagation.
 - When main or an eligible procedure enters the scheduler, it can collect
   after one event returns and before the next process leaves the queue.
   The scheduler also passes permission to the selected process for this
@@ -67,9 +68,15 @@ unfinished expression.
 ## Parameter and receiver lifetimes
 
 For NAME arguments the collector follows the caller's cells without
-evaluating the actual expression. It skips checks inside a FOR body
-when the control variable is a NAME alias, since its destination might
-belong to a temporary object. LABEL parameters hold activation identifiers.
+evaluating the actual expression. A FOR control variable passed by NAME
+can refer to a field of an otherwise unreachable object. The loop records
+the allocation sequence number after binding the variable. Collection
+and nested calls protect allocations through that number while the loop
+is active. The limit lives in a local register, so a jump leaving the loop
+cannot strand a global limit. [gcnameloop](../tests/gcnameloop.sim)
+checks two nested loops with temporary receivers and a procedure call.
+
+LABEL parameters hold activation identifiers.
 SWITCH entries and NAME LABEL arguments use their declaration environment.
 The collector traces the environment without selecting a target.
 

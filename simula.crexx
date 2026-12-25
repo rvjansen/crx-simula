@@ -50,11 +50,12 @@ usage: procedure
 say 'usage: simc [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int
   syscards = cardsarg
   ibmlabels = labelarg
   ibmscope = scopearg
+  gcobjects = ''
   objectname = ''
   linked = ''
   objects = ''
@@ -82,6 +83,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
   gcroots = ''
   localroots = ''
   pollreg = ''
+  looplimit = ''
   gcclasses = ''
   retained = 1
   textused = 0
@@ -223,7 +225,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
       if realused then objectoptions = objectoptions 'REAL'
       if normalused then objectoptions = objectoptions 'NORMAL'
       if textused then objectoptions = objectoptions 'TEXT'
-      say strip('SIMULA67-P1' backend strip(exports) objects strip(objectoptions libraryused))
+      say strip('SIMULA67-P2' backend strip(exports) objects strip(objectoptions libraryused))
       say left(funcs,length(funcs)-1)
       return
     end
@@ -375,7 +377,7 @@ relink: procedure expose ln tok
     split = pos('0a'x,image)
     if split = 0 then call fail 'Missing procedure object'
     header = strip(left(image,split-1))
-    if header <> subword(record,4,words(record)-4) | word(header,1) <> 'SIMULA67-P1' then call fail 'Incompatible procedure object'
+    if header <> subword(record,4,words(record)-4) | wordpos(word(header,1),'SIMULA67-P1 SIMULA67-P2') = 0 then call fail 'Incompatible procedure object'
     output = output || substr(program,cursor,start-cursor+1) || objectblock(member,header,substr(image,split+1))
     cursor = last+length(finish)
   end
@@ -392,7 +394,7 @@ recordtoken: procedure = .string expose ln kind tok
 /* A dependency records the member and its complete expected interface.
    Emit each linked body once, including diamonds in the import graph.
    Dependency names never enter the importing program's lexical scope. */
-linkmember: procedure expose objects objectoptions unit libdir linked backend
+linkmember: procedure expose gcobjects objects objectoptions unit libdir linked backend
   arg member = .string, header = .string, body = .string
   key = substr(word(header,3),4)
   if wordpos(key,objects) > 0 then do
@@ -400,6 +402,7 @@ linkmember: procedure expose objects objectoptions unit libdir linked backend
     return
   end
   objects = objects key
+  if word(header,1) = 'SIMULA67-P2' then gcobjects = gcobjects key
   linked = linked || objectblock(member,header,body)
   if unit then objectoptions = objectoptions 'D=' || member || '=' || translate(strip(header),'|',' ')
   do fieldno = 5 to words(header)
@@ -414,7 +417,7 @@ linkmember: procedure expose objects objectoptions unit libdir linked backend
       split = pos('0a'x,image)
       if split <= 1 | split = length(image) then call fail 'Missing procedure dependency' dependency
       depheader = strip(left(image,split-1))
-      if word(depheader,1) <> 'SIMULA67-P1' | word(depheader,2) <> backend | translate(depheader,'|',' ') <> substr(item,sep+1) then call fail 'Incompatible procedure dependency' dependency
+      if wordpos(word(depheader,1),'SIMULA67-P1 SIMULA67-P2') = 0 | word(depheader,2) <> backend | translate(depheader,'|',' ') <> substr(item,sep+1) then call fail 'Incompatible procedure dependency' dependency
       if unit = 0 then call linkmember dependency,depheader,substr(image,split+1)
     end
     else if unit = 0 then objectoptions = objectoptions item
@@ -469,7 +472,7 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
       if split = 0 | length(image) >= 16777216 then call fail 'Invalid external image' path
       header = left(image,split-1)
       format = word(header,1)
-      if format <> 'SIMULA67-1' & format <> 'SIMULA67-P1' then call fail 'Invalid external image' path
+      if wordpos(format,'SIMULA67-1 SIMULA67-P1 SIMULA67-P2') = 0 then call fail 'Invalid external image' path
       if word(header,2) <> backend then call fail 'Arithmetic mode mismatch in' path
       entries = subword(header,3)
       if requested = 'C' & wordpos('B:' || key,entries) > 0 then do
@@ -481,7 +484,7 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
       end
       if wordpos(symbol,entries) = 0 then call fail 'External declaration mismatch for' key
       if split >= length(image) then call fail 'Empty external member' key
-      if format = 'SIMULA67-P1' then do
+      if format <> 'SIMULA67-1' then do
         spec = word(header,4)
         if word(header,3) <> symbol | left(spec,2) <> requested | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'Invalid procedure interface' key
         call linkmember member,header,substr(image,split+1)
@@ -1517,7 +1520,9 @@ statement: procedure expose states safepoints withinmethod localroots pollreg sy
     if mainpoint & localroots = '' then call emit 'call collect()'
     else do
       /* Outside main, g99 stays set to protect active frame cells. */
+      priorlimit = protecttemps(0)
       call emit 'call gcstart()'
+      if priorlimit <> '' then call emit 'copy g113,' || priorlimit
       sinkgc = reg(fresh('I'))
       /* The active process has left the queue. Its receiver is not a
          saved local in g9 and must not enter the suspension map. */
@@ -1896,7 +1901,7 @@ formatfield: procedure = .string expose realused backend
 
 /* Each list element branches to one shared body. The selector sends
    control back to the right increment, retest or next list element. */
-forloop: procedure expose tok pollreg
+forloop: procedure expose tok looplimit
   call need 'FOR'
   v = lookup()
   if left(v,1) = 'Z' then do
@@ -1906,8 +1911,15 @@ forloop: procedure expose tok pollreg
     if left(v,1) = 'R' then v = v || ':' || refclass(field)
     call emit 'attrlink' reg(v) || ',' || reg(field) || ',' || owner
   end
-  namecontrol = left(v,1) = 'N'
-  if namecontrol then v = evaluateactual(v,1)
+  outerlimit = looplimit
+  if left(v,1) = 'N' then do
+    v = evaluateactual(v,1)
+    /* The writable cell can belong to an anonymous object. Record the
+       allocation boundary after evaluating the designator exactly once.
+       Keep it local so a jump out of the loop needs no cleanup. */
+    looplimit = reg(fresh('I'))
+    call emit 'iadd' looplimit || ',g94,g95'
+  end
   t = left(v,1)
   if wordpos(t,'I F Q B C S R') = 0 then call fail 'Expected scalar loop variable'
   if t = 'R' then call need ':-'
@@ -1979,11 +1991,8 @@ forloop: procedure expose tok pollreg
   call need 'DO'
   call emit 'br' done
   call emit bodylabel || ':'
-  /* A NAME control variable can be an alias into a temporary object. */
-  savedpoll = pollreg
-  if namecontrol then pollreg = ''
   call statement
-  pollreg = savedpoll
+  looplimit = outerlimit
   do i = 1 to words(resumes)-1
     call emit 'ieq' flag || ',' || selector || ',' || i
     call emit 'brt' word(resumes,i) || ',' || flag
@@ -2206,8 +2215,8 @@ callbackruntime: procedure expose callbacks bindings
         end
         suffix = ',r3'
       end
-      /* External objects do not consume a GC handoff. */
-      if left(key,1) <> 'p' then body = body || ' load g99,0' || '0a'x
+      /* A legacy external object cannot consume a GC handoff. */
+      if gcentry(key) = 0 then body = body || ' load g99,0' || '0a'x
       body = body || ' call r2,' || key || suffix || '0a'x || ' ret'
       if substr(signature,2,1) <> 'V' then body = body || ' r2'
       body = body || '0a'x || skip || ':' || '0a'x
@@ -2607,8 +2616,10 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose localroots pollreg objectname canescape retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
+compilebody: procedure expose looplimit localroots pollreg objectname canescape retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
   arg record = .string, methodinfo = .int
+  outerlimit = looplimit
+  looplimit = ''
   outerpoll = pollreg
   outerroots = localroots
   pollreg = ''
@@ -2658,13 +2669,11 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
   modes = namemodes(entry)
   /* Consume the caller's permission before evaluating any user code.
      Only direct statement calls can propagate it down the call chain. */
-  if objectname = '' then do
-    /* LABEL descriptors contain activation IDs. SWITCH and NAME LABEL
-       use the caller's rooted lexical cells, without selecting a target. */
-    pollreg = reg(fresh('B'))
-    call emit 'copy' pollreg || ',g99'
-    call emit 'load g99,0'
-  end
+  /* LABEL descriptors contain activation IDs. SWITCH and NAME LABEL
+     use the caller's rooted lexical cells, without selecting a target. */
+  pollreg = reg(fresh('B'))
+  call emit 'copy' pollreg || ',g99'
+  call emit 'load g99,0'
   do i = 1 to arity
     formal = substr(signature,i,1)
     item = fresh(upper(formal))
@@ -2760,6 +2769,7 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
   current = enclosing
   retval = savedret
   localroots = outerroots
+  looplimit = outerlimit
   pollreg = outerpoll
   return
 
@@ -2769,6 +2779,34 @@ checktransfer: procedure expose transfers thunkexit
     else call emit 'brt' thunkexit || ',g73'
   end
   return
+
+/* Local entries and freshly compiled object members consume g99.
+   Older imported objects lack the P2 calling convention. */
+gcentry: procedure = .boolean expose objectname gcobjects
+  arg entry = .string
+  if left(entry,1) = 'p' then return 1
+  if left(entry,4) <> 'ext_' then return 0
+  members = gcobjects objectname
+  do j = 1 to words(members)
+    prefix = 'ext_' || word(members,j) || '_p'
+    if left(entry,length(prefix)) = prefix then do
+      digits = substr(entry,length(prefix)+1)
+      if right(digits,2) = '()' then digits = left(digits,length(digits)-2)
+      if digits <> '' & verify(digits,'0123456789') = 0 then return 1
+    end
+  end
+  return 0
+
+/* Install the innermost NAME loop boundary only while tracing or
+   calling out. A function protects all older operands as well. */
+protecttemps: procedure = .string expose looplimit
+  arg typed = .boolean
+  if typed = 0 & looplimit = '' then return ''
+  saved = reg(fresh('I'))
+  call emit 'copy' saved || ',g113'
+  if typed then call emit 'iadd g113,g94,g95'
+  else call emit 'copy g113,' || looplimit
+  return saved
 
 invoke: procedure = .string expose localroots pollreg canescape retained current count code tok callbacks names
   arg spec = .string, receiver = .string, safechain = .boolean
@@ -2875,16 +2913,10 @@ invoke: procedure = .string expose localroots pollreg canescape retained current
   end
   prefix = op reg(dest) || ','
   typed = substr(spec,2,1) <> 'V'
-  handoff = left(entry,1) = 'p' & (safechain | (typed & gcpoint()))
+  handoff = gcentry(entry) & (safechain | (typed & gcpoint()))
   boundary = ''
   if handoff then do
-    /* The caller can still need anonymous operands and earlier actuals.
-       Preserve allocations up to this point until the function returns. */
-    if typed then do
-      boundary = reg(fresh('I'))
-      call emit 'copy' boundary || ',g113'
-      call emit 'iadd g113,g94,g95'
-    end
+    boundary = protecttemps(typed)
     call callerroots 1
     if pollreg = '' then call emit 'load g99,1'
     else call emit 'copy g99,' || pollreg
@@ -5005,7 +5037,7 @@ setruntime: procedure
 /* Each instance owns a register frame in g9 and a program counter
    in g10. A transfer returns a new object index to the dispatch loop,
    so alternating RESUMEs never grow the VM call stack. */
-operating: procedure expose pollreg system localroots withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
+operating: procedure expose looplimit pollreg system localroots withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
   arg cls = .string
   j = 0
   savednames = names
@@ -5013,6 +5045,8 @@ operating: procedure expose pollreg system localroots withinmethod jumpowner des
   savedcode = code
   savedcount = count
   priorroots = localroots
+  priorlimit = looplimit
+  looplimit = ''
   priorpoll = pollreg
   pollreg = ''
   localroots = ''
@@ -5101,6 +5135,7 @@ operating: procedure expose pollreg system localroots withinmethod jumpowner des
   innerchain = oldchain
   withinmethod = oldmethod
   localroots = priorroots
+  looplimit = priorlimit
   pollreg = priorpoll
   return
 
@@ -5336,12 +5371,17 @@ yieldprocess: procedure expose names withinmethod context
 queuecall: procedure expose names pollreg current context
   arg instruction = .string
   safe = gcpoint()
-  if safe then call callerroots 1
+  boundary = ''
+  if safe then do
+    boundary = protecttemps(0)
+    call callerroots 1
+  end
   if safe & current = '' then call emit 'load g99,1'
   if safe & pollreg <> '' then do
     call emit 'iadd g99,' || pollreg || ',' || pollreg
   end
   call emit instruction
+  if boundary <> '' then call emit 'copy g113,' || boundary
   if safe then call callerroots 0
   return
 

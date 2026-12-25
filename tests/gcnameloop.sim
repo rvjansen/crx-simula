@@ -1,0 +1,30 @@
+begin
+  class node(n); integer n; begin end;
+  integer created, trips, i;
+  ref(node) procedure temporary;
+  begin
+    created := created+1;
+    temporary :- new node(0)
+  end;
+  procedure churn;
+  begin
+    integer k;
+    for k := 1 step 1 until 1000 do new node(99)
+  end;
+  procedure run(x,y); name x,y; integer x,y;
+  begin
+    for x := 1 step 1 until 3 do begin
+      for y := 1 step 1 until 2 do begin
+        trips := trips+1;
+        if trips > 6 then goto wrong;
+        churn
+      end;
+      for i := 1 step 1 until 1000 do new node(99)
+    end
+  end;
+  run(temporary.n,temporary.n);
+  outint(created,1); outint(trips,1); outimage;
+  goto done;
+  wrong: outtext("bad"); outimage;
+  done:
+end

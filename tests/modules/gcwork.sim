@@ -1,0 +1,7 @@
+text procedure gcwork(n); integer n;
+begin
+  integer i;
+  text scratch;
+  gcwork :- copy("xOK").sub(2,2);
+  for i := 1 step 1 until n do scratch :- blanks(20)
+end;

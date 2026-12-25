@@ -312,6 +312,10 @@ VALUE array, LABEL and SWITCH arguments. Class images can export procedures
 with qualified REF parameters and results. Changing a class requires
 recompiling its clients.
 
+New procedure objects use the P2 format for garbage collection across
+module boundaries. The compiler still reads P1 objects. Recompile the
+client when upgrading an imported member from P1 to P2.
+
 ## External procedures
 
 Use `EXTERNAL ASSEMBLY` declarations or a `%COPY OSSIMULA` card to enable
@@ -370,10 +374,10 @@ expiration on normal block exit and re-entry.
 Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
-Text ordering follows the VM. Storage may grow between collection points,
-particularly inside separately compiled procedure objects and loops
-controlled by a NAME parameter. Function calls conservatively retain
-objects and TEXT frames allocated before entry until the call returns.
+Text ordering follows the VM. Legacy P1 procedure objects and delayed
+NAME evaluations can postpone collection. Function calls and FOR loops
+with NAME control variables conservatively retain earlier allocations
+until the call or loop ends.
 
 SHORT INTEGER uses VM integers. Full IBM exception handling and hardware
 printer channels remain open. Source

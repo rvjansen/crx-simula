@@ -87,6 +87,19 @@ The relinker checks the procedure name, types, backend and runtime
 requirements recorded in the assembly. It rejects a changed interface.
 Keep the generated SIMULA-OBJECT and SIMULA-END comments intact.
 
+## Procedure object versions
+
+The compiler emits `SIMULA67-P2` procedure objects. Callers and callees
+cooperate to trace live references and TEXT during collection, including
+calls through dependencies and procedure parameters. The
+[module storage test](../tests/modules/gcclient.sim) exercises both paths.
+
+The compiler can import and relink existing `SIMULA67-P1` members.
+Collection pauses during a P1 call because the callee does not participate
+in tracing. When upgrading a member to P2, rebuild its dependents and
+recompile the client from source. The relinker rejects a change of
+procedure object version. Class images retain their existing format.
+
 ## Parameter modes and dependencies
 
 [The parameter client](../tests/modules/parameters.sim) combines scalar

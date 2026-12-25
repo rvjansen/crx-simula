@@ -52,10 +52,10 @@ PRIME FACTORS OF 1957 => [19, 103]'
 echo 'PASS bounded prime decomposition'
 
 # Both caller and callee can supply a procedure or a NAME evaluator.
-for member in fact bump change apply usebump choose leaveit twice via pause; do
+for member in fact bump change apply usebump choose leaveit twice via pause gcwork gcvia; do
     ./simc --module --lib "$lib" "tests/modules/$member.sim" "$lib/$member.smi"
 done
-for client in parameters chain suspend; do
+for client in parameters chain suspend gcclient; do
     ./simc --lib "$lib" "tests/modules/$client.sim" "$lib/$client.rxas"
     rxas "$lib/$client"
 done
@@ -63,6 +63,34 @@ test "$(rxvm "$lib/parameters")" = 3746248Y
 test "$(rxvm "$lib/chain")" = 486
 test "$(rxvm "$lib/suspend")" = 47
 test "$(grep -c '^ext_FACT_p1() ' "$lib/chain.rxas")" = 1
+
+# Force collection in an imported function, through a dependency and a callback.
+SIMULA_GC_STATS=1 rxvm "$lib/gcclient" >"$lib/gcstats"
+test "$(head -1 "$lib/gcstats")" = '!OKOK:'
+test "$(sed -n 's/^GC text_slots=//p' "$lib/gcstats")" -lt 600
+test "$(sed -n 's/^GC text_live=//p' "$lib/gcstats")" = 0
+test "$(sed -n 's/^GC collections=//p' "$lib/gcstats")" -gt 2
+echo 'PASS collection in imported procedures and callbacks'
+
+# P1 callees have no collector entry sequence. The fixture checks that
+# the caller never leaves a collection request pending on entry.
+cat >"$lib/legacy.smi" <<'EOF'
+SIMULA67-P1 native PI:LEGACY PII:ext_LEGACY_p1()
+ext_LEGACY_p1() .locals=2
+ brf legacyok,g99
+ exit 1
+legacyok:
+ ret a1
+EOF
+echo 'external integer procedure legacy; begin outint(legacy(42),2); outimage end' >"$lib/old.sim"
+./simc --lib "$lib" "$lib/old.sim" "$lib/old.rxas"
+./simc --relink --lib "$lib" "$lib/old.rxas" "$lib/oldlinked.rxas"
+rxas "$lib/oldlinked"
+test "$(rxvm "$lib/oldlinked")" = 42
+echo 'integer procedure legacy(n); integer n; legacy:=n;' >"$lib/new.sim"
+./simc --module "$lib/new.sim" "$lib/legacy.smi"
+rejectmodule 'Incompatible procedure object' --relink --lib "$lib" "$lib/old.rxas"
+echo 'PASS legacy procedure import and calling convention checks'
 
 # FACT is imported directly and through VIA -> TWICE. Replace just its body.
 echo 'integer procedure fact(n); integer n; fact:=n+1;' >"$lib/new.sim"

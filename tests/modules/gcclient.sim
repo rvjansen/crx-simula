@@ -1,0 +1,12 @@
+external text procedure gcvia,gcwork;
+begin
+  procedure apply(f); text procedure f;
+  begin
+    text view;
+    view :- copy("x:").sub(2,1);
+    outtext(f(4000)); outtext(view)
+  end;
+  outtext(gcvia(4000));
+  apply(gcwork);
+  outimage
+end

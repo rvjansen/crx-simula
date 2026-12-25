@@ -17,3 +17,4 @@ gcconnected 0 300 |4217
 gcinspect 1 300 |42
 gcexpression 0 512 |1723OK42
 gcexit 0 300 |OK
+gcnameloop 0 700 |46

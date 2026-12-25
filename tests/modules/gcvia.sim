@@ -1,0 +1,8 @@
+external text procedure gcwork;
+text procedure gcvia(n); integer n;
+begin
+  text kept;
+  kept :- copy("!");
+  gcvia :- gcwork(n);
+  outtext(kept)
+end;
