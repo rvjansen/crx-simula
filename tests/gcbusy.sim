@@ -1,0 +1,24 @@
+simulation begin
+  class node(n); integer n; begin end;
+  process class worker;
+  begin
+    ref(node) kept;
+    kept :- new node(42);
+    hold(1);
+    begin
+      integer i;
+      text view, scratch;
+      view :- copy("xOK").sub(2,2);
+      for i := 1 step 1 until 4000 do begin
+        new node(i);
+        scratch :- blanks(20)
+      end;
+      outtext(view); outint(kept.n,2); outimage
+    end
+  end;
+  ref(worker) w;
+  w :- new worker;
+  activate w delay 1;
+  w :- none;
+  hold(5)
+end

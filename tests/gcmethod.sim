@@ -1,0 +1,30 @@
+begin
+  class node(n); integer n; begin end;
+  procedure apply(f); procedure f; f;
+  class base;
+  virtual: procedure churn;
+  begin
+    ref(node) saved;
+    procedure churn; outtext("bad");
+    procedure run;
+    begin
+      owner :- none;
+      apply(churn)
+    end;
+    saved :- new node(42)
+  end;
+  base class child;
+  begin
+    procedure churn;
+    begin
+      text view;
+      integer i;
+      view :- copy("xOK").sub(2,2);
+      for i := 1 step 1 until 4000 do new node(i);
+      outtext(view); outint(saved.n,2); outimage
+    end;
+  end;
+  ref(base) owner;
+  owner :- new child;
+  owner.run
+end

@@ -324,10 +324,10 @@ program termination. Run `make enquiries` to check the library routines.
 
 The generated program automatically reuses unreachable object slots and
 TEXT backing frames between main-program statements, inside eligible
-procedures and between simulation events. The collector follows nested
-and recursive statement calls from main, including unbound procedure
-callbacks. A non-moving
-mark-and-sweep collector preserves object identity and shared SUB views.
+procedures, between simulation events and during a running process.
+The collector follows nested and recursive statement calls from main,
+including NAME arguments, remote methods and bound callbacks. Its
+non-moving mark-and-sweep algorithm preserves object identity and shared SUB views.
 It releases captured procedure frames together when no reachable object
 can still use them. At a direct HOLD the collector traces fields and local
 REF and TEXT values, including arrays in nested blocks. Other saved
@@ -369,8 +369,8 @@ Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
 Text ordering follows the VM. Storage may grow between collection points,
-particularly inside calls with NAME parameters, functions evaluating expressions and
-processes that run for a long time without yielding.
+particularly inside functions called from expressions, connected blocks
+and procedures with LABEL or SWITCH parameters.
 
 SHORT INTEGER uses VM integers. Full IBM exception handling and hardware
 printer channels remain open. Source

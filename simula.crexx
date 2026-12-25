@@ -1494,11 +1494,27 @@ expression: procedure = .string expose tok kind backend
   end
   return lhs
 
+/* A method's own receiver is a traced local. A later INSPECT or
+   prefixed block introduces another receiver with no root record. */
+gcpoint: procedure = .boolean expose names current pollreg
+  if current = '' then return pos('#this',names) = 0
+  if pollreg = '' then return 0
+  marker = pos('#gcprocedure',names)
+  if marker = 0 then return 0
+  return pos('#this',left(names,marker-1)) = 0
+
 statement: procedure expose states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
   /* No expression temporaries at statement boundaries. INSPECT and
      prefixed blocks can still retain an anonymous receiver. */
-  mainpoint = current = '' & pos('#this',names) = 0
-  if mainpoint | (pollreg <> '' & context = '' & pos('#this',names) = 0) then do
+  mainpoint = current = ''
+  /* A scheduled process can sweep its own live frame at a statement
+     boundary. Do not propagate this permission into a suspending call. */
+  activepoint = 0
+  if pollreg <> '' & withinmethod = 0 & current <> '' then do
+    markerpos = pos('#gcsafe',names)
+    if markerpos > 0 then activepoint = pos('#this',left(names,markerpos-1)) = 0
+  end
+  if gcpoint() | activepoint then do
     skipgc = fresh('L')
     if mainpoint = 0 then call emit 'brf' skipgc || ',' || pollreg
     call emit 'igte g99,g90,g91'
@@ -1511,6 +1527,9 @@ statement: procedure expose states safepoints withinmethod localroots pollreg sy
       /* g99 stays set through the sweep to protect active frame cells. */
       call emit 'call gcstart()'
       sinkgc = reg(fresh('I'))
+      /* The active process has left the queue. Its receiver is not a
+         saved local in g9 and must not enter the suspension map. */
+      if activepoint then call emit 'call1' sinkgc || ',gcmark(),r' || (classframe(context)+1)
       do igc = 1 to words(localroots)
         rootgc = word(localroots,igc)
         arggc = rootgc
@@ -1698,8 +1717,7 @@ statement: procedure expose states safepoints withinmethod localroots pollreg sy
     if left(target,1) = 'P' then do
       if target = current & (tok = ':=' | tok = ':-') & retval <> '' then target = retval
       else do
-        safechain = mainpoint | (pollreg <> '' & context = '' & pos('#this',names) = 0)
-        ignored = invoke(target,'',safechain)
+        ignored = invoke(target,'',gcpoint())
         if left(ignored,1) = 'R' & tok = '.' then call objectstmt ignored
         return
       end
@@ -1886,7 +1904,7 @@ formatfield: procedure = .string expose realused backend
 
 /* Each list element branches to one shared body. The selector sends
    control back to the right increment, retest or next list element. */
-forloop: procedure expose tok
+forloop: procedure expose tok pollreg
   call need 'FOR'
   v = lookup()
   if left(v,1) = 'Z' then do
@@ -1896,7 +1914,8 @@ forloop: procedure expose tok
     if left(v,1) = 'R' then v = v || ':' || refclass(field)
     call emit 'attrlink' reg(v) || ',' || reg(field) || ',' || owner
   end
-  if left(v,1) = 'N' then v = evaluateactual(v,1)
+  namecontrol = left(v,1) = 'N'
+  if namecontrol then v = evaluateactual(v,1)
   t = left(v,1)
   if wordpos(t,'I F Q B C S R') = 0 then call fail 'Expected scalar loop variable'
   if t = 'R' then call need ':-'
@@ -1968,7 +1987,11 @@ forloop: procedure expose tok
   call need 'DO'
   call emit 'br' done
   call emit bodylabel || ':'
+  /* A NAME control variable can be an alias into a temporary object. */
+  savedpoll = pollreg
+  if namecontrol then pollreg = ''
   call statement
+  pollreg = savedpoll
   do i = 1 to words(resumes)-1
     call emit 'ieq' flag || ',' || selector || ',' || i
     call emit 'brt' word(resumes,i) || ',' || flag
@@ -2191,8 +2214,8 @@ callbackruntime: procedure expose callbacks bindings
         end
         suffix = ',r3'
       end
-      /* Only local, unbound procedure entries consume a GC handoff. */
-      if boundmethod | left(key,1) <> 'p' then body = body || ' load g99,0' || '0a'x
+      /* External objects do not consume a GC handoff. */
+      if left(key,1) <> 'p' then body = body || ' load g99,0' || '0a'x
       body = body || ' call r2,' || key || suffix || '0a'x || ' ret'
       if substr(signature,2,1) <> 'V' then body = body || ' r2'
       body = body || '0a'x || skip || ':' || '0a'x
@@ -2635,15 +2658,18 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
   end
   if methodinfo = 1 then do
     count = classframe(context)
-    receiver = fresh('I')
+    receiver = fresh('R')
+    localroots = receiver
     aliases = classlinks(count-1)
     call emit 'copy' reg(receiver) || ',a1'
   end
   modes = namemodes(entry)
   /* Consume the caller's permission before evaluating any user code.
      Only direct statement calls can propagate it down the call chain. */
-  if methodinfo = 0 & objectname = '' & typ = 'V' then do
-    if pos('N',modes) = 0 & pos('J',signature) = 0 & pos('W',signature) = 0 then do
+  if objectname = '' & typ = 'V' then do
+    if pos('J',signature) = 0 & pos('W',signature) = 0 then do
+      names = '#gcprocedure' names
+      slots = '-' slots
       pollreg = reg(fresh('B'))
       call emit 'copy' pollreg || ',g99'
     end
@@ -2654,7 +2680,10 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
     item = fresh(upper(formal))
     if upper(formal) = 'R' then item = item || ':' || metadata('#' || i || entry)
     localreg = reg(item)
-    if formal = 'R' | formal = 'S' then localroots = localroots item
+    /* A NAME register holds a thunk, not its result. Its lexical cells
+       already belong to the caller's root stack or the global roots.
+       Never evaluate the thunk as part of collection. */
+    if (formal = 'R' | formal = 'S') & substr(modes,i,1) <> 'N' then localroots = localroots item
     if formal = 'r' | formal = 's' then localroots = localroots 'A' || item
     profile = ''
     if formal = 'U' then profile = metadata('#proc' || i || entry)
@@ -2854,7 +2883,7 @@ invoke: procedure = .string expose localroots pollreg canescape retained current
     suffix = ',' || packet
   end
   prefix = op reg(dest) || ','
-  handoff = safechain & left(spec,2) = 'PV' & left(entry,1) = 'p' & (receiver = '' | indirect)
+  handoff = safechain & left(spec,2) = 'PV' & left(entry,1) = 'p'
   if handoff then do
     if pollreg = '' then call emit 'load g99,1'
     else do
@@ -4316,10 +4345,10 @@ dispatch: procedure expose names slots resumable states context
     node = parentclass(node)
   end
   if node = '' then do
-    unused = invoke(methodinfo,receiver,0)
+    unused = invoke(methodinfo,receiver,gcpoint())
     return
   end
-  ignored = invoke(methodinfo,receiver || '!' || cls || '!' || name,0)
+  ignored = invoke(methodinfo,receiver || '!' || cls || '!' || name,gcpoint())
   return
 
 /* Evaluate the arguments once, then select an override by the tag of
@@ -4966,7 +4995,7 @@ setruntime: procedure
 /* Each instance owns a register frame in g9 and a program counter
    in g10. A transfer returns a new object index to the dispatch loop,
    so alternating RESUMEs never grow the VM call stack. */
-operating: procedure expose localroots withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
+operating: procedure expose pollreg system localroots withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
   arg cls = .string
   j = 0
   savednames = names
@@ -4974,6 +5003,8 @@ operating: procedure expose localroots withinmethod jumpowner destinations trans
   savedcode = code
   savedcount = count
   priorroots = localroots
+  priorpoll = pollreg
+  pollreg = ''
   localroots = ''
   oldcontext = context
   oldcurrent = current
@@ -4995,6 +5026,9 @@ operating: procedure expose localroots withinmethod jumpowner destinations trans
   last = classframe(cls)
   count = last+1
   receiverreg = 'r' || count
+  if system = 'SIMULATION' & subtype(cls,'Kg24:0') then do
+    pollreg = reg(fresh('B'))
+  end
   links = classlinks(last)
   code = ''
   oldowner = jumpowner
@@ -5026,6 +5060,10 @@ operating: procedure expose localroots withinmethod jumpowner destinations trans
   state = reg(fresh('I'))
   flag = reg(fresh('B'))
   call emit 'copy' receiverreg || ',a1'
+  /* Permission belongs to this dispatch, not to the saved continuation.
+     A process can resume later under an opaque caller. */
+  if pollreg <> '' then call emit 'ine' pollreg || ',g99,0'
+  call emit 'load g99,0'
   call emit 'attrgeti' state || ',' || receiverreg || ',g10'
   call emit 'ichkrng' state || ',0,' || words(states)
   call emit 'attrseti g10,' || receiverreg || ',-2'
@@ -5034,6 +5072,7 @@ operating: procedure expose localroots withinmethod jumpowner destinations trans
     call emit 'attrlink' frame || ',g9,' || receiverreg
     call emit 'minattrs' frame || ',' || (count-5)
     do j = last+2 to count-3
+      if 'r' || j = pollreg then iterate
       call emit 'attrlink r' || j || ',' || frame || ',' || (j-2)
     end
     do j = 1 to words(states)
@@ -5052,6 +5091,7 @@ operating: procedure expose localroots withinmethod jumpowner destinations trans
   innerchain = oldchain
   withinmethod = oldmethod
   localroots = priorroots
+  pollreg = priorpoll
   return
 
 savepoint: procedure
@@ -5285,7 +5325,7 @@ yieldprocess: procedure expose names withinmethod context
    active procedure frames as well as tracing the caller cells. */
 queuecall: procedure expose names pollreg current context
   arg instruction = .string
-  safe = context = '' & pos('#this',names) = 0
+  safe = gcpoint()
   if safe & current = '' then call emit 'load g99,1'
   if safe & pollreg <> '' then do
     call callerroots 1
@@ -5569,6 +5609,7 @@ eventruntime: procedure expose transfers
   say ' copy g18,r4'
   say ' ieq r5,r4,1'
   say ' brt advancereturn,r5'
+  say ' copy g99,r6'
   say ' call1 r3,drive(),r4'
   if transfers then say ' brt advancereturn,g73'
   say ' br selectevent'

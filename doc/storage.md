@@ -28,11 +28,16 @@ returning to main.
 
 - A statement call from main to an untyped procedure passes a flag after
   evaluating the arguments. The procedure consumes it on entry and can
-  pass it to nested and recursive calls, including unbound callbacks.
-  Functions, methods, external procedure objects and procedures with NAME,
+  pass it to nested and recursive calls, remote methods and callbacks.
+  A method keeps its receiver alive even if the caller's last reference
+  changes. Functions, external procedure objects and procedures with
   LABEL or SWITCH parameters stop this propagation.
 - When main or an eligible procedure enters the scheduler, it can collect
   after one event returns and before the next process leaves the queue.
+  The scheduler also passes permission to the selected process for this
+  dispatch only. During the event the collector marks the active process
+  directly because it has already left the queue. Calls that may suspend
+  inside the process do not inherit that permission.
 
 At statement boundaries the collector traces REF and TEXT parameters,
 local variables and arrays in scope. Before handing control to another
@@ -42,8 +47,11 @@ updates made by a nested procedure. The caller pops these entries before
 handling a nonlocal transfer. Captured frames stay allocated until a
 later collection outside the active procedure chain.
 
-Both paths exclude calls from inside connected blocks with implicit
-receivers. A process that never yields can still grow the heap.
+For NAME arguments the collector follows the caller's cells without
+evaluating the actual expression. It skips checks inside a FOR body
+when the control variable is a NAME alias, since its destination might
+belong to a temporary object. INSPECT and prefixed blocks can introduce
+additional implicit receivers and also inhibit collection.
 
 The collector traces declared main-program references, arrays, TEXT
 descriptors and scheduled processes. An iterative worklist follows
@@ -76,6 +84,12 @@ callback followed by another callback that forces collection.
 a main-program HOLD and then during a procedure's HOLD. It checks both
 the suspended process and the waiting caller. The tests bound slot counts
 so a final collection at program exit alone cannot pass.
+
+[gcname](../tests/gcname.sim) forwards writable NAME arguments recursively
+and uses a counter to detect extra evaluations. [gcmethod](../tests/gcmethod.sim)
+drops the global receiver reference before calling a virtual procedure
+through a callback. [gcbusy](../tests/gcbusy.sim) resumes a process and
+allocates 4,000 objects during one event without another HOLD.
 
 If tracing reaches an unrecognized suspended state or an object
 with a captured activation, collection defers the sweep of **all** pools.
