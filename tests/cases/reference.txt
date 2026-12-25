@@ -229,3 +229,14 @@
 ||
 @hfp-bits
 ||
+@binary-bad-count
+||
+@binary-bad-rank
+||
+@binary-bad-type
+||
+@binary-array
+|23 14 -2 194XYZ|
+||
+@binary-rank
+||

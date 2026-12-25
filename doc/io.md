@@ -213,9 +213,18 @@ with ties away from zero. Underflow produces zero and overflow raises a
 range error. Native arithmetic uses binary64, so reading a LONG REAL can
 lose low fraction bits. Use IBM 370 mode to preserve the full fraction.
 
+Whole arrays count as one argument each. The first subscript varies
+fastest. For non-text arrays, PUT includes the IBM Release 12 descriptor
+and pads the allocation to a multiple of eight bytes. GET checks the
+element type, rank, allocation size and element count before filling
+the receiving array. It retains the receiver's bounds. TEXT arrays
+have no descriptor. Allocate each receiving frame to the expected length.
+
 The [scalar](../tests/cases/binary.sim) and
-[floating-point](../tests/cases/binary-real.sim) tests compare output
-with local byte fixtures. Interchange with IBM datasets remains unverified.
+[floating-point](../tests/cases/binary-real.sim) tests use local byte
+fixtures. The [array fixtures](../tests/ibm/README.md#binary-array-records)
+use IBM PUT dumps. Character and text payloads require translation
+between Latin-1 and EBCDIC. Full dataset interchange remains unverified.
 
 ## IBM record options
 

@@ -1,0 +1,7 @@
+begin
+  external assembly procedure put,get;
+  ref(directfile) g;
+  integer array a(1:2); integer array b(1:1);
+  g :- new directfile("invalid"); g.setaccess("fixed"); g.open(blanks(40));
+  put(g,a); g.outimage; g.locate(1); g.inimage; get(g,b); g.close
+end

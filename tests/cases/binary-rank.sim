@@ -1,0 +1,11 @@
+begin
+  external assembly procedure put;
+  ref(outfile) g;
+  integer array a(-2:0,3:4,-1:0);
+  short integer array u(-1:0,2:3,1:2,2:3);
+  character array v(-2:0,2:3,1:2,2:3,0:1);
+  integer array w(-2:0);
+  g :- new outfile("ranks"); g.setaccess("fixed"); g.open(blanks(120));
+  put(g,a); g.outimage; put(g,u); g.outimage; put(g,v); g.outimage;
+  put(g,w); g.outimage; g.close
+end

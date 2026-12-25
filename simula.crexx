@@ -974,18 +974,32 @@ binaryio: procedure expose names slots tok kind libraryused
   call emit 'load' total || ',0'
   items = ''
   sizes = ''
+  headers = ''
+  whole = .boolean
   item = .string
   width = .string
   t = .string
+  header = .string
+  traversal = .string
   do forever
     call need ','
     if words(items) >= 17 then call fail 'At most 17 binary data arguments'
     if kind <> 'ID' then call fail 'Expected binary variable'
     item = lookup()
     t = left(item,1)
+    whole = t = 'A'
+    if whole then t = substr(item,2,1)
     if pos(t,'IBCSFQ') = 0 | (tok <> ',' & tok <> ')') then call fail 'Unsupported binary variable'
     width = reg(fresh('I'))
-    if t = 'S' then do
+    header = '-'
+    if whole & t = 'S' then do
+      traversal = arrayloop(item)
+      call textrefresh word(traversal,1)
+      call emit 'strlen' width || ',' || reg(word(traversal,1))
+      call emit 'iadd' total || ',' || total || ',' || width
+      call endarrayloop traversal
+    end
+    else if t = 'S' then do
       call textrefresh item
       call emit 'strlen' width || ',' || reg(item)
     end
@@ -1003,10 +1017,25 @@ binaryio: procedure expose names slots tok kind libraryused
         if m > 0 then if word(slots,m) = 'SHORT' then n = 2
       end
       call emit 'load' width || ',' || n
+      if whole then do
+        if wordpos('#BINARRAY',libraryused) = 0 then libraryused = libraryused '#BINARRAY'
+        tag = 1
+        if t = 'B' then tag = 9
+        if t = 'C' then tag = 8
+        if n = 2 then tag = 3
+        if realtype(t) then tag = 2
+        if n = 8 then tag = 4
+        header = reg(fresh('S'))
+        call emit 'load' tmp || ',' || tag
+        call emit 'call3' header || ',binheader(),' || reg(substr(item,2)) || ',' || width || ',' || tmp
+        call emit 'call1' tmp || ',binsize(),' || header
+        call emit 'iadd' total || ',' || total || ',' || tmp
+      end
     end
-    call emit 'iadd' total || ',' || total || ',' || width
+    if whole = 0 then call emit 'iadd' total || ',' || total || ',' || width
     items = items item
     sizes = sizes width
+    headers = headers header
     if tok = ')' then leave
   end
   call scan
@@ -1032,18 +1061,49 @@ binaryio: procedure expose names slots tok kind libraryused
     call emit 'ichkrng' total || ',0,' || tmp
   end
   part = fresh('S')
+  stopat = reg(fresh('I'))
   do i = 1 to words(items)
     item = word(items,i)
     width = word(sizes,i)
+    header = word(headers,i)
+    whole = left(item,1) = 'A'
+    if header <> '-' then do
+      call emit 'call1' stopat || ',binsize(),' || header
+      if writing then do
+        call emit 'strlen' tmp || ',' || image
+        call emit 'iadd' stopat || ',' || stopat || ',' || tmp
+        call emit 'append' image || ',' || header
+      end
+      else do
+        call emit 'iadd' stopat || ',' || stopat || ',' || cur
+        call emit 'strlen' tmp || ',' || header
+        call emit 'substring' reg(part) || ',' || image || ',' || cur || ',' || tmp
+        call emit 'iadd' cur || ',' || cur || ',' || tmp
+        call emit 'call2' tmp || ',bincheck(),' || header || ',' || reg(part)
+      end
+    end
+    if whole then do
+      traversal = arrayloop(item)
+      item = word(traversal,1)
+      if left(item,1) = 'S' then do
+        call textrefresh item
+        call emit 'strlen' width || ',' || reg(item)
+      end
+    end
     t = left(item,1)
     r = reg(item)
     if writing then do
       if t = 'S' then call emit 'append' image || ',' || r
       else if t = 'C' then do
+        /* An untouched CHARACTER slot represents the null character. */
+        havechar = fresh('L')
+        call emit 'strlen' tmp || ',' || r
+        call emit 'brf' havechar || ',' || tmp
         call emit 'load' tmp || ',0'
         call emit 'strchar' tmp || ',' || r || ',' || tmp
         call emit 'ichkrng' tmp || ',0,255'
-        call emit 'append' image || ',' || r
+        call emit havechar || ':'
+        call emit 'appendchar' image || ',' || tmp
       end
       else do
         if realtype(t) then call emit 'call2' reg(part) || ',packhfp(),' || r || ',' || width
@@ -1058,6 +1118,16 @@ binaryio: procedure expose names slots tok kind libraryused
       else if realtype(t) then call emit 'call2' r || ',unpackhfp(),' || reg(part) || ',' || width
       else call emit 'call2' r || ',unpackint(),' || reg(part) || ',' || width
       call emit 'iadd' cur || ',' || cur || ',' || width
+    end
+    if whole then call endarrayloop traversal
+    if header <> '-' then do
+      if writing then do
+        call emit 'strlen' tmp || ',' || image
+        call emit 'isub' stopat || ',' || stopat || ',' || tmp
+        call emit 'load' tmp || ',0'
+        call emit 'padstr' image || ',' || tmp || ',' || stopat
+      end
+      else call emit 'copy' cur || ',' || stopat
     end
   end
   if writing then call emit 'call2' tmp || ',putimage(),' || obj || ',' || image
@@ -1174,8 +1244,17 @@ inputcell: procedure = .string
   call emit 'attrlink' reg(cell) || ',' || reg(item) || ',' || owner
   return cell
 
-freearray: procedure expose libraryused
+freearray: procedure
   arg arr = .string, obj = .string, writing = .boolean, size = .string
+  traversal = arrayloop(arr)
+  cell = word(traversal,1)
+  if writing & left(cell,1) = 'S' then call textrefresh cell
+  call freeitem cell,obj,writing,size
+  call endarrayloop traversal
+  return
+
+arrayloop: procedure = .string expose libraryused
+  arg arr = .string
   if wordpos('#FREEARRAY',libraryused) = 0 then libraryused = libraryused '#FREEARRAY'
   base = reg(substr(arr,2))
   i = reg(fresh('I'))
@@ -1192,8 +1271,14 @@ freearray: procedure expose libraryused
   call emit repeatat || ':'
   call emit 'call2' off || ',freeoffset(),' || base || ',' || i
   call emit 'attrlink' reg(cell) || ',' || base || ',' || off
-  if writing & left(cell,1) = 'S' then call textrefresh cell
-  call freeitem cell,obj,writing,size
+  return cell i total off repeatat
+
+endarrayloop: procedure
+  arg traversal = .string
+  i = word(traversal,2)
+  total = word(traversal,3)
+  off = word(traversal,4)
+  repeatat = word(traversal,5)
   call emit 'iadd' i || ',' || i || ',1'
   call emit 'ilt' off || ',' || i || ',' || total
   call emit 'brt' repeatat || ',' || off
@@ -6453,6 +6538,7 @@ fieldarray: procedure = .string
   return 'A' || arr
 
 libraryruntime: procedure expose libraryused
+  if wordpos('#BINARRAY',libraryused) > 0 then call binaryarrayruntime
   if wordpos('#HFP',libraryused) > 0 then call binaryrealruntime
   if wordpos('#BINARY',libraryused) > 0 then do
     say 'packint() .locals=8'
@@ -7334,6 +7420,7 @@ numericline: procedure = .string expose backend
 /* HFP stores a biased base-16 exponent and a 24- or 56-bit fraction.
    Use working precision here, without rounding each scaling operation
    to a Simula REAL. The fraction fits in a signed VM integer. */
+
 binaryrealruntime: procedure expose backend workingdigits
   say 'packhfp() .locals=12'
   if backend = 'decimal' then say ' setnumdgts 200'
@@ -7429,6 +7516,100 @@ binaryrealruntime: procedure expose backend workingdigits
   say 'hfpdone:'
   if backend = 'decimal' then say ' setnumdgts' workingdigits
   say ' ret r7'
+  return
+
+/* Release 12 array layout observed in TK5R jobs 563 and 564.
+   Two bytes per cumulative stride, element alignment, then doubleword
+   padding for the complete allocation. Bounds use linear subscripts. */
+binaryarrayruntime: procedure
+  say 'binheader() .locals=24'
+  say ' attrgeti r1,1,a1'
+  say ' ichkrng r1,1,255'
+  say ' load r2,1'
+  say ' load r3,0'
+  say ' load r4,2'
+  say ' load r5,""'
+  say ' load r6,2'
+  say ' imult r7,r1,2'
+  say 'binaxis:'
+  say ' attrgeti r8,r4,a1'
+  say ' iadd r4,r4,1'
+  say ' attrgeti r9,r4,a1'
+  say ' iadd r4,r4,1'
+  say ' imult r10,r8,r2'
+  say ' iadd r3,r3,r10'
+  say ' isub r9,r9,r8'
+  say ' iadd r9,r9,1'
+  say ' imult r2,r2,r9'
+  say ' ichkrng r2,1,32767'
+  say ' igt r10,r4,r7'
+  say ' brt binbounds,r10'
+  say ' call2 r11,packint(),r2,r6'
+  say ' append r5,r11'
+  say ' br binaxis'
+  say 'binbounds:'
+  say ' iadd r12,r3,r2'
+  say ' isub r12,r12,1'
+  say ' iadd r13,r7,28'
+  say ' isub r14,a2,1'
+  say ' iadd r14,r14,r13'
+  say ' idiv r14,r14,a2'
+  say ' imult r14,r14,a2'
+  say ' isub r15,r14,r13'
+  say ' imult r16,r2,a2'
+  say ' iadd r16,r16,r14'
+  say ' iadd r16,r16,7'
+  say ' idiv r16,r16,8'
+  say ' imult r16,r16,8'
+  say ' ichkrng r16,1,32767'
+  say ' imult r17,r3,a2'
+  say ' isub r17,r14,r17'
+  say ' load r18,-1'
+  say ' load r19,0'
+  say ' load r20,4'
+  say ' load r21,""'
+  fields = 'r18 r19 r16 r17 r19 r3 r12'
+  do k = 1 to words(fields)
+    say ' call2 r22,packint(),' || word(fields,k) || ',r20'
+    say ' append r21,r22'
+  end
+  say ' appendchar r21,r1'
+  say ' appendchar r21,a3'
+  say ' append r21,r5'
+  say ' padstr r21,r19,r15'
+  say ' ret r21'
+  say 'binsize() .locals=5'
+  say ' load r1,8'
+  say ' load r2,4'
+  say ' substring r3,a1,r1,r2'
+  say ' call2 r4,unpackint(),r3,r2'
+  say ' ret r4'
+  /* Compare allocation, rank, element type and unpadded element count.
+     The receiving array retains its own lower bounds. */
+  say 'bincheck() .locals=12'
+  say ' call1 r1,binsize(),a1'
+  say ' call1 r2,binsize(),a2'
+  say ' ichkrng r2,r1,r1'
+  say ' load r3,28'
+  say ' load r4,2'
+  say ' substring r5,a1,r3,r4'
+  say ' substring r6,a2,r3,r4'
+  say ' seq r7,r5,r6'
+  say ' ichkrng r7,1,1'
+  say ' call1 r8,bincount(),a1'
+  say ' call1 r9,bincount(),a2'
+  say ' ichkrng r9,r8,r8'
+  say ' ret r9'
+  say 'bincount() .locals=7'
+  say ' load r1,20'
+  say ' load r2,4'
+  say ' substring r3,a1,r1,r2'
+  say ' call2 r4,unpackint(),r3,r2'
+  say ' load r1,24'
+  say ' substring r3,a1,r1,r2'
+  say ' call2 r5,unpackint(),r3,r2'
+  say ' isub r6,r5,r4'
+  say ' ret r6'
   return
 
 decimalruntime: procedure

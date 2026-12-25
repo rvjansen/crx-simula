@@ -12,6 +12,28 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## Binary array records
+
+TK5R Release 12 jobs 563 and 564 ran on 25 December 2026. Both returned
+0000. Each probe prints the position after PUT and the decimal RANK of
+each occupied byte before OUTIMAGE. Regenerate the jobs from the repository
+root with
+
+```sh
+sh tests/ibm/binary/deck.sh "$JOBNAME" arrays >build/arrays.jcl
+sh tests/ibm/binary/deck.sh "$JOBNAME" ranks >build/ranks.jcl
+```
+
+Job 563 produced six non-text array allocations of 56, 40, 40, 48, 32
+and 32 bytes, followed by three text bytes and a separate scalar control.
+The [80-byte fixture](../cases/binary-array.arrays.out.bin) uses the seven
+array dumps, converts AB and XYZ from EBCDIC to Latin-1 and fills unused
+record space with ASCII blanks. Job 564 produced allocations of 88, 72,
+88 and 48 bytes for ranks 3, 4, 5 and 1. The [120-byte fixture](../cases/binary-rank.ranks.out.bin)
+preserves these bytes and adds ASCII blank padding. Run `make cases`
+to check the local output against both fixtures. The GET mismatch tests
+are local checks of the guide's rules.
+
 ## Pet store application
 
 [Pet store](../../examples/petstore.sim) is an original deterministic
