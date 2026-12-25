@@ -76,7 +76,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
   ln = 1
   code = ''
   count = 1
-  globals = 111
+  globals = 114
   safepoints = ''
   cardimage = 0
   gcroots = ''
@@ -128,6 +128,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
   call emit 'load g91,256'
   call emit 'load g99,0'
   call emit 'load g110,0'
+  call emit 'load g113,0'
   call emit 'getenv g98,"SIMULA_GC_STATS"'
   call emit 'seq g98,g98,"1"'
   inputused = 0
@@ -200,7 +201,7 @@ compile: procedure expose localroots pollreg syscards canescape needthunk ibmlab
     if exports = '' then call fail 'No module exports'
     if objectname <> '' then do
       if words(exports) <> 1 then call fail 'Compile one external procedure at a time'
-      if globals <> 111 | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if globals <> 114 | bodies <> '' then call fail 'Unsupported external procedure environment'
       do jmain = 1 to words(thunks)
         objectoptions = objectoptions 'T=' || word(thunks,jmain)
       end
@@ -1497,7 +1498,7 @@ expression: procedure = .string expose tok kind backend
   return lhs
 
 gcpoint: procedure = .boolean expose current pollreg withinmethod
-  return current = '' | (withinmethod & pollreg <> '')
+  return (current = '' & withinmethod = 0) | (withinmethod & pollreg <> '')
 
 statement: procedure expose states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
   /* At statement boundaries any connected receivers are in localroots. */
@@ -2657,7 +2658,7 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
   modes = namemodes(entry)
   /* Consume the caller's permission before evaluating any user code.
      Only direct statement calls can propagate it down the call chain. */
-  if objectname = '' & typ = 'V' then do
+  if objectname = '' then do
     /* LABEL descriptors contain activation IDs. SWITCH and NAME LABEL
        use the caller's rooted lexical cells, without selecting a target. */
     pollreg = reg(fresh('B'))
@@ -2704,6 +2705,7 @@ compilebody: procedure expose localroots pollreg objectname canescape retained c
   end
   if typ <> 'V' then do
     retval = fresh(typ)
+    if typ = 'R' | typ = 'S' then localroots = localroots retval
     if typ = 'R' then retval = retval || ':' || metadata('#result' || entry)
     initial = '0'
     if typ = 'S' | typ = 'C' then initial = '""'
@@ -2872,8 +2874,17 @@ invoke: procedure = .string expose localroots pollreg canescape retained current
     suffix = ',' || packet
   end
   prefix = op reg(dest) || ','
-  handoff = safechain & left(spec,2) = 'PV' & left(entry,1) = 'p'
+  typed = substr(spec,2,1) <> 'V'
+  handoff = left(entry,1) = 'p' & (safechain | (typed & gcpoint()))
+  boundary = ''
   if handoff then do
+    /* The caller can still need anonymous operands and earlier actuals.
+       Preserve allocations up to this point until the function returns. */
+    if typed then do
+      boundary = reg(fresh('I'))
+      call emit 'copy' boundary || ',g113'
+      call emit 'iadd g113,g94,g95'
+    end
     call callerroots 1
     if pollreg = '' then call emit 'load g99,1'
     else call emit 'copy g99,' || pollreg
@@ -2881,6 +2892,7 @@ invoke: procedure = .string expose localroots pollreg canescape retained current
   if words(route) = 3 then call virtualcall route,spec,prefix,suffix,0
   else call emit prefix || entry || suffix
   /* Pop before either suspension or a nonlocal transfer can unwind us. */
+  if boundary <> '' then call emit 'copy g113,' || boundary
   if handoff then call callerroots 0
   call endcall guarded
   call checktransfer
@@ -3367,11 +3379,16 @@ newobject: procedure = .string expose tok system names gcclasses transfers
     call emit 'attrseti g61,g4,' || filetype(cls)
     if filetype(cls) = 5 then call emit 'attrseti g57,g4,66'
   end
+  /* A function in the first actual can collect before later fields
+     have been assigned. Make the entire instance traceable first. */
+  do column = 1 to words(desc)-2
+    attribute = word(desc,column+2)
+    if left(attribute,1) = 'A' then call emit 'minattrs' reg(substr(attribute,2)) || ',' || counter
+    else call emit 'minattrs' reg(attribute) || ',' || counter
+  end
   if arity > 0 then call need '('
   do i = 1 to words(desc)-2
     field = word(desc,i+2)
-    if left(field,1) = 'A' then call emit 'minattrs' reg(substr(field,2)) || ',' || counter
-    else call emit 'minattrs' reg(field) || ',' || counter
     if i > arity & realtype(left(field,1)) then do
       call emit 'attrsetf' reg(field) || ',' || counter || ',0.0'
     end
@@ -3583,6 +3600,9 @@ textruntime: procedure expose cardimage
   say ' minattrs g78,g0'
   say ' copy r2,g0'
   say 'txstore:'
+  say ' minattrs g112,r2'
+  say ' iadd r1,g94,g95'
+  say ' attrseti g112,r2,r1'
   say ' attrsets g78,r2,a1'
   say ' attrseti a1,2,r2'
   say 'txempty:'
@@ -4450,7 +4470,7 @@ namemodes: procedure = .string expose templates
 /* Each NAME actual has a small RXAS procedure and a descriptor holding
    references to its lexical frame. Recursive calls create independent
    descriptors. Forwarding a formal preserves its original descriptor. */
-makethunk: procedure = .string expose transfers thunkexit tok idx kind tokenstart ln names slots count code funcs thunks withinmethod context lastfield methodstates
+makethunk: procedure = .string expose pollreg transfers thunkexit tok idx kind tokenstart ln names slots count code funcs thunks withinmethod context lastfield methodstates
   arg t = .string
   start = tokenstart
   line = ln
@@ -4481,6 +4501,8 @@ makethunk: procedure = .string expose transfers thunkexit tok idx kind tokenstar
   caller = code
   code = ''
   outer = withinmethod
+  savedpoll = pollreg
+  pollreg = ''
   scope = context
   oldstates = methodstates
   methodstates = ''
@@ -4519,6 +4541,7 @@ makethunk: procedure = .string expose transfers thunkexit tok idx kind tokenstar
   code = caller
   context = scope
   withinmethod = outer
+  pollreg = savedpoll
   return descriptor
 
 nameruntime: procedure expose thunks
@@ -7848,16 +7871,23 @@ ioruntime: procedure expose libraryused
    g100 counts consecutive retries before backing off. */
 gcruntime: procedure expose safepoints gcroots gcclasses system
   j = .int
-  say 'gcobject() .locals=2'
+  /* g111 and g112 date each occupied slot by allocation order. A
+     reused slot gets a new date. Zero denotes a free or reserved slot. */
+  say 'gcobject() .locals=3'
   say ' iadd g90,g90,1'
   say ' iadd g94,g94,1'
   say ' brf gcgrow,g83'
   say ' attrgeti r1,g83,g82'
   say ' isub g83,g83,1'
-  say ' ret r1'
+  say ' br gcstamp'
   say 'gcgrow:'
   say ' iadd g4,g4,1'
-  say ' ret g4'
+  say ' copy r1,g4'
+  say ' minattrs g111,g4'
+  say 'gcstamp:'
+  say ' iadd r2,g94,g95'
+  say ' attrseti g111,r1,r2'
+  say ' ret r1'
 
   say 'gcmark() .locals=2'
   say ' brf gcmarked,a1'
@@ -7917,6 +7947,26 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   say ' load g87,0'
   say ' minattrs g79,g4'
   say ' minattrs g80,g4'
+  say ' brf gcready,g113'
+  /* Trace old objects as well as retaining their slots. Their fields
+     can now refer to objects or TEXT created by the callee. */
+  do j = 1 to 2
+    dates = word('g111 g112',j)
+    say ' getattrs r1,' || dates
+    say 'gcprior' || j || ':'
+    say ' brf gcpriordone' || j || ',r1'
+    say ' attrgeti r2,r1,' || dates
+    say ' brf gcpriornext' || j || ',r2'
+    say ' igt r3,r2,g113'
+    say ' brt gcpriornext' || j || ',r3'
+    if j = 1 then say ' call1 r3,gcmark(),r1'
+    else say ' attrseti g85,r1,1'
+    say 'gcpriornext' || j || ':'
+    say ' isub r1,r1,1'
+    say ' br gcprior' || j
+    say 'gcpriordone' || j || ':'
+  end
+  say 'gcready:'
   say ' ret'
   say 'gcfinishwork() .locals=12'
   say ' copy r6,g110'
@@ -8021,6 +8071,7 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   end
   call gcfields 1
   say ' attrseti g5,r1,0'
+  say ' attrseti g111,r1,0'
   say ' attrseti g80,r1,0'
   do j = 1 to 3
     say ' attrlink r4,g' || word('9 19 79',j) || ',r1'
@@ -8047,6 +8098,7 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
   say ' attrgeti r2,r1,g85'
   say ' brt gctxnext,r2'
   say ' attrsets g78,r1,""'
+  say ' attrseti g112,r1,0'
   say ' iadd g89,g89,1'
   say ' attrseti g88,g89,r1'
   say 'gctxnext:'

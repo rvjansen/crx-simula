@@ -1,0 +1,30 @@
+begin
+  class node(n); integer n; begin end;
+  class pair(a,b); ref(node) a,b; begin end;
+  ref(pair) result;
+  ref(node) procedure build(value); integer value;
+  begin
+    integer i;
+    text scratch;
+    build :- new node(value);
+    for i := 1 step 1 until 4000 do begin
+      new node(i);
+      scratch :- blanks(20)
+    end
+  end;
+  text procedure suffix;
+  begin
+    ref(node) tmp;
+    suffix :- copy("xK").sub(2,1);
+    tmp :- build(17);
+    outint(tmp.n,2)
+  end;
+  procedure show(first,msg,last); ref(node) first; text msg,last;
+  begin
+    outint(first.n,2); outtext(msg); outtext(last)
+  end;
+  result :- new pair(build(11),build(31));
+  show(new node(23),copy("xO").sub(2,1),suffix);
+  outint(result.a.n+result.b.n,2); outimage;
+  result :- none
+end

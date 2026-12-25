@@ -26,11 +26,12 @@ object and TEXT counts. Checks run between main-program statements,
 including loop iterations. Two other execution paths can collect before
 returning to main.
 
-- A statement call from main to an untyped procedure passes a flag after
+- A call from main to a local procedure or function passes a flag after
   evaluating the arguments. The procedure consumes it on entry and can
   pass it to nested and recursive calls, remote methods and callbacks.
   A method keeps its receiver alive even if the caller's last reference
-  changes. Functions and external procedure objects stop this propagation.
+  changes. External procedure objects and delayed NAME evaluations stop
+  this propagation.
 - When main or an eligible procedure enters the scheduler, it can collect
   after one event returns and before the next process leaves the queue.
   The scheduler also passes permission to the selected process for this
@@ -45,6 +46,25 @@ cells on a stack. The collector reads each cell's current value, including
 updates made by a nested procedure. The caller pops these entries before
 handling a nonlocal transfer. Captured frames stay allocated until a
 later collection outside the active procedure chain.
+
+## Function calls in expressions
+
+The caller can still need earlier arguments, a partially constructed object
+or an operand held only in a temporary register. Each object slot and TEXT
+frame records its allocation sequence number, renewed on reuse. A function
+call saves the current sequence number. During that call the collector
+traces all occupied slots allocated through that number, including any
+new references stored in older objects. It also traces the function result
+if it is a REF or TEXT. Newer unreachable allocations can be recycled.
+
+Nested calls restore the previous limit on return, before handling a
+nonlocal jump. This conservative approach can retain unrelated objects for
+the duration of a call. [gcexpression](../tests/gcexpression.sim) exercises
+nested function results, constructor arguments and TEXT views.
+[gcexit](../tests/gcexit.sim) checks reclamation after a GOTO leaves an
+unfinished expression.
+
+## Parameter and receiver lifetimes
 
 For NAME arguments the collector follows the caller's cells without
 evaluating the actual expression. It skips checks inside a FOR body

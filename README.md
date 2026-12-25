@@ -327,7 +327,8 @@ TEXT backing frames between main-program statements, inside eligible
 procedures, between simulation events and during a running process.
 The collector follows nested and recursive statement calls from main,
 including NAME, LABEL and SWITCH arguments, remote methods and bound
-callbacks. It also tracks implicit receivers in INSPECT and prefixed blocks. Its
+callbacks. Functions can collect while preserving the caller's unfinished
+expressions. The collector also tracks implicit receivers in INSPECT and prefixed blocks. Its
 non-moving mark-and-sweep algorithm preserves object identity and shared SUB views.
 It releases captured procedure frames together when no reachable object
 can still use them. At a direct HOLD the collector traces fields and local
@@ -370,8 +371,9 @@ Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. Direct files are memory-backed.
 Blocked IBM data sets and full printer behavior remain open.
 Text ordering follows the VM. Storage may grow between collection points,
-particularly inside functions called from expressions, separately compiled
-procedure objects and loops controlled by a NAME parameter.
+particularly inside separately compiled procedure objects and loops
+controlled by a NAME parameter. Function calls conservatively retain
+objects and TEXT frames allocated before entry until the call returns.
 
 SHORT INTEGER uses VM integers. Full IBM exception handling and hardware
 printer channels remain open. Source

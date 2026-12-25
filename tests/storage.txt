@@ -15,3 +15,5 @@ gcbusy 1 300 |OK42
 gcdesignators 0 300 |0OK2
 gcconnected 0 300 |4217
 gcinspect 1 300 |42
+gcexpression 0 512 |1723OK42
+gcexit 0 300 |OK

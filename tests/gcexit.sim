@@ -1,0 +1,14 @@
+begin
+  class node(n); integer n; begin end;
+  integer i;
+  integer procedure escape;
+  begin
+    integer k;
+    for k := 1 step 1 until 2000 do new node(k);
+    goto done
+  end;
+  procedure use(a,b); ref(node) a; integer b; outtext("BAD");
+  use(new node(42),escape);
+  done: for i := 1 step 1 until 2000 do new node(i);
+  outtext("OK"); outimage
+end
