@@ -20,6 +20,12 @@ check examples/recursive.sim '5040/7'
     CC=missing-compiler ./simc --rxbin "$src"
     rxvm "$work/input file.rxbin" >"$work/result"
     cmp build/recursive.expected "$work/result"
+    ./simc --run "$src" "$work/run result.rxbin" >"$work/result"
+    cmp build/recursive.expected "$work/result"
+    test -s "$work/run result.rxbin"
+    status=0
+    ./simc --run tests/conformance/negative-blanks.sim "$work/trap.rxbin" 2>"$work/error" || status=$?
+    test "$status" = 8
     ./simc --rxas "$src" "$work/saved.rxas"
     cp "$work/saved.rxas" "$work/previous"
     if ./simc --native --rxbin "$src" "$work/saved.rxas" 2>"$work/error"; then exit 1; fi

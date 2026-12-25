@@ -2,7 +2,7 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 usage() {
-    echo "usage: simc [--rxas|--rxbin|--native] [--cards] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim [output]" >&2
+    echo "usage: simc [--rxas|--rxbin|--run|--native] [--cards] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim [output]" >&2
     exit 2
 }
 cards=no
@@ -17,7 +17,7 @@ digits=
 target=
 while [ "$#" -gt 0 ]; do
     case "$1" in
-        --rxas|--rxbin|--native) [ -z "$target" ] || usage; target=$1; shift ;;
+        --rxas|--rxbin|--run|--native) [ -z "$target" ] || usage; target=$1; shift ;;
         --relink) relink=yes; shift ;;
         --module) module=yes; shift ;;
         --lib) [ "$#" -ge 2 ] || usage; libdir=$2; shift 2 ;;
@@ -46,23 +46,14 @@ elif [ "$target" = --native ]; then
         ?*.*) out=${2:-${1%.*}} ;;
         *) out=${2:-$1.out} ;;
     esac
-elif [ "$target" = --rxbin ]; then
+elif [ "$target" = --rxbin ] || [ "$target" = --run ]; then
     out=${2:-${1%.sim}.rxbin}
 else
     out=${2:-${1%.sim}.rxas}
 fi
 if [ "$1" -ef "$out" ] || [ -d "$out" ]; then echo "Invalid output: $out" >&2; exit 2; fi
-assembler=rxas
-forge=rxforge
-compile() { rxvm "$root/build/simula.rxbin" -a "$@"; }
-if [ -x "$root/bin/simc-core" ]; then
-    unset CREXX_HOME
-    compile() { "$root/bin/simc-core" "$@"; }
-    assembler="$root/bin/rxas-boot"
-    forge="$root/forge/rxforge"
-fi
 if [ "$target" = --native ]; then
-    command -v "$forge" >/dev/null || { echo "Install the matching rxforge add-on or SDK" >&2; exit 1; }
+    command -v rxforge >/dev/null || { echo "Install a cREXX SDK with rxforge" >&2; exit 1; }
     cc=${CC:-cc}
     command -v "$cc" >/dev/null || { echo "Native output requires $cc on PATH (or set CC)" >&2; exit 1; }
 fi
@@ -80,17 +71,18 @@ if [ "$scope" = yes ]; then set -- "$@" --ibm-scope; fi
 if [ "$module" = yes ]; then set -- "$@" --module; fi
 if [ "$relink" = yes ]; then set -- "$@" --relink; fi
 if [ -n "$digits" ]; then set -- "$@" --digits "$digits"; fi
-if ! compile "$@" "$src" >"$tmp/program.rxas"; then
+if ! rxvm "$root/build/simula.rxbin" -a "$@" "$src" >"$tmp/program.rxas"; then
     cat "$tmp/program.rxas" >&2
     exit 1
 fi
 product="$tmp/program.rxas"
-if [ "$target" = --rxbin ] || [ "$target" = --native ]; then
-    "$assembler" "$product"
+if [ "$target" = --rxbin ] || [ "$target" = --run ] || [ "$target" = --native ]; then
+    rxas "$product"
     product="$tmp/program.rxbin"
     if [ "$target" = --native ]; then
-        "$forge" --lean --no-stdlib -s --cc "$cc" -o "$tmp/program" "$product"
+        rxforge --lean --no-stdlib -s --cc "$cc" -o "$tmp/program" "$product"
         product="$tmp/program"
     fi
 fi
 mv -- "$product" "$out"
+if [ "$target" = --run ]; then rxvm "$out"; fi
