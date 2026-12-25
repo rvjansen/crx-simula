@@ -1,0 +1,11 @@
+    REF(HASHKEY) A, B, C;
+    REF(LISTVAL) V;
+    A :- NEW TEXTHASHKEY("ab");
+    B :- NEW TEXTHASHKEY("ab");
+    C :- NEW TEXTHASHKEY("ba");
+    V :- A;
+    IF V QUA HASHKEY.EQUALTO(B) AND NOT A.EQUALTO(C)
+       AND A.HASH = 31 * RANK('a') + RANK('b')
+       AND A.HASH = B.HASH THEN OUTTEXT("OK");
+    OUTIMAGE
+END

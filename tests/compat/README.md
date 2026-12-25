@@ -25,6 +25,28 @@ the IBM compiler. Expected outputs come from reading the examples.
 Newly accepted files appear as `assembled` until reviewed and added to
 the output checks. Keep the initial baseline for historical comparison.
 
+## GNU Cim baseline
+
+Run `make cim-corpus` to regenerate `build/cim-compatibility.tsv`.
+`make verify` compares it with [cim.tsv](cim.tsv). The original
+[baseline.tsv](baseline.tsv) remains the historical record.
+
+- The 100 unchanged builds include six modules. Fibonacci, ROT13 and
+  quicksort are procedure declarations and use `--module`.
+- Seven rows marked `wrapped` preserve the fragment text. The hash-key
+  examples use the LISTVAL and HASHKEY modules and a test driver with
+  DEBUG disabled. The exponentiation and two string examples need a
+  block. Perfect numbers needs a loop index and a driver. Program
+  termination needs a Boolean flag and an unreachable output check.
+- Two rows marked `corrected` use temporary copies. The rain example
+  needs separators, a consistent array parameter and the index I in
+  place of 1. In the set example the third virtual declaration names
+  REPR but specifies CLONE. The test changes that declaration to CLONE
+  and checks all [twelve set results](set.txt).
+- The sole rejection, `array-length-2`, contains
+  `(length ["apple" "orange"])`. The Simula version in `array-length-1`
+  already passes.
+
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the

@@ -23,6 +23,8 @@ BUILD_STEMS := simc simula check $(TEST_STEMS) $(basename $(notdir $(wildcard ex
 
 .PHONY: clean
 clean:
+	@$(RM) build/hashkeys/listval.smi build/hashkeys/hashkey.sim build/hashkeys/hashkey.smi
+	@rmdir build/hashkeys 2>/dev/null || true
 	@$(RM) simc simc.exe build/compiler/simc.rxas build/compiler/simc.rxbin build/compiler/simula.rxas build/compiler/simula.rxbin
 	@rmdir build/compiler 2>/dev/null || true
 	@$(RM) $(foreach ext,rxas rxbin actual expected,$(addsuffix .$(ext),$(addprefix build/,$(BUILD_STEMS))))
@@ -31,8 +33,9 @@ clean:
 	@rmdir build 2>/dev/null || true
 
 .PHONY: verify
-verify: test differential compat seven ibmprobes
+verify: test differential compat cim-corpus cim-compat seven ibmprobes
 	diff -u tests/compat/current.tsv build/compatibility.tsv
+	diff -u tests/compat/cim.tsv build/cim-compatibility.tsv
 
 build/compiler/simula.rxbin: simula.crexx
 	mkdir -p build/compiler
@@ -94,8 +97,19 @@ enquiries: $(SIMC)
 	sh tests/enquiries/run.sh
 
 .PHONY: cim-compat cim-corpus
-cim-corpus: $(SIMC) build/check.rxbin
+cim-corpus: $(SIMC) build/check.rxbin hashkeys
 	sh tests/check cim-corpus
 
-cim-compat: $(SIMC)
+cim-compat: $(SIMC) hashkeys
 	sh tests/check-cim
+
+.PHONY: hashkeys
+hashkeys: build/hashkeys/hashkey.smi
+
+build/hashkeys/listval.smi: examples/listval.sim $(SIMC)
+	mkdir -p build/hashkeys
+	./$(SIMC) --cim --module $< $@
+
+build/hashkeys/hashkey.smi: tests/compat/sources/abstract-type-1.simula build/hashkeys/listval.smi
+	{ echo 'EXTERNAL CLASS LISTVAL;'; cat $<; } > build/hashkeys/hashkey.sim
+	./$(SIMC) --cim --lib build/hashkeys --module build/hashkeys/hashkey.sim $@

@@ -331,6 +331,8 @@ corpus: procedure expose testroot work nl htab label
   assembled = 0
   limited = 0
   modules = 0
+  wrapped = 0
+  corrected = 0
   list = testroot || '/sources'
   do while lines(list) > 0
     file = linein(list)
@@ -341,8 +343,10 @@ corpus: procedure expose testroot work nl htab label
     state = ''
     status = 0
     m = wordpos(key,'avl-tree-1 brace-expansion-1 pi-1')
+    if suite = 'cim-corpus' & wordpos(key,'fibonacci-sequence rot-13 sorting-algorithms-quicksort') > 0 then m = 4
     if m > 0 then do
       member = word('avl arraylists bignum',m)
+      if m = 4 then member = key
       call must compiler '--module tests/compat/sources/' || file testroot || '/' || member || '.smi'
       state = 'module'
       diag = member || '.smi'
@@ -353,7 +357,17 @@ corpus: procedure expose testroot work nl htab label
       diag = space(readfile(work || '/diagnostic'))
       if status <> 1 | left(diag,5) <> 'Line ' | hasref(key) | key = 'count-in-octal' then call fail diag
       state = 'rejected'
-      rejected = rejected+1
+      if suite = 'cim-corpus' then state = cimfragment(key)
+      if state = 'wrapped' then do
+        diag = 'Original fragment with enclosing declarations or driver'
+        if key = 'abstract-type-1' then diag = 'HASHKEY module with EXTERNAL CLASS LISTVAL'
+        wrapped = wrapped+1
+      end
+      else if state = 'corrected' then do
+        diag = 'Corrected temporary copy, output verified'
+        corrected = corrected+1
+      end
+      else rejected = rejected+1
     end
     else if m = 0 then do
       call assemble
@@ -394,7 +408,10 @@ corpus: procedure expose testroot work nl htab label
   /* The other entries are stdin, card cases, the PGM and the end marker. */
   originals = countstr(nl || '@',refdata)-countstr(nl || '@input/',refdata)-countstr(nl || '@card/',refdata)-2
   if passed+limited <> originals then call fail 'Missing original checks'
-  if suite = 'cim-corpus' then return
+  if suite = 'cim-corpus' then do
+    say total-rejected-wrapped-corrected 'unchanged builds,' wrapped 'wrapped,' corrected 'corrected,' total-rejected 'covered'
+    return
+  end
   list = testroot || '/cards'
   call must 'cd tests/compat/adapted && printf "%s\n" *.simula > ../../../' || list
   cards = 0
@@ -420,6 +437,55 @@ corpus: procedure expose testroot work nl htab label
   if cards <> countstr(nl || '@card/',refdata) then call fail 'Missing card tests'
   say cards 'separately adapted card-source tests passed'
   return
+
+/* Only retry known fragments. Preserve the originals and distinguish
+   added context from corrections to the text of a declaration. */
+cimfragment: procedure = .string expose work nl
+  arg key = .string
+  if key = 'abstract-type-1' then do
+    call must 'test -s build/hashkeys/hashkey.smi'
+    return 'wrapped'
+  end
+  source = readfile('tests/compat/sources/' || key || '.simula')
+  state = 'wrapped'
+  expected = .string
+  data = ''
+  if key = 'abstract-type-2' then do
+    source = 'EXTERNAL CLASS HASHKEY; BEGIN BOOLEAN DEBUG;' || nl || source || nl || readfile('tests/compat/hashkeys.inc')
+    expected = 'OK' || nl
+  end
+  else if key = 'set' then do
+    state = 'corrected'
+    marker = 'PROCEDURE REPR IS' || nl || '            REF(ELEMENT) PROCEDURE CLONE'
+    source = changestr(marker,source,changestr('REPR',marker,'CLONE'))
+    expected = readfile('tests/compat/set.txt')
+  end
+  else do
+    if wordpos(key,'exponentiation-order string-case string-concatenation') > 0 then source = 'BEGIN' || nl || source || nl || 'END'
+    else if key = 'perfect-numbers' then do
+      source = 'BEGIN INTEGER I,N;' || nl || source || nl || 'FOR N := 2 STEP 1 UNTIL 500 DO IF PERF(N) THEN OUTINT(N,4); OUTIMAGE END'
+    end
+    else if key = 'program-termination' then do
+      source = 'BEGIN BOOLEAN terminallyIll; terminallyIll := TRUE;' || nl || source || nl || 'OUTTEXT("unreachable"); OUTIMAGE END'
+    end
+    else if key = 'rain' then do
+      state = 'corrected'
+      source = changestr('HISTOGRAM(CA,',source,'HISTOGRAM(A,')
+      source = changestr('): INTEGER ARRAY',source,'); INTEGER ARRAY')
+      source = changestr('UPPER:',source,'UPPER;')
+      source = changestr('31):',source,'31);')
+      source = changestr('INTEGER 1:',source,'INTEGER I;')
+      source = changestr('FOR 1:=',source,'FOR I:=')
+      source = changestr('JANUARY"):',source,'JANUARY");')
+      data = fixture('input/rain')
+    end
+    else return 'rejected'
+    expected = fixture('card/' || key)
+  end
+  call writefile work || '/fragment.sim',source
+  call compilecase work || '/fragment.sim','--cim --lib build/hashkeys'
+  call equal execute(data,0),expected
+  return state
 
 /* Only data from the checksum-pinned publisher archive is compiled. */
 seven: procedure expose testroot nl work

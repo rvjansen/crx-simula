@@ -1,0 +1,111 @@
+source	status	diagnostic
+100-doors.simula	passed	-
+15-puzzle-game.simula	assembled	Needs an output check
+24-game-solve.simula	assembled	Needs an output check
+24-game.simula	assembled	Needs an output check
+4-rings-or-4-squares-puzzle.simula	passed	-
+99-bottles-of-beer-1.simula	passed	-
+99-bottles-of-beer-2.simula	passed	-
+a+b.simula	passed	-
+abc-problem.simula	passed	-
+abstract-type-1.simula	wrapped	HASHKEY module with EXTERNAL CLASS LISTVAL
+abstract-type-2.simula	wrapped	Original fragment with enclosing declarations or driver
+accumulator-factory.simula	passed	-
+ackermann-function.simula	passed	-
+anagrams-deranged-anagrams.simula	passed	-
+anagrams.simula	assembled	Needs an output check
+apply-a-callback-to-an-array.simula	passed	-
+array-concatenation.simula	passed	-
+array-length-1.simula	passed	-
+array-length-2.simula	rejected	Line 1: Expected BEGIN near [(]
+arrays-1.simula	passed	-
+arrays-2.simula	passed	-
+average-loop-length.simula	assembled	20 million trials exceed the normal test budget
+avl-tree-1.simula	module	avl.smi
+avl-tree-2.simula	passed	-
+babbage-problem.simula	passed	-
+balanced-brackets.simula	passed	-
+binary-digits.simula	passed	-
+binary-search.simula	assembled	Needs an output check
+bitwise-operations.simula	passed	-
+brace-expansion-1.simula	module	arraylists.smi
+brace-expansion-2.simula	passed	-
+brownian-tree.simula	passed	-
+calendar.simula	passed	-
+case-sensitivity-of-identifiers.simula	passed	-
+chaos-game.simula	passed	-
+classes.simula	passed	-
+comments-1.simula	assembled	Needs an output check
+comments-2.simula	assembled	Needs an output check
+comments-3.simula	assembled	Needs an output check
+conditional-structures-1.simula	passed	-
+conditional-structures-2.simula	passed	-
+conways-game-of-life.simula	passed	-
+copy-a-string.simula	passed	-
+count-in-octal.simula	assembled	Prints through MAXINT; see bounded card test
+count-occurrences-of-a-substring.simula	passed	-
+create-a-two-dimensional-array-at-runtime.simula	passed	-
+day-of-the-week.simula	passed	-
+determinant-and-permanent.simula	passed	-
+determine-if-a-string-is-numeric.simula	passed	-
+dining-philosophers.simula	passed	-
+dogs.simula	passed	-
+empty-program.simula	passed	-
+exponentiation-order.simula	wrapped	Original fragment with enclosing declarations or driver
+factorial.simula	passed	-
+fibonacci-sequence.simula	module	fibonacci-sequence.smi
+five-weekends.simula	passed	-
+fizzbuzz.simula	passed	-
+function-definition.simula	passed	-
+greatest-common-divisor.simula	passed	-
+hello-world-line-printer.simula	passed	-
+hello-world-text.simula	passed	-
+inheritance-single.simula	passed	-
+jensens-device.simula	passed	-
+kronecker-product.simula	passed	-
+levenshtein-distance.simula	passed	-
+loops-break.simula	passed	-
+loops-continue.simula	passed	-
+loops-downward-for.simula	passed	-
+loops-for-with-a-specified-step.simula	passed	-
+loops-for.simula	passed	-
+loops-while.simula	passed	-
+mandelbrot-set.simula	assembled	Needs an output check
+multiplication-tables.simula	passed	-
+nested-function.simula	passed	-
+ordered-words.simula	passed	-
+palindrome-detection.simula	passed	-
+perfect-numbers.simula	wrapped	Original fragment with enclosing declarations or driver
+pi-1.simula	module	bignum.smi
+pi-2.simula	assembled	Unbounded digit generator
+power-set.simula	passed	-
+prime-decomposition.simula	assembled	Large input, see bounded factorization check
+primes---allocate-descendants-to-their-ancestors.simula	assembled	Needs an output check
+program-termination.simula	wrapped	Original fragment with enclosing declarations or driver
+rain.simula	corrected	Corrected temporary copy, output verified
+reverse-a-string.simula	passed	-
+roman-numerals-decode.simula	passed	-
+roman-numerals-encode.simula	passed	-
+rot-13.simula	module	rot-13.smi
+runtime-evaluation-in-an-environment.simula	limited	ASCII SPACE assumption, see EBCDIC smoke test
+safe-primes-and-unsafe-primes.simula	assembled	Needs an output check
+set.simula	corrected	Corrected temporary copy, output verified
+short-circuit-evaluation.simula	passed	-
+sieve-of-eratosthenes-1.simula	passed	-
+sieve-of-eratosthenes-2.simula	passed	-
+sort-an-array-of-composite-structures.simula	passed	-
+sorting-algorithms-bubble-sort.simula	passed	-
+sorting-algorithms-quicksort.simula	module	sorting-algorithms-quicksort.smi
+sorting-algorithms-sleep-sort.simula	passed	-
+string-case.simula	wrapped	Original fragment with enclosing declarations or driver
+string-concatenation.simula	wrapped	Original fragment with enclosing declarations or driver
+string-length-1.simula	passed	-
+string-length-2.simula	limited	Punctuation only. UTF-8 algorithm incompatible with EBCDIC RANK
+sum-multiples-of-3-and-5.simula	assembled	Needs an output check
+the-twelve-days-of-christmas.simula	passed	-
+tokenize-a-string-with-escaping.simula	passed	-
+tokenize-a-string.simula	passed	-
+vector-products.simula	passed	-
+village.simula	passed	-
+word-frequency.simula	assembled	Needs an output check
+zeckendorf-number-representation.simula	assembled	Needs an output check

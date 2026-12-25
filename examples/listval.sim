@@ -1,0 +1,4 @@
+! Common base for values stored in a list. No operations are required ;
+CLASS LISTVAL;
+BEGIN
+END LISTVAL;

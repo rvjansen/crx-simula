@@ -256,9 +256,8 @@ show how the two behaviours were distinguished.
 
 Run `make -j5 verify` for the local regression suite. It checks the
 compiler, runtime, arithmetic modes, separate compilation, storage,
-book examples and archived IBM comparisons. It also checks the
-[110-source report](tests/compat/current.tsv) against the recorded
-baseline. Use `make appendix` separately with the supplied guide deck.
+book examples and archived IBM comparisons. It also compares the default and GNU Cim reports
+against their recorded results for all 110 sources. Use `make appendix` separately with the supplied guide deck.
 
 The nine groups below match **145 of 156** recorded outcomes. The
 eleven differences include four letter-case differences, three
@@ -299,21 +298,26 @@ Run `make compat` with cREXX and GNU `timeout` or `gtimeout` (coreutils).
 The [compatibility suite](tests/compat/README.md)
 checks [110 original sources](tests/compat/sources/) and separately exercises
 [20 variants](tests/compat/adapted/) formatted for 72-column input.
-The table counts only the originals. A successful build produces an
-assembled program or one of three class images.
+Run `make cim-corpus` for the [GNU Cim report](tests/compat/cim.tsv).
+Both reports count each original filename once. A build can produce an
+assembled program or a separately compiled module.
 
-| Compiler mode | Successful builds | Exact output matches | Rejected |
-| --- | ---: | ---: | ---: |
-| [Default](tests/compat/current.tsv) | 88/110 (80.0%) | 74/110 (67.3%) | 22 |
-| GNU Cim (`--cim`) | 97/110 (88.2%) | 74/110 (67.3%) | 13 |
+| Mode | Unchanged builds | With added context | With source corrections | Still rejected |
+| --- | ---: | ---: | ---: | ---: |
+| [Default](tests/compat/current.tsv) | 88/110 (80.0%) | — | — | 22 |
+| [GNU Cim](tests/compat/cim.tsv) | 100/110 (90.9%) | 107/110 (97.3%) | 109/110 (99.1%) | 1 |
 
-The [initial baseline](tests/compat/baseline.tsv) had 11 exact matches.
-With `--cim` enabled for all originals, nine more programs build.
-`make cim-compat` checks their output separately. The corpus runner
-counts them as assembled because its reference table lacks those cases.
-Run `make cim-corpus` to generate `build/cim-compatibility.tsv` for the
-110 originals. Run `make compat` for the default report in
-`build/compatibility.tsv` and the separate card tests.
+The GNU Cim totals are cumulative. Seven fragments need an import,
+declarations or an enclosing program. Two more cases, `rain` and `set`,
+pass output checks after corrections in temporary copies. The remaining
+file, `array-length-2`, contains a Lisp-style expression. The original
+sources are unchanged.
+
+Both modes have 74 exact output matches for unwrapped programs, up from
+11 in the [initial baseline](tests/compat/baseline.tsv). Build counts
+also include programs without full output checks. Run `make cim-compat`
+for focused tests. The generated reports are `build/compatibility.tsv`
+and `build/cim-compatibility.tsv`.
 
 The [Mandelbrot example](examples/mandelbrot.sim) renders 800 × 600 pixels
 with a recursive escape test. Run it in the build directory because it
@@ -439,6 +443,14 @@ rxas build/client
 rxvm build/client
 # 120
 ```
+
+Run `make hashkeys` to build `listval.smi` and `hashkey.smi` in
+`build/hashkeys/`. Compile clients with `--cim --lib build/hashkeys` and
+declare `EXTERNAL CLASS HASHKEY;` before the program block. The module
+includes the [LISTVAL base class](examples/listval.sim) and the original
+[HASHKEY declaration](tests/compat/sources/abstract-type-1.simula).
+`make cim-compat` tests both with the original
+[TEXTHASHKEY subclass](tests/compat/sources/abstract-type-2.simula).
 
 The [module guide](doc/modules.md) covers EXTERNAL CLASS, member names,
 program prefixes and replacing procedure objects with `--relink`.

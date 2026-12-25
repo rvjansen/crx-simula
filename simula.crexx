@@ -2237,7 +2237,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
     call emit 'brf' done || ',' || reg(test)
     if cmd = 'IF' then call need 'THEN'
     else call need 'DO'
-    call statement
+    if cmd <> 'WHILE' | tok <> ';' then call statement
     if cmd = 'WHILE' then call emit 'br' top
     else if tok = 'ELSE' then do
       call emit 'br' top
@@ -2250,7 +2250,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
   end
   else if cmd = 'FOR' then call forloop
   else if cmd = 'INIMAGE' then call inimage
-  else if cmd = 'TERMINATE_PR' then do
+  else if cmd = 'TERMINATE_PR' | cmd = 'TERMINATE_PROGRAM' then do
     call scan
     call emit 'call finishout()'
     call emit 'exit g70'
@@ -5485,7 +5485,9 @@ refattribute: procedure = .string expose system
   call checkremote cls
   call emit 'ichkrng' r || ',1,g4'
   if filetype(cls) > 0 then return filevalue(r,filetype(cls),attr)
-  if system <> '' & wordpos(attr,'FIRST LAST SUC PRED EMPTY CARDINAL') > 0 then return setquery(obj,attr)
+  if system <> '' & wordpos(attr,'FIRST LAST SUC PRED EMPTY CARDINAL') > 0 then do
+    if subtype(cls,'Kg23:0') | subtype(cls,'Kg22:0') then return setquery(obj,attr)
+  end
   if system = 'SIMULATION' & wordpos(attr,'IDLE TERMINATED EVTIME NEXTEV') > 0 then return processquery(obj,attr)
   field = resolved(cls,attr)
   if left(field,1) = 'P' then do

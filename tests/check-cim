@@ -64,3 +64,13 @@ do
     fi
     grep -q 'Unknown reference class' "$work/diagnostic"
 done
+
+# Supply the enclosing scope for the original TEXTHASHKEY declaration.
+{
+    echo 'EXTERNAL CLASS HASHKEY;'
+    echo 'BEGIN BOOLEAN DEBUG;'
+    cat "$sources/abstract-type-2.simula"
+    cat tests/compat/hashkeys.inc
+} > "$work/hashkeys.sim"
+./simc --cim --lib build/hashkeys --rxbin "$work/hashkeys.sim" "$work/hashkeys.rxbin"
+test "$(rxvm "$work/hashkeys.rxbin")" = OK
