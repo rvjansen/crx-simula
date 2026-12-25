@@ -1,8 +1,8 @@
 # crx-simula
 
 **Release candidate.** crx-simula is a Simula 67 compiler written
-for source compatibility with IBM System/360 and System/370 Simula. It is implemented in [cRexx](https://github.com/adesutherland/CREXX),
-and can run on that platform (which means everywhere crexx bytecode runs - macOS, Windows, Linux), be integrated with applications or produce standalone executables.
+for source compatibility with IBM System/360 and System/370 Simula 67 version 12. It is implemented in [cRexx](https://github.com/adesutherland/CREXX),
+and can run on that platform (which means everywhere crexx bytecode runs - macOS, Windows, Linux, z/VM, z/OS, etc), be integrated with applications or produce standalone executables. But it also can run without an installed crexx version, or as native component on your iPad or iPhone or in your web browser - thanks to *rxforge* llvm technology.
 
 **`simc`** (`simc.exe` on Windows) is the native compiler command.
 It combines two Level G cREXX modules in one executable.
