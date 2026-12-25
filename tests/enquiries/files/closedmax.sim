@@ -1,0 +1,6 @@
+begin
+  external assembly integer procedure maxloc;
+  ref(directfile) d;
+  d :- new directfile("DB");
+  outint(maxloc(d),5); outimage
+end

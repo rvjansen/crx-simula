@@ -59,6 +59,19 @@ For the guide's PARM example, run a compiled program with
 a field. Further calls yield NOTEXT. Supply only the user parameters.
 The runtime does not parse JCL or SIMULA runtime control options.
 
+## File enquiries
+
+Use LINECNT without arguments for SYSOUT or pass a named PRINTFILE.
+An unopened printer reports 60 lines by default. LINESPERPAGE(0)
+and CLOSE restore that value. MAXLOC(f) requires an open DIRECTFILE
+and counts records, whereas f.maxloc reports capacity.
+
+Explicit SYSIN or SYSOUT arguments, unbound file references and
+incompatible file classes raise `ZYQ077 SPECIFICATION` with status 8.
+A zero-length name fails during file construction. An all-blank name
+fails when FILENAME strips its trailing blanks. See the [IBM file
+probes](../tests/ibm/README.md#file-enquiries-and-printer-defaults).
+
 ## CPU time limits
 
 Declare `external assembly procedure settime;` in the outer program
@@ -81,10 +94,6 @@ no IBM RTS TIME budget against which to reject a longer request.
 - BITS estimates storage. The width enquiries describe IBM storage,
   regardless of VM size.
 - Binary GET/PUT require fixed records. CP037 and Latin-1 are supported.
-- Use LINECNT without arguments for SYSOUT. Job 560 reported
-  60 lines. Explicit SYSOUT arguments to LINECNT and FILENAME raised
-  ZYQ077 on IBM. The compiler accepts LINECNT(SYSOUT) and rejects
-  FILENAME(SYSOUT). MAXLOC(f) counts records, whereas f.maxloc is capacity.
 - COPYTEXT is a register-level helper for assembler callers. CODE,
   HEXDUMP and DEBUG depend on mainframe machine state or memory layouts.
 - EXTERNAL CLASS is a separate compilation facility. The corpus imports

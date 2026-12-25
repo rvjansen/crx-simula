@@ -1,0 +1,4 @@
+begin
+  external assembly integer procedure linecnt;
+  sysout.linesperpage(42); outint(linecnt,3); outimage
+end

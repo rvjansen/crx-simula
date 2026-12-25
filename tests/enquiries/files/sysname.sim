@@ -1,0 +1,4 @@
+begin
+  external assembly text procedure filename;
+  outtext(filename(sysout)); outimage
+end

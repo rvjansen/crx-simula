@@ -1,0 +1,4 @@
+begin ref(outfile) f;
+  f :- new outfile("");
+  outtext("created"); outimage
+end

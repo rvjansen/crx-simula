@@ -1,0 +1,5 @@
+begin
+  external assembly text procedure filename;
+  ref(infile) f;
+  outtext(filename(f)); outimage
+end

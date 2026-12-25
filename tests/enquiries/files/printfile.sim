@@ -1,0 +1,4 @@
+begin ref(printfile) f;
+  f :- new printfile("");
+  outtext("created"); outimage
+end

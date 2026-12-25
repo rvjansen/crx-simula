@@ -1,0 +1,5 @@
+begin
+  external assembly integer procedure linecnt;
+  ref(printfile) p;
+  outint(linecnt(p),5); outimage
+end

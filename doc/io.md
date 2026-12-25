@@ -138,7 +138,8 @@ closed. OPEN starts at page 1, line 1. OUTIMAGE advances LINE by the
 spacing, so LINE can exceed the page length. In that case the next
 OUTIMAGE starts a new page before printing.
 
-Named printers default to 66 lines per page and SYSOUT to 60.
+Named printers and SYSOUT default to 60 lines per page, matching the
+Release 12 LINECNT setting in IBM jobs 574 and 575.
 LINESPERPAGE(0) restores the default. SPACING accepts zero through
 the current page length. Zero overprints the current line. Both settings
 can be supplied before OPEN. CLOSE prints the pending image if POS differs

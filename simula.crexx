@@ -895,20 +895,20 @@ libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused i
   else if wordpos(fn,'FILENAME LINECNT MAXLOC') > 0 then do
     call usefiles
     obj = 'g52'
-    ft = 5
     if tok = '(' then do
       call scan
       if tok = 'SYSIN' | tok = 'SYSOUT' then do
-        if tok = 'SYSIN' then ft = 1
+        /* Release 12 rejects explicit system files at execution. */
         call scan
-        if fn = 'FILENAME' | ft <> 5 then call fail 'Expected a named file object'
+        call emit 'call filespec()'
       end
       else do
         filearg = expression(1)
         call checktype filearg,'R'
         ft = filetype(refclass(filearg))
-        if ft = 0 then call fail 'Expected a file reference'
         obj = reg(filearg)
+        if ft = 0 | (fn = 'LINECNT' & ft <> 5) | (fn = 'MAXLOC' & ft <> 6) then call emit 'call filespec()'
+        else call requirefilevalue obj
       end
       call need ')'
     end
@@ -918,15 +918,17 @@ libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused i
       call textframe result
       size = fresh('I')
       call emit 'strlen' reg(size) || ',' || r
-      return striptext(r,size)
+      stripped = striptext(r,size)
+      call requirefilevalue reg(size)
+      return stripped
     end
     if fn = 'LINECNT' then do
-      if ft <> 5 then call fail 'Expected PRINTFILE'
       call emit 'attrgeti' r || ',' || obj || ',g57'
     end
     else do
-      if ft <> 6 then call fail 'Expected DIRECTFILE'
-      h = filehandle(obj,0)
+      h = reg(fresh('I'))
+      call emit 'attrgeti' h || ',' || obj || ',g41'
+      call requirefilevalue h
       call emit 'attrgeti' r || ',' || obj || ',g69'
     end
   end
@@ -970,6 +972,14 @@ libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused i
   else call emit 'call' r || ',' || lower(fn) || '()'
   if left(result,1) = 'S' then call textframe result
   return result
+
+requirefilevalue: procedure
+  arg value = .string
+  valid = fresh('L')
+  call emit 'brt' valid || ',' || value
+  call emit 'call filespec()'
+  call emit valid || ':'
+  return
 
 /* File images contain host characters. On CP037 files undo conversion
    for raw fields on input, and compensate for it before OUTIMAGE. */
@@ -3967,7 +3977,7 @@ newobject: procedure = .string expose tok system names gcclasses transfers
     call emit 'attrseti g61,g4,' || filetype(cls)
     if filetype(cls) = 5 then do
       call emit 'attrseti g54,g4,0'
-      call emit 'attrseti g57,g4,66'
+      call emit 'attrseti g57,g4,60'
     end
   end
   /* A function in the first actual can collect before later fields
@@ -3990,6 +4000,12 @@ newobject: procedure = .string expose tok system names gcclasses transfers
       call checktype value,left(field,1)
       if left(field,1) = 'R' then call qualify value,refclass(field)
       if left(field,1) = 'S' then do
+        if field = 'Sg40' then do
+          /* A zero-length name fails during NEW, before OPEN. */
+          namelen = reg(fresh('I'))
+          call emit 'strlen' namelen || ',' || reg(value)
+          call requirefilevalue namelen
+        end
         cell = reg(fresh('S'))
         call emit 'attrlink' cell || ',' || reg(field) || ',' || counter
         call emit 'copy' cell || ',' || reg(value)
@@ -6765,6 +6781,12 @@ bitsruntime: procedure expose gcclasses
   return
 
 libraryruntime: procedure expose timed libraryused
+  if wordpos('#FILES',libraryused) > 0 then do
+    say 'filespec() .locals=1'
+    say ' call finishout()'
+    say ' say "ZYQ077 SPECIFICATION"'
+    say ' exit 8'
+  end
   if wordpos('BITS',libraryused) > 0 then call bitsruntime
   if timed then do
     say 'checktimer() .locals=3'
@@ -7322,10 +7344,6 @@ filestatement: procedure expose tok
       configured = fresh('L')
       call emit 'copy' tmp || ',' || reg(setting)
       call emit 'brt' configured || ',' || tmp
-      named = reg(fresh('B'))
-      call emit 'ine' named || ',' || obj || ',g52'
-      call emit 'load' tmp || ',66'
-      call emit 'brt' configured || ',' || named
       call emit 'load' tmp || ',60'
       call emit configured || ':'
       call emit 'attrseti g57,' || obj || ',' || tmp
@@ -7346,7 +7364,7 @@ filestatement: procedure expose tok
     if ft = 5 then do
       call emit 'attrseti g54,' || obj || ',0'
       call emit 'attrseti g56,' || obj || ',1'
-      call emit 'attrseti g57,' || obj || ',66'
+      call emit 'attrseti g57,' || obj || ',60'
     end
     return
   end
@@ -7852,13 +7870,14 @@ binaryarrayruntime: procedure
   say 'bincheck() .locals=26'
   say ' call1 r1,binsize(),a1'
   say ' call1 r2,binsize(),a2'
-  say ' ichkrng r2,r1,r1'
+  say ' ine r7,r2,r1'
+  say ' brt bininvalid,r7'
   say ' load r3,28'
   say ' load r4,2'
   say ' substring r5,a1,r3,r4'
   say ' substring r6,a2,r3,r4'
   say ' seq r7,r5,r6'
-  say ' ichkrng r7,1,1'
+  say ' brf bininvalid,r7'
   say ' load r3,20'
   say ' load r4,4'
   say ' substring r5,a2,r3,r4'
@@ -7921,6 +7940,9 @@ binaryarrayruntime: procedure
   say ' attrlink r24,a3,r23'
   say ' setattrs r24,1'
   say ' ret r9'
+  say 'bininvalid:'
+  say ' call filespec()'
+  say ' ret'
   return
 
 decimalruntime: procedure

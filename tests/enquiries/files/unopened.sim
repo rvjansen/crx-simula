@@ -1,0 +1,6 @@
+begin
+  external assembly integer procedure linecnt;
+  ref(printfile) p;
+  p :- new printfile("PR");
+  outint(linecnt(p),5); outimage
+end

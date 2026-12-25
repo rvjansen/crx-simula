@@ -12,6 +12,22 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## File enquiries and printer defaults
+
+TK5R Release 12 jobs 574–576 ran the [file cases](../enquiries/files/manifest.txt)
+on 25 December 2026. All 18 compiled successfully. The manifest lists
+the case, guide section and expected execution status. Status 8 denotes
+ZYQ077. The local diagnostic omits the IBM system listing and line number.
+
+Job 574 covered explicit system files, unbound references, an unopened
+printer, a closed DIRECTFILE, the SYSOUT page length and a blank name.
+Job 575 measured the named printer across OPEN, LINESPERPAGE, CLOSE and
+reopening. It also checked invalid file arguments. Job 576 isolated the
+failure of a zero-length filename during construction.
+
+Run `make enquiries` for the local checks. Generate a combined deck with
+`sh tests/ibm/deck.sh "$JOBNAME" files >build/files.jcl`.
+
 ## BITS
 
 TK5R Release 12 jobs 572 and 573 ran [freebits](../enquiries/freebits.sim)

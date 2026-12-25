@@ -1,0 +1,4 @@
+begin ref(directfile) f;
+  f :- new directfile("");
+  outtext("created"); outimage
+end

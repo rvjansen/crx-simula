@@ -51,3 +51,23 @@ rxas "$work/today"
 actual=$(rxvm "$work/today")
 test "$actual" = "$before" || test "$actual" = "$(localday)"
 echo 'PASS IBM environmental and file enquiries'
+
+# Release 12 jobs 574-576. Invalid references must compile and fail in GO.
+while read -r key section expected; do
+    ./simc --mode ibm370 "tests/enquiries/files/$key.sim" "$work/files.rxas"
+    rxas "$work/files"
+    result=0
+    (cd "$work" && rxvm files.rxbin) >"$work/result" || result=$?
+    if [ "$result" != "$expected" ]; then
+        echo "$key returned $result, expected $expected" >&2
+        exit 1
+    fi
+    case "$key" in
+        pages) printf '%4d\n' 60 60 12 60 60 60 ;;
+        unopened) printf '%5d\n' 60 ;;
+        defaultlen) printf '%3d\n' 42 ;;
+        blankname) echo '[ZYQ077 SPECIFICATION' ;;
+        *) echo 'ZYQ077 SPECIFICATION' ;;
+    esac | diff -u - "$work/result"
+done <tests/enquiries/files/manifest.txt
+echo 'PASS IBM file enquiry results and ZYQ077 diagnostics'

@@ -1,0 +1,6 @@
+begin
+  external assembly text procedure filename;
+  ref(infile) f;
+  f :- new infile("");
+  outtext("["); outtext(filename(f)); outtext("]"); outimage
+end
