@@ -13,6 +13,12 @@ enquiry bounds '   5.397605E-79   5.397605E-79   7.237005E+75   7.237006E+75'
 enquiry filename '[  SAMPLE]'
 enquiry linecnt '   60'
 enquiry loc ' 20  2'
+enquiry settime 'expired'
+enquiry setexit 'started'
+enquiry setreset 'expired'
+enquiry setunwind 'unwound'
+enquiry setblock 'expired'
+enquiry setcompound 'expired'
 
 # Accept either side of midnight if compilation spans the day boundary.
 localday() {

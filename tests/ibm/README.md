@@ -12,6 +12,18 @@ Successful output comparisons retain internal spaces and case. Errors match
 by phase only. The report lists differences without failing the build.
 A failing local conformance check stops the comparison.
 
+## SETTIME
+
+TK5R Release 12 jobs 568 and 569 ran the six [timer cases](../enquiries/settime.txt)
+on 25 December 2026. All six GO steps returned 0000. Job 568 printed
+EXPIRED, STARTED and EXPIRED. Job 569 printed UNWOUND, EXPIRED and
+EXPIRED. These cases cover label transfer, termination, replacement,
+procedure unwinding and the distinction between declaration blocks
+and compound statements. Each loop has a finite upper bound.
+
+Run `make enquiries` for the local checks. Generate a combined deck
+with `sh tests/ibm/deck.sh "$JOBNAME" settime >build/settime.jcl`.
+
 ## Binary array records
 
 TK5R Release 12 jobs 563 and 564 ran on 25 December 2026. Both returned

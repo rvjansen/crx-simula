@@ -13,6 +13,9 @@ if [ "${2-}" = designators ]; then root=tests/ibm/designators; tag=DESIGN; fi
 if [ "${2-}" = lifetimes ]; then root=tests/ibm/lifetimes; tag=LIFE; fi
 if [ "${2-}" = runtime ]; then root=tests/ibm/runtime; tag=RUNTIME; fi
 if [ "${2-}" = dispatch ]; then root=tests/ibm/dispatch; tag=DISPATCH; fi
+if [ "${2-}" = settime ]; then root=tests/enquiries; tag=SETTIME; fi
+manifest=$root/manifest.txt
+if [ "$tag" = SETTIME ]; then manifest=$root/settime.txt; fi
 n=0
 while read -r key page rest; do
     n=$((n+1))
@@ -28,7 +31,7 @@ while read -r key page rest; do
     else
         echo '//GO.SYSIN DD DUMMY'
     fi
-done < $root/manifest.txt
+done < "$manifest"
 if [ "$tag" = PROBE ]; then
     cat <<'EOF'
 //RAWCASE  EXEC PGM=IEBGENER

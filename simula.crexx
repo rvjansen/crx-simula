@@ -50,7 +50,7 @@ usage: procedure
 say 'usage: simc [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int
   syscards = cardsarg
   ibmlabels = labelarg
@@ -101,8 +101,15 @@ compile: procedure expose gcobjects looplimit localroots pollreg syscards canesc
      the requested transfer. g20 propagates suspension up the VM stack. */
   if unit | pos('EXTERNAL',upper(src)) > 0 then call prepareunits
   sourcecase = upper(src)
+  timerdepth = 0
+  timed = (unit = 0) & pos('SETTIME',sourcecase) > 0
+  if timed then do
+    /* Armed flag, deadline in hundredths of ticks, main label index. */
+    globals = 117
+    call emit 'load g114,0'
+  end
   canescape = 0
-  transfers = unit | wordpos('TRANSFERS',objectoptions) > 0 | pos('GO',sourcecase) > 0 | pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
+  transfers = timed | unit | wordpos('TRANSFERS',objectoptions) > 0 | pos('GO',sourcecase) > 0 | pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
   if transfers then do
     call emit 'load g73,0'
     call emit 'load g75,0'
@@ -791,8 +798,8 @@ librarydecl: procedure = .string expose names slots tok
   arg localnames = .string
   entries = 'CLOCK TIMER CPUTIME TIMEOFDAY PARM GETID MAXINT MAXSHORT ERROR SETCC MIN MAX'
   entries = entries 'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH'
-  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT GET PUT'
-  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVVVV'
+  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT GET PUT SETTIME'
+  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVVVVV'
   implicit = tok = '%'
   t = 'V'
   call scan
@@ -1341,10 +1348,37 @@ freeitem: procedure expose inputused
   if realtype(t) then roundeditem = realresult(item)
   return
 
+/* NCC section 4. Only the outer program block can arm a CPU timer. */
+settimer: procedure expose tok current timerdepth timed
+  call need '('
+  duration = expression(1)
+  call checktype duration,'I'
+  target = ''
+  if tok = ',' then do
+    call scan
+    target = bindjump('NJ')
+  end
+  call need ')'
+  if current <> '' | timerdepth <> 1 | timed = 0 then return
+  ticks = reg(fresh('I'))
+  call emit 'xtime' ticks || ',"C"'
+  call emit 'imult' ticks || ',' || ticks || ',' || reg(duration)
+  call emit 'xtime g115,"T"'
+  call emit 'imult g115,g115,100'
+  call emit 'iadd g115,g115,' || ticks
+  if target = '' then call emit 'load g116,0'
+  else call emit 'attrgeti g116,2,' || reg(target)
+  call emit 'load g114,1'
+  return
+
 librarystmt: procedure expose tok
   fn = tok
   entry = lookup()
   if entry <> 'XV' then call fail 'Expected external procedure without result'
+  if fn = 'SETTIME' then do
+    call settimer
+    return
+  end
   if fn = 'GET' | fn = 'PUT' then do
     call binaryio (fn = 'PUT')
     return
@@ -1388,8 +1422,9 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
+block: procedure expose timed timerdepth localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
   arg mainblock = .int
+  declaredblock = mainblock
   savedroots = localroots
   imports = ''
   p = .int
@@ -1406,6 +1441,7 @@ block: procedure expose localroots names slots tok kind idx ln tokenstart unit e
   types = 'INTEGER REAL BOOLEAN TEXT CHARACTER'
   typ = ''
   do while kind = 'OBJ' | tok = 'EXTERNAL' | tok = '%' | wordpos(tok,types) > 0 | tok = 'SHORT' | tok = 'LONG' | tok = 'PROCEDURE' | tok = 'CLASS' | tok = 'REF' | tok = 'SWITCH' | isclass(tok)
+    declaredblock = 1
     if kind = 'OBJ' then do
       objkey = word(tok,1)
       if wordpos(objkey,localnames) > 0 then call fail 'Duplicate declaration'
@@ -1665,6 +1701,7 @@ block: procedure expose localroots names slots tok kind idx ln tokenstart unit e
       else call fail 'Expected external class or procedure' exported
     end
   end
+  if declaredblock then timerdepth = timerdepth+1
   priorlabels = words(slots)
   call blocklabels
   here = subword(slots,1,words(slots)-priorlabels)
@@ -1678,6 +1715,8 @@ block: procedure expose localroots names slots tok kind idx ln tokenstart unit e
     if tok <> ';' then call statement
     if tok <> 'END' then call need ';'
   end
+  if mainblock & timed then call timerpoll
+  if declaredblock then timerdepth = timerdepth-1
   do jlabel = 1 to words(here)
     call emit 'attrseti' reg(word(here,jlabel)) || ',4,0'
   end
@@ -1928,7 +1967,16 @@ expression: procedure = .string expose tok kind backend
 gcpoint: procedure = .boolean expose current pollreg withinmethod
   return (current = '' & withinmethod = 0) | (withinmethod & pollreg <> '')
 
-statement: procedure expose states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
+timerpoll: procedure
+  skip = fresh('L')
+  call emit 'brf' skip || ',g114'
+  call emit 'call checktimer()'
+  call checktransfer
+  call emit skip || ':'
+  return
+
+statement: procedure expose timed states safepoints withinmethod localroots pollreg system context tok current retval kind names slots defined idx ln transfers
+  if timed then call timerpoll
   /* At statement boundaries any connected receivers are in localroots. */
   mainpoint = current = ''
   /* A scheduled process can sweep its own live frame at a statement
@@ -6565,7 +6613,24 @@ fieldarray: procedure = .string
   if left(arr,1) = 'R' then arr = arr || ':' || refclass(field)
   return 'A' || arr
 
-libraryruntime: procedure expose libraryused
+libraryruntime: procedure expose timed libraryused
+  if timed then do
+    say 'checktimer() .locals=3'
+    say ' xtime r1,"T"'
+    say ' imult r1,r1,100'
+    say ' ilt r2,r1,g115'
+    say ' brt timerreturn,r2'
+    say ' load g114,0'
+    say ' brt timerjump,g116'
+    say ' call finishout()'
+    say ' exit 0'
+    say 'timerjump:'
+    say ' copy g73,g116'
+    say ' copy g74,g76'
+    say ' load g102,0'
+    say 'timerreturn:'
+    say ' ret'
+  end
   if wordpos('#BINARRAY',libraryused) > 0 then call binaryarrayruntime
   if wordpos('#HFP',libraryused) > 0 then call binaryrealruntime
   if wordpos('#BINARY',libraryused) > 0 then do

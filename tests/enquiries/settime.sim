@@ -1,0 +1,8 @@
+begin
+  external assembly procedure settime;
+  integer i;
+  settime(1,expired);
+  for i:=1 step 1 until 1000000 do begin end;
+  outtext("late"); outimage;
+expired: outtext("expired"); outimage
+end

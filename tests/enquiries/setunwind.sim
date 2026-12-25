@@ -1,0 +1,11 @@
+begin
+  external assembly procedure settime;
+  procedure work;
+  begin integer i;
+    for i:=1 step 1 until 1000000 do begin end;
+    outtext("late"); outimage
+  end;
+  settime(1,expired); work;
+  outtext("returned"); outimage;
+expired: outtext("unwound"); outimage
+end

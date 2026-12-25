@@ -29,6 +29,7 @@ assembler object or copy library is required.
 | 1, 5 | CLOCK, TIMEOFDAY | Local time since midnight in hundredths, or text in `hh:mm:ss.cc` format |
 | 2 | CPUTIME | VM clock ticks since program entry, scaled to hundredths of a second using the host clock frequency |
 | 3 | DATE | Local calendar date formatted as `25 DEC 2026` |
+| 4 | SETTIME | Schedule a one-shot CPU timer in hundredths of a second. Expiry transfers to the optional label or terminates with status zero |
 | 6 | TIMER | First call returns zero. Subsequent calls count 38,400 units per second using UTC time of day, with one midnight rollover |
 | 8 | MAXSHORT, MAXINT | IBM limits of 32,767 and 2,147,483,647 |
 | 8 | BITSININ, BITSINRE, BITSINSI, BITSINLR, BITSINRF, BITSINCH | IBM widths of 32, 32, 16, 64, 32 and 8 bits |
@@ -57,9 +58,24 @@ For the guide's PARM example, run a compiled program with
 a field. Further calls yield NOTEXT. Supply only the user parameters.
 The runtime does not parse JCL or SIMULA runtime control options.
 
+## CPU time limits
+
+Declare `external assembly procedure settime;` in the outer program
+block. For example, `settime(100,expired)` schedules a transfer to
+`expired` after one second of CPU time. A subsequent outer-block call
+replaces the pending timer. A compound statement without declarations
+stays at the enclosing block level. Calls in procedures or nested
+declaration blocks leave the existing timer alone.
+
+The compiler checks the host CPU clock at statement boundaries in the
+compilation containing SETTIME. Expiry can unwind an active procedure.
+Blocking operations, long expressions and separately compiled routines
+can delay delivery until the next check. The host implementation has
+no IBM RTS TIME budget against which to reject a longer request.
+
 ## Remaining dependencies
 
-- SETTIME requires timed execution services. TIMER cannot measure full
+- TIMER cannot measure full
   days. CPUTIME inherits the host C library's clock semantics.
 - BITS would need a free-storage model and a forced collection. The
   implemented width enquiries describe IBM storage, regardless of VM size.

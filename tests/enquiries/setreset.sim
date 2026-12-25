@@ -1,0 +1,9 @@
+begin
+  external assembly procedure settime;
+  integer i;
+  procedure nested; settime(1);
+  settime(100,wrong); settime(1,expired); nested;
+  for i:=1 step 1 until 1000000 do begin end;
+wrong: outtext("wrong"); outimage;
+expired: outtext("expired"); outimage
+end
