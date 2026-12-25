@@ -1,0 +1,18 @@
+begin
+  external assembly procedure get,put;
+  ref(directfile) d; ref(infile) f; ref(outfile) g;
+  integer i; short integer j; character c; boolean b; text t;
+  i := -254; j := -2; c := 'A'; b := true; t :- copy("Hi");
+  g :- new outfile("packed"); g.setaccess("fixed"); g.open(blanks(12));
+  g.outchar('X'); put(g,i,j,c,b,t); put(g,j,i); g.outimage; g.close;
+  i := 0; j := 0; c := '?'; b := false; t := "xx";
+  f :- new infile("packed"); f.setaccess("fixed"); f.open(blanks(12));
+  f.inimage; f.setpos(2); get(f,i,j,c,b,t);
+  outint(i,4); outint(j,3); outchar(c); if b then outtext(t); outimage;
+  i := 0; j := 0; get(f,j,i); outint(i,4); outint(j,3);
+  outint(f.pos,2); outimage; f.close;
+  d :- new directfile("raw"); d.setaccess("fixed"); d.open(blanks(4));
+  i := 256; put(d,i); i := -1; put(d,i); d.outimage;
+  d.locate(1); d.inimage; get(d,i); outint(i,3);
+  get(d,i); outint(i,3); outimage; d.close
+end

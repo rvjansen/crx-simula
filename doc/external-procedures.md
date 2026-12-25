@@ -36,6 +36,7 @@ assembler object or copy library is required.
 | 9 | ERROR | Declared library call prints ZYQ104 and a 16-character message, then exits with code 8. The default message is FORCED ERROR |
 | 10–12 | FILENAME, LINECNT, MAXLOC | Named file's trailing-blank-stripped name, print page length or record count of an open DIRECTFILE |
 | 13 | PARM | Reads successive fields from the user portion of an EXEC parameter string supplied via `SIMULA_PARM` |
+| 14 | GET, PUT | Transfer up to 17 simple integer, short integer, Boolean, character or text variables in a fixed record. See [binary transfers](io.md#binary-transfers) |
 | 16 | GETID | Reads a letter followed by letters or digits from a text cursor, SYSIN, INFILE or DIRECTFILE. Skips leading blanks, leaves the delimiter unread and returns NOTEXT on failure |
 | 17 | MIN, MAX | One to 18 numeric arguments. An explicit declaration selects the result type. With no explicit type the result is real if any argument is real |
 | 18 | READINTO | Reads numeric and character variables or arrays from SYSIN. An open INFILE or DIRECTFILE selects the source for subsequent arguments |
@@ -62,8 +63,8 @@ The runtime does not parse JCL or SIMULA runtime control options.
   days. CPUTIME inherits the host C library's clock semantics.
 - BITS would need a free-storage model and a forced collection. The
   implemented width enquiries describe IBM storage, regardless of VM size.
-- Binary GET/PUT
-  remain open. Use LINECNT without arguments for SYSOUT. Job 560 reported
+- Binary GET/PUT still lack REAL, LONG REAL and array transfers.
+- Use LINECNT without arguments for SYSOUT. Job 560 reported
   60 lines. Explicit SYSOUT arguments to LINECNT and FILENAME raised
   ZYQ077 on IBM. The compiler accepts LINECNT(SYSOUT) and rejects
   FILENAME(SYSOUT). MAXLOC(f) counts records, whereas f.maxloc is capacity.

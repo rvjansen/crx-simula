@@ -791,8 +791,8 @@ librarydecl: procedure = .string expose names slots tok
   arg localnames = .string
   entries = 'CLOCK TIMER CPUTIME TIMEOFDAY PARM GETID MAXINT MAXSHORT ERROR SETCC MIN MAX'
   entries = entries 'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH'
-  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT'
-  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVV'
+  entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT GET PUT'
+  results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVVVV'
   implicit = tok = '%'
   t = 'V'
   call scan
@@ -949,8 +949,115 @@ libraryvalue: procedure = .string expose tok libraryused inputused
   if left(result,1) = 'S' then call textframe result
   return result
 
-/* NCC S.56.0 sections 18 and 19. File arguments redirect subsequent
-   items in this call only. A bare array denotes every element. */
+/* NCC section 14. Determine the size before advancing either image.
+   Fixed unconverted records preserve all 256 octet values. */
+binaryio: procedure expose names slots tok kind libraryused
+  arg writing = .boolean
+  call need '('
+  if kind <> 'ID' then call fail 'Expected file variable'
+  file = lookup()
+  call checktype file,'R'
+  ft = filetype(refclass(file))
+  if ft <> 6 & ft <> 1+writing then call fail 'Wrong binary file direction'
+  obj = reg(file)
+  call emit 'ichkrng' obj || ',1,g4'
+  h = filehandle(obj,0)
+  if wordpos('#BINARY',libraryused) = 0 then libraryused = libraryused '#BINARY'
+  tmp = reg(fresh('I'))
+  total = reg(fresh('I'))
+  cur = reg(fresh('I'))
+  image = reg(fresh('S'))
+  call emit 'attrgeti' tmp || ',' || obj || ',g58'
+  call emit 'ichkrng' tmp || ',1,1'
+  call emit 'attrgeti' tmp || ',' || obj || ',g66'
+  call emit 'ichkrng' tmp || ',0,0'
+  call emit 'load' total || ',0'
+  items = ''
+  sizes = ''
+  item = .string
+  width = .string
+  t = .string
+  do forever
+    call need ','
+    if words(items) >= 17 then call fail 'At most 17 binary data arguments'
+    if kind <> 'ID' then call fail 'Expected binary variable'
+    item = lookup()
+    t = left(item,1)
+    if pos(t,'IBCS') = 0 | (tok <> ',' & tok <> ')') then call fail 'Unsupported binary variable'
+    width = reg(fresh('I'))
+    if t = 'S' then do
+      call textrefresh item
+      call emit 'strlen' width || ',' || reg(item)
+    end
+    else do
+      n = 1
+      if t = 'I' then do
+        n = 4
+        m = wordpos('#width' || item,names)
+        if m > 0 then if word(slots,m) = 'SHORT' then n = 2
+      end
+      call emit 'load' width || ',' || n
+    end
+    call emit 'iadd' total || ',' || total || ',' || width
+    items = items item
+    sizes = sizes width
+    if tok = ')' then leave
+  end
+  call scan
+  call emit 'attrgeti' tmp || ',' || obj || ',g53'
+  call emit 'ichkrng' total || ',0,' || tmp
+  call emit 'attrgeti' cur || ',' || obj || ',g45'
+  call emit 'isub' tmp || ',' || tmp || ',' || cur
+  call emit 'ilte' tmp || ',' || total || ',' || tmp
+  fits = fresh('L')
+  call emit 'brt' fits || ',' || tmp
+  if writing then call fileoutput obj,'OUTIMAGE'
+  else if ft = 6 then call emit 'call1' tmp || ',directget(),' || obj
+  else call emit 'call1' tmp || ',fileread(),' || obj
+  call emit 'load' cur || ',0'
+  call emit fits || ':'
+  if writing then call emit 'load' image || ',""'
+  else do
+    call emit 'attrgeti' tmp || ',' || obj || ',g62'
+    call emit 'ichkrng' tmp || ',0,0'
+    call emit 'attrgets' image || ',' || obj || ',g44'
+    call emit 'strlen' tmp || ',' || image
+    call emit 'isub' tmp || ',' || tmp || ',' || cur
+    call emit 'ichkrng' total || ',0,' || tmp
+  end
+  part = fresh('S')
+  do i = 1 to words(items)
+    item = word(items,i)
+    width = word(sizes,i)
+    t = left(item,1)
+    r = reg(item)
+    if writing then do
+      if t = 'S' then call emit 'append' image || ',' || r
+      else if t = 'C' then do
+        call emit 'load' tmp || ',0'
+        call emit 'strchar' tmp || ',' || r || ',' || tmp
+        call emit 'ichkrng' tmp || ',0,255'
+        call emit 'append' image || ',' || r
+      end
+      else do
+        call emit 'call2' reg(part) || ',packint(),' || r || ',' || width
+        call emit 'append' image || ',' || reg(part)
+      end
+    end
+    else do
+      call emit 'substring' reg(part) || ',' || image || ',' || cur || ',' || width
+      if t = 'S' then call textassign item,part
+      else if t = 'C' then call emit 'copy' r || ',' || reg(part)
+      else call emit 'call2' r || ',unpackint(),' || reg(part) || ',' || width
+      call emit 'iadd' cur || ',' || cur || ',' || width
+    end
+  end
+  if writing then call emit 'call2' tmp || ',putimage(),' || obj || ',' || image
+  else call emit 'attrseti g45,' || obj || ',' || cur
+  return
+
+/* NCC sections 18 and 19. File arguments redirect subsequent items
+   in this call only. A bare array denotes every element. */
 freeio: procedure expose names slots tok kind idx ln tokenstart libraryused
   arg writing = .boolean
   obj = ''
@@ -1145,6 +1252,10 @@ librarystmt: procedure expose tok
   fn = tok
   entry = lookup()
   if entry <> 'XV' then call fail 'Expected external procedure without result'
+  if fn = 'GET' | fn = 'PUT' then do
+    call binaryio (fn = 'PUT')
+    return
+  end
   if fn = 'READINTO' | fn = 'WRITEOUT' then do
     call freeio (fn = 'WRITEOUT')
     return
@@ -6334,6 +6445,42 @@ fieldarray: procedure = .string
   return 'A' || arr
 
 libraryruntime: procedure expose libraryused
+  if wordpos('#BINARY',libraryused) > 0 then do
+    say 'packint() .locals=8'
+    say ' iand r1,a1,4294967295'
+    say ' copy r2,a2'
+    say ' load r3,""'
+    say 'packnext:'
+    say ' imod r4,r1,256'
+    say ' load r5,""'
+    say ' appendchar r5,r4'
+    say ' concat r3,r5,r3'
+    say ' idiv r1,r1,256'
+    say ' isub r2,r2,1'
+    say ' brt packnext,r2'
+    say ' ret r3'
+    say 'unpackint() .locals=8'
+    say ' load r1,0'
+    say ' strchar r2,a1,r1'
+    say ' ieq r3,a2,1'
+    say ' brf unpacksgn,r3'
+    say ' ine r2,r2,0'
+    say ' ret r2'
+    say 'unpacksgn:'
+    say ' ilt r3,r2,128'
+    say ' brt unpacknext,r3'
+    say ' isub r2,r2,256'
+    say 'unpacknext:'
+    say ' iadd r1,r1,1'
+    say ' strchar r3,a1,r1'
+    say ' imult r2,r2,256'
+    say ' iadd r2,r2,r3'
+    say ' ilt r4,r1,a2'
+    say ' iadd r5,r1,1'
+    say ' ilt r4,r5,a2'
+    say ' brt unpacknext,r4'
+    say ' ret r2'
+  end
   /* Decode a first-subscript-fast ordinal into the VM's row-major slot. */
   if wordpos('#FREEARRAY',libraryused) > 0 then do
     say 'freeoffset() .locals=10'
@@ -8115,12 +8262,12 @@ ioruntime: procedure expose libraryused
   say ' brt access037,r3'
   say ' seq r3,r1,"ASCII"'
   say ' brt accessascii,r3'
-  say ' igte r3,r4,6'
-  say ' brt badaccess,r3'
   say ' seq r3,r1,"RECFM=F"'
   say ' brt accessfixed,r3'
   say ' seq r3,r1,"FIXED"'
   say ' brt accessfixed,r3'
+  say ' igte r3,r4,6'
+  say ' brt badaccess,r3'
   say ' seq r3,r1,"RECFM=V"'
   say ' brt accessvar,r3'
   say ' seq r3,r1,"VARIABLE"'

@@ -43,3 +43,5 @@ bad-spacing 8 native
 printer-asa 0 native out/printer
 freeio 0 ibm370 in/data out/result out/records
 freeio 0 native in/data out/result out/records
+binary 0 native out/packed out/raw
+binary 0 ibm370 out/packed out/raw

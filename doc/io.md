@@ -192,6 +192,23 @@ Abnormal termination can lose changes since the last successful save.
 The limit is 16,777,216 characters or bytes. This approach targets small
 data sets. It does not reproduce BDAM allocation or space reclamation.
 
+## Binary transfers
+
+Declare `external assembly procedure get, put;` and select
+`setaccess("FIXED")` before opening the file. Leave CP037 conversion off.
+Use GET with an INFILE, PUT with an OUTFILE, or both with a DIRECTFILE.
+Call INIMAGE before the first GET and OUTIMAGE after the last PUT.
+Each call starts at the current position. If the group of variables
+doesn't fit in the remaining space, the entire group starts in the
+next record. A group larger than the image raises a range error.
+
+INTEGER and SHORT INTEGER occupy four and two bytes respectively,
+most significant byte first. Boolean values use one byte (0 or 1).
+Characters use one Latin-1 byte. TEXT transfers the current frame
+length, so allocate the receiving text before GET. These encodings
+have been checked against [local byte fixtures](../tests/cases/binary.sim).
+Interchange with IBM datasets remains unverified.
+
 ## IBM record options
 
 Call SETACCESS before OPEN, once per option. It returns false for an

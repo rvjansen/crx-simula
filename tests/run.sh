@@ -167,3 +167,6 @@ check tests/lamprecht.sim 'TTTFFFTT
 -23  75.0,
 OK  5.03'
 sh tests/modules/run.sh
+reject 'begin external assembly procedure put; ref(outfile) g; put(g,42) end' 'Expected binary variable'
+reject 'begin external assembly procedure get; ref(outfile) g; integer i; get(g,i) end' 'Wrong binary file direction'
+reject 'begin external assembly procedure get; ref(infile) f; integer i=2; get(f,i) end' 'Unsupported binary variable'
