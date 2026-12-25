@@ -101,6 +101,11 @@ x64 runtime on Windows.
 
 ### Choose the output
 
+Run `simc` without arguments for a usage summary. Use `simc -help` or
+`simc --help` for all options and defaults. Every option accepts one
+or two leading hyphens. Put options before the input filename and use
+`--` before a filename that starts with a hyphen.
+
 | Driver option | Default output for `hello.sim` |
 | --- | --- |
 | `--rxas` or no output option | `hello.rxas` assembly |
