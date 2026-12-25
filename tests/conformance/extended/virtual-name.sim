@@ -1,0 +1,20 @@
+begin
+  procedure run(x); name x; integer x;
+  begin
+    class base;
+    virtual: procedure change is procedure change;;
+    begin
+      procedure apply; change;
+      detach; apply; detach; apply
+    end;
+    base class child;
+    begin
+      procedure change; x := x+1;
+    end;
+    ref(base) b;
+    b :- new child;
+    call(b); x := 2*x; call(b)
+  end;
+  integer i;
+  i := 3; run(i); outint(i,1); outimage
+end

@@ -9,7 +9,7 @@ and removes a private work directory. Install GNU coreutils for
 | Target | Coverage |
 | --- | --- |
 | `make test` | Compiler smoke tests and diagnostics |
-| `make conformance` | 52 checks linked to Common Base Language topics |
+| `make conformance` | 61 checks linked to Common Base Language topics |
 | `make differential` | Offline comparison with IBM Release 12 listings, including reported differences |
 | `make enquiries` | Date, numeric limits, storage widths and file enquiries |
 | `make storage` | [Storage cases](storage.txt) for objects, TEXT, procedure activations, connected blocks and suspended processes |

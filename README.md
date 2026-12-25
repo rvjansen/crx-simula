@@ -172,7 +172,7 @@ offline. It runs nine comparison groups and the two pet store simulations.
 | [Two-counter pet store](examples/petrush.sim) | All 43 lines match [job 539](tests/ibm/petrush.txt) in all three arithmetic modes. |
 
 `make test` includes both simulations, 16 IBM numeric output checks
-(`make ibmformat`) and 52 [Common Base Language checks](tests/conformance/README.md)
+(`make ibmformat`) and 61 [Common Base Language checks](tests/conformance/README.md)
 (`make conformance`). The language checks use the specification as their
 reference and share some programs with the IBM comparisons. Each checks
 output, a compile-time rejection or a runtime error. Run `make ibmprobes`

@@ -163,10 +163,11 @@ conformance: procedure expose work nl label
   diagnostic = .string
   manifest = root || 'manifest.txt'
   total = 0
-  do pass = 1 to 4
+  do pass = 1 to 5
    if pass > 1 then do
      if suite = 'differential' then leave
-     root = 'tests/ibm/' || word('control designators lifetimes',pass-1) || '/'
+     if pass = 5 then root = "tests/conformance/extended/"
+     else root = 'tests/ibm/' || word('control designators lifetimes',pass-1) || '/'
      manifest = root || 'manifest.txt'
    end
    do while lines(manifest) > 0

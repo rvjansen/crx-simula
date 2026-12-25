@@ -1,0 +1,18 @@
+begin
+  procedure run(n); integer n;
+  begin
+    class leaf;
+    begin
+      procedure escape(i); integer i;
+      if i=0 then goto done else escape(i-1);
+      detach; escape(3); outtext("bad")
+    end;
+    ref(leaf) a;
+    class parent; begin detach; call(a); outtext("bad") end;
+    ref(parent) b;
+    a :- new leaf; b :- new parent;
+    call(b); outtext("bad");
+    done: outint(n,1)
+  end;
+  run(1); run(2); outimage
+end
