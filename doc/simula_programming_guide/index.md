@@ -40,6 +40,8 @@ Entries refer to the operating procedure or example in this volume. For language
 | Libraries, replacing a procedure | [Relinking](libraries.md#replace-a-procedure) |
 | Library deployment | [Installation failures](integration.md#diagnose-an-installation-failure) |
 | Library replacement | [Build order](members.md#replace-a-member-safely) |
+| Make targets | [Building and testing](building.md) |
+| macOS distribution | [Signing and notarization](building.md#prepare-a-macos-distribution) |
 | Native executables | [Product selection](running.md#keep-the-right-product) |
 | Options | [Selection by step](options.md#decide-when-a-selection-takes-effect) |
 | Orders, pricing | [Procedure](orders.md) and [virtual operation](objects.md) |

@@ -62,7 +62,7 @@ The first command lists options. The next command compiles, assembles and runs t
 
 ## Add native linking
 
-To produce a standalone executable, download the matching forge artifact from the same run. For example, pair the Linux ARM64 package with `crx-simula-forge-linux-arm64`. Extract it so that `forge` and `bin` are neighbours. Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
+To produce a standalone executable, download the matching forge artifact from the same run. For Linux ARM64 use `crx-simula-forge-linux-arm64`. Extract it so that `forge` and `bin` are neighbours. Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
 
 ## Build from source
 
@@ -75,7 +75,7 @@ make
 ./simc --run examples/hello.sim
 ```
 
-On Windows run these commands in Git Bash with the x64 Visual Studio tools configured and use `./simc.exe`. Keep the SDK on PATH when using a locally built driver. The [build notes](../../README.md#build-the-native-compiler-from-source) describe how to set SDK_BIN for a separate library directory.
+On Windows run these commands in Git Bash with the x64 Visual Studio tools configured and use `./simc.exe`. Keep the SDK on PATH when using a locally built driver. The [build notes](../../README.md#build-the-native-compiler-from-source) describe how to set SDK_BIN for a separate library directory. See [Appendix C](building.md) for Make targets, testing and distribution.
 
 ---
 

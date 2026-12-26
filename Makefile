@@ -146,3 +146,45 @@ publish publish-preview:
 .PHONY: publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-x64-preview
 publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-x64-preview:
 	bash .github/scripts/publish-linux.sh $@
+
+.PHONY: help
+help:
+	@printf '%s\n' \
+	  'Usage: make [target ...] [VARIABLE=value ...]' \
+	  '' \
+	  'Build' \
+	  '  all (default)          Build simc using the Git version or VERSION=x.y.z' \
+	  '  build/NAME.rxas        Compile examples/NAME.sim to assembly' \
+	  '  build/NAME.rxbin       Assemble the example for rxvm' \
+	  '  clean                  Remove generated files, keeping SDKs and packages' \
+	  '' \
+	  'Verification' \
+	  '  test                   Run the standard regression suite' \
+	  '  verify                 Run extended checks and compare baselines (-j5 optional)' \
+	  '  conformance enquiries  Language rules and environmental enquiries' \
+	  '  differential ibmprobes Recorded IBM comparisons and extra probes' \
+	  '  ibmformat petstore petrush storage control designators lifetimes' \
+	  '  runtime dispatch printers sequential direct   Individual regression suites' \
+	  '  cases compat           Compatibility cases and default report' \
+	  '  cim-corpus cim-compat  Cim corpus and focused tests' \
+	  '  hashkeys seven         Separate compilation and book examples' \
+	  '  precision hercules     Arithmetic measurements and emulator comparison' \
+	  '  appendix               IBM guide index builder (INDEX_DECK=file.jcl)' \
+	  '  jesimport petimport rushimport   Import a JES listing with PDF=file.pdf' \
+	  '' \
+	  'macOS packages in build/dist (use VERSION=x.y.z before tagging)' \
+	  '  sign                   Build and sign for the host' \
+	  '  notarize               Submit existing signed archives to Apple' \
+	  '  release                Build, sign and notarize' \
+	  '  Append -intel or -universal to any of these three targets.' \
+	  '' \
+	  'GitHub releases (VERSION=x.y.z required)' \
+	  '  publish-preview        Check notarized macOS packages locally' \
+	  '  publish                Push tag if needed and create a GitHub draft' \
+	  '  publish-linux-x64      Attach tagged Linux x64 packages to a release' \
+	  '  publish-linux-arm64    Attach tagged Linux ARM64 packages to a release' \
+	  '  Append -preview to a Linux target to download and check without uploading.' \
+	  '' \
+	  'Settings: CC SDK_BIN SIGN_IDENTITY NOTARY_PROFILE' \
+	  '          RELEASE_ARCH=universal (default), arm64 or x86_64' \
+	  'Programming Guide, Appendix C: doc/simula_programming_guide/building.md'
