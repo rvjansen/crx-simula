@@ -2,7 +2,7 @@
 
 *Simula 67 Language Reference* · [Contents](README.md) · [Index](index.md)
 
-This volume describes Simula 67 as accepted by **crx-simula**. It is intended for programmers maintaining existing source, authors of new class libraries and people comparing results with an IBM System/360 or System/370 installation. The compiler identifies itself as `simc`. The implementation target is IBM Simula 67 Release 12.
+This volume describes Simula 67 as accepted by crx-simula **simc**. It is intended for programmers maintaining existing source, authors of new class libraries and people comparing results with an IBM System/360 or System/370 installation. The compiler is called `simc` (simc.exe on the windows operating system). The implementation target is IBM Simula 67 Release 12.
 
 For downloads, installation and a test run, see [Chapter 0, Installing crx-Simula 67](../simula_programming_guide/installation.md), in the Programming Guide. Consult the [Programming Guide](../simula_programming_guide/README.md) for a first program, operating procedures and worked problems. This volume answers questions such as which declaration an identifier denotes, when an actual parameter is evaluated and what a file operation changes.
 
