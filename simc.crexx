@@ -314,15 +314,15 @@ problem: procedure = .int
 help: procedure = .int
 arg status = .int, detailed = 0
 nocolor = 0
-rvers='1.00'
+rvers='dev'
 parse version platform bitness . rbuild
 
 esc = '1b'x
 if nocolor then do
-  say 'Simula 67 crexx cross-platform compiler driver' rvers '('platform bitness rbuild')'
+  say 'Simula 67 cross-platform compiler driver' rvers '('platform bitness rbuild')'
 end
 else do
-  say esc'[33mSimula 67 crexx cross-platform compiler driver' esc'[34m'rvers esc'[0m('platform bitness rbuild')'
+  say esc'[33mSimula 67 cross-platform compiler driver' esc'[34m'rvers esc'[0m('platform bitness rbuild')'
 end
 
 

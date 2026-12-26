@@ -7,7 +7,8 @@ mkdir -p build/dist
 work=$(mktemp -d "$PWD/build/package.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/package/bin" "$work/addon/forge"
-cp .github/scripts/native.crexx simc.crexx simula.crexx examples/recursive.sim examples/stringtreemap.sim tests/crexxmap.sim "$sdk/bin/library.rxbin" "$work"
+bash .github/scripts/stamp-simc.sh > "$work/simc.crexx"
+cp .github/scripts/native.crexx simula.crexx examples/recursive.sim examples/stringtreemap.sim tests/crexxmap.sim "$sdk/bin/library.rxbin" "$work"
 cp LICENSE "$work/package"
 license="$sdk/LICENSE"
 # A local CMake build keeps the license in the source directory.

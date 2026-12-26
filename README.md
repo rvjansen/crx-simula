@@ -89,8 +89,17 @@ submit the signed packages to Apple. Use `make release` for both steps in one
 command. The packages are in `build/dist/`. See [local Keychain setup](.github/MACOS-SIGNING.md#local-releases-on-a-mac).
 
 On Apple silicon with Rosetta, `make release-intel` builds an Intel kit and
-`make release-universal` builds one kit for both Mac architectures. Run
-`make publish-preview VERSION=0.1.0` to check the universal archives locally.
+`make release-universal` builds one kit for both Mac architectures.
+
+The `simc --help` banner records the version at build time. GitHub tag builds
+show the release number without the leading `v`. Local and branch builds use
+`git describe`, for example `0.1.0-2-gd168710` for two commits after
+`v0.1.0`. Without a matching tag the banner shows the commit ID, or `dev`
+without Git metadata.
+
+When building before the tag exists, use the same version throughout.
+Run `make release-universal VERSION=0.1.0` to embed the intended release
+number, then `make publish-preview VERSION=0.1.0` to check the universal archives locally.
 `make publish VERSION=0.1.0` pushes the version tag and uploads a draft
 GitHub release. See [publishing instructions](.github/MACOS-SIGNING.md#prepare-a-draft-github-release)
 for version selection and architecture options.

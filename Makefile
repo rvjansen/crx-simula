@@ -13,8 +13,16 @@ all: $(SIMC)
 $(SIMC): build/compiler/simc.rxbin build/compiler/simula.rxbin
 	rxforge --cc "$(FORGE_CC)" --no-stdlib -p rxfs -O1 -s -o $@ $^ "$(SDK_BIN)/library.rxbin"
 
-build/compiler/simc.rxbin: simc.crexx build/compiler/simula.rxbin
-	rxc -i build/compiler -o build/compiler/simc simc
+.PHONY: FORCE
+FORCE:
+
+build/compiler/simc.crexx: simc.crexx FORCE
+	mkdir -p build/compiler
+	@bash .github/scripts/stamp-simc.sh > $@.tmp
+	@if cmp -s $@.tmp $@; then $(RM) $@.tmp; else mv $@.tmp $@; fi
+
+build/compiler/simc.rxbin: build/compiler/simc.crexx build/compiler/simula.rxbin
+	rxc -i build/compiler -o build/compiler/simc build/compiler/simc
 	rxas-boot build/compiler/simc
 
 # Keep downloaded SDKs, packaged toolchains and unrelated work in build/.
@@ -26,7 +34,7 @@ clean:
 	@$(RM) build/treemap.smi
 	@$(RM) build/hashkeys/listval.smi build/hashkeys/hashkey.sim build/hashkeys/hashkey.smi
 	@rmdir build/hashkeys 2>/dev/null || true
-	@$(RM) simc simc.exe build/compiler/simc.rxas build/compiler/simc.rxbin build/compiler/simula.rxas build/compiler/simula.rxbin
+	@$(RM) simc simc.exe build/compiler/simc.crexx build/compiler/simc.crexx.tmp build/compiler/simc.rxas build/compiler/simc.rxbin build/compiler/simula.rxas build/compiler/simula.rxbin
 	@rmdir build/compiler 2>/dev/null || true
 	@$(RM) $(foreach ext,rxas rxbin actual expected,$(addsuffix .$(ext),$(addprefix build/,$(BUILD_STEMS))))
 	@$(RM) $(addprefix build/,$(addsuffix .sim,$(TEST_STEMS))) build/bounds.log build/error.log

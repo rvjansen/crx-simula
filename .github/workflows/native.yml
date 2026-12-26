@@ -36,6 +36,8 @@ jobs:
             sha256: 5714366b80e7c081105a9f2d7ca59a51f9b700f6810eb5ce9ef3a2e919ce4951
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: Check Linux publishing and package retention
         if: matrix.platform == 'linux-x64'
         run: |

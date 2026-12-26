@@ -67,7 +67,7 @@ version and build the intended commit in a clean working tree. The following
 example uses version 0.1.0.
 
 ```sh
-make release-universal
+make release-universal VERSION=0.1.0
 make publish-preview VERSION=0.1.0
 make publish VERSION=0.1.0
 ```
