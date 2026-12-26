@@ -190,7 +190,20 @@ conformance: procedure expose work nl label
     end
     else do
       call compilecase src,''
-      if outcome = 'run' then call equal execute('',0),expected || nl
+      if outcome = 'run' then do
+        call equal execute('',0),expected || nl
+        if pass = 5 & wordpos(key,'distributions tabulated erlang-precision') > 0 then do
+          do m = 1 to 2
+            mode = word('decimal ibm370',m)
+            flags = '--mode' mode
+            if key = 'erlang-precision' & mode = 'decimal' then flags = flags '--digits 1'
+            call startcase 'spec-' || key || '-' || mode
+            call compilecase src,flags
+            call equal execute('',0),expected || nl
+          end
+          label = key 'CBL PDF page' page 'all arithmetic modes'
+        end
+      end
       else if outcome = 'runtime' then call equal execute('',1),expected || nl
       else if outcome = 'trap' then do
         call equal execute('',8),''

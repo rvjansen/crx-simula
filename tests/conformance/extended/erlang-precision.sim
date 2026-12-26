@@ -1,0 +1,9 @@
+begin
+  integer u,v,i;
+  real x;
+  u := 1; v := 1;
+  x := erlang(1,100,u);
+  for i := 1 step 1 until 100 do x := uniform(0,1,v);
+  if u = v then outtext("ok");
+  outimage
+end

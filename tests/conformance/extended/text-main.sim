@@ -1,0 +1,11 @@
+begin
+  text t,s,w;
+  t :- copy("ABCDE"); t.setpos(4);
+  s :- t.sub(2,3).sub(2,2); s.setpos(2);
+  w :- s.main;
+  if w.pos = 1 and w.start = 1 and w.length = 5 then outtext("A");
+  w.putchar('X'); s.main.sub(3,1) := "Z";
+  if t = "XBZDE" and s = "ZD" and t.pos = 4 and s.pos = 2 then outtext("B");
+  if s.main.main == t and notext.main == notext then outtext("C");
+  outimage
+end

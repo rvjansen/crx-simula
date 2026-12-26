@@ -31,7 +31,7 @@ Both executions of `recursive.sim` must print `5040/7`.
 | --- | --- |
 | `make verify` | Runs test, differential, compat, cim-corpus, cim-compat, seven and ibmprobes, then checks both 109-source reports against their baselines |
 | `make test` | Compiler smoke tests and diagnostics |
-| `make conformance` | 64 checks linked to Common Base Language topics |
+| `make conformance` | 74 checks linked to Common Base Language topics |
 | `make differential` | Offline comparison with IBM Release 12 listings, including reported differences |
 | `make enquiries` | Date, numeric limits, storage widths and file enquiries |
 | `make storage` | [Storage cases](storage.txt) for objects, TEXT, procedure activations, connected blocks and suspended processes |

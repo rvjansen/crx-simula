@@ -4,3 +4,13 @@ virtual-name 28 run 9
 class-statement 21 run P2CNC
 class-detach 21 run ACB
 class-separator 21 reject Expected semicolon after class body
+text-main 79 run ABC
+text-setpos 80 run 41441
+linkage 140 run ABCD
+distributions 111 run PEIN
+tabulated 114 run DLHWT
+hist-rank 113 trap SIGNAL OUT_OF_RANGE
+hist-size 114 trap SIGNAL OUT_OF_RANGE
+erlang-domain 111 trap SIGNAL OUT_OF_RANGE
+discrete-type 112 reject Expected real array
+erlang-precision 111 run ok

@@ -1,0 +1,10 @@
+begin
+  text t;
+  t :- copy("ABCDE").sub(2,3);
+  t.setpos(0); outint(t.pos,1);
+  t.setpos(1); outint(t.pos,1);
+  t.setpos(4); outint(t.pos,1);
+  t.setpos(5); if not t.more then outint(t.pos,1);
+  t :- notext; t.setpos(-1); outint(t.pos,1);
+  outimage
+end

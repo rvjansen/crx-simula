@@ -213,8 +213,8 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
   end
   if tok = 'SIMSET' | tok = 'SIMULATION' then do
     system = tok
-    names = 'LINK HEAD'
-    slots = 'Kg22:0 Kg23:0'
+    names = 'LINK HEAD LINKAGE @g22 @g23'
+    slots = 'Kg22:0 Kg23:0 Kg21:0 Kg21:0 Kg21:0'
     if system = 'SIMULATION' then do
       /* Process 1 represents the main block during HOLD. */
       call emit 'load g4,1'
@@ -374,6 +374,7 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
     else call decimaloutput
   end
   if normalused then call normalruntime
+  call statisticsruntime
   if wordpos('#TRIG',libraryused) > 0 then call trigruntime
   if system <> '' then call setruntime
   if system = 'SIMULATION' then call eventruntime
@@ -2221,6 +2222,7 @@ expression: procedure = .string expose tok kind backend names
   else if tok = 'LETTER' | tok = 'DIGIT' then lhs = chartest()
   else if tok = 'CHAR' | tok = 'RANK' then lhs = characterfn()
   else if tok = 'UNIFORM' | tok = 'NEGEXP' | tok = 'DRAW' then lhs = distribution()
+  else if wordpos(tok,'POISSON ERLANG DISCRETE LINEAR HISTD') > 0 & wordpos(tok,names) = 0 then lhs = statistic()
   else if tok = 'NORMAL' then lhs = drawnormal()
   else if tok = 'RANDINT' then lhs = drawint()
   else if wordpos(tok,'BLANKS COPY UPCASE LOWCASE') > 0 then lhs = newtext()
@@ -2558,6 +2560,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
     end
     call emit done || ':'
   end
+  else if cmd = 'HISTO' & wordpos(cmd,names) = 0 then call statistic
   else if cmd = 'FOR' then call forloop
   else if cmd = 'INIMAGE' then call inimage
   else if cmd = 'TERMINATE_PR' | cmd = 'TERMINATE_PROGRAM' then do
@@ -4722,7 +4725,7 @@ textquery: procedure = .string expose tok inputused
   /* A statement editing SUB has already consumed the dot. */
   if tok = '.' then call scan
   fn = tok
-  if wordpos(fn,'LENGTH SUB GETCHAR MORE POS START STRIP GETINT GETREAL GETFRAC') = 0 then call fail 'Unknown text attribute'
+  if wordpos(fn,'LENGTH SUB MAIN GETCHAR MORE POS START STRIP GETINT GETREAL GETFRAC') = 0 then call fail 'Unknown text attribute'
   call scan
   n = fresh('I')
   call emit 'strlen' reg(n) || ',' || r
@@ -4736,6 +4739,20 @@ textquery: procedure = .string expose tok inputused
     call emit 'call2' reg(number) || ',in' || lower(substr(fn,4)) || '(),' || r || ',' || posreg
     if fn = 'GETREAL' then return realresult(number)
     return number
+  end
+  if fn = 'MAIN' then do
+    /* Reuse the frame id, but reset both offset and cursor. */
+    whole = fresh('S')
+    frame = reg(fresh('I'))
+    done = fresh('L')
+    call emit 'copy' reg(whole) || ',' || r
+    call emit 'attrgeti' frame || ',2,' || r
+    call emit 'brf' done || ',' || frame
+    call emit 'attrgets' reg(whole) || ',' || frame || ',g78'
+    call emit 'attrseti' reg(whole) || ',1,0'
+    call emit 'attrseti' reg(whole) || ',3,0'
+    call emit done || ':'
+    return whole
   end
   if fn = 'STRIP' then return striptext(r,n)
   if fn = 'START' then do
@@ -4817,7 +4834,7 @@ textedit: procedure expose tok
     return
   end
   fn = tok
-  if fn = 'SUB' then do
+  if fn = 'SUB' | fn = 'MAIN' then do
     call editsub item
     return
   end
@@ -4847,8 +4864,18 @@ textedit: procedure expose tok
   call emit 'strlen' n || ',' || r
   if fn = 'SETPOS' then do
     call checktype v,'I'
+    /* S-22 section 10: invalid positions select the end of the view. */
+    invalid = fresh('L')
+    ready = fresh('L')
+    flag = reg(fresh('B'))
+    call emit 'ilt' flag || ',' || reg(v) || ',1'
+    call emit 'brt' invalid || ',' || flag
     call emit 'isub' cursor || ',' || reg(v) || ',1'
-    call emit 'ichkrng' cursor || ',0,' || n
+    call emit 'ilte' flag || ',' || cursor || ',' || n
+    call emit 'brt' ready || ',' || flag
+    call emit invalid || ':'
+    call emit 'copy' cursor || ',' || n
+    call emit ready || ':'
   end
   else do
     call checktype v,'C'
@@ -5820,8 +5847,8 @@ refattribute: procedure = .string expose system
   call emit 'ichkrng' r || ',1,g4'
   if foreignclass(cls) then return sdkcall(cls,r,attr,0)
   if filetype(cls) > 0 then return filevalue(r,filetype(cls),attr)
-  if system <> '' & wordpos(attr,'FIRST LAST SUC PRED EMPTY CARDINAL') > 0 then do
-    if subtype(cls,'Kg23:0') | subtype(cls,'Kg22:0') then return setquery(obj,attr)
+  if system <> '' & wordpos(attr,'FIRST LAST SUC PRED PREV EMPTY CARDINAL') > 0 then do
+    if subtype(cls,'Kg21:0') then return setquery(obj,attr)
   end
   if system = 'SIMULATION' & wordpos(attr,'IDLE TERMINATED EVTIME NEXTEV') > 0 then return processquery(obj,attr)
   field = resolved(cls,attr)
@@ -5921,7 +5948,7 @@ setquery: procedure = .string
   arg obj = .string, attr = .string
   cls = refclass(obj)
   if wordpos(attr,'FIRST LAST EMPTY CARDINAL') > 0 then call qualify obj,'Kg23:0'
-  else if subtype(cls,'Kg22:0') = 0 & subtype(cls,'Kg23:0') = 0 then call fail 'Expected linkage'
+  else if subtype(cls,'Kg21:0') = 0 then call fail 'Expected linkage'
   if attr = 'CARDINAL' then do
     total = fresh('I')
     call emit 'call1' reg(total) || ',cardinal(),' || reg(obj)
@@ -5929,13 +5956,14 @@ setquery: procedure = .string
   end
   value = fresh('R')
   direction = 'g11'
-  if attr = 'LAST' | attr = 'PRED' then direction = 'g12'
+  if attr = 'LAST' | attr = 'PRED' | attr = 'PREV' then direction = 'g12'
   call emit 'attrgeti' reg(value) || ',' || reg(obj) || ',' || direction
   if attr = 'EMPTY' then do
     emptyflag = fresh('B')
     call emit 'ieq' reg(emptyflag) || ',' || reg(value) || ',' || reg(obj)
     return emptyflag
   end
+  if attr = 'PREV' then return value || ':Kg21:0'
   ready = fresh('L')
   flag = reg(fresh('B'))
   call emit 'ieq' flag || ',' || reg(value) || ',0'
@@ -5963,7 +5991,7 @@ setoperation: procedure
   anchor = expression(1)
   call checktype anchor,'R'
   if attr = 'INTO' then call qualify anchor,'Kg23:0'
-  else if refclass(anchor) <> 'NONE' & subtype(refclass(anchor),'Kg22:0') = 0 & subtype(refclass(anchor),'Kg23:0') = 0 then call fail 'Expected linkage'
+  else if refclass(anchor) <> 'NONE' & subtype(refclass(anchor),'Kg21:0') = 0 then call fail 'Expected linkage'
   call need ')'
   direction = reg(fresh('I'))
   if attr = 'FOLLOW' then call emit 'load' direction || ',1'
@@ -6690,6 +6718,239 @@ methodframe: procedure expose code count methodstates
   code = code || allocate || restore || aliases || body
   return
 
+/* S-22 sections 12 and 13. Keep the arguments in source order. The
+   seed and array registers are passed by reference to the runtime. */
+statistic: procedure = .string expose tok normalused libraryused
+  fn = tok
+  if wordpos('#' || fn,libraryused) = 0 then libraryused = libraryused '#' || fn
+  call scan
+  call need '('
+  if fn = 'POISSON' | fn = 'ERLANG' then args = reg(promote(expression(1)))
+  else args = realvector()
+  call need ','
+  argc = 2
+  if fn = 'ERLANG' | fn = 'LINEAR' | fn = 'HISTO' then do
+    if fn = 'ERLANG' then second = reg(promote(expression(1)))
+    else second = realvector()
+    args = args || ',' || second
+    call need ','
+    argc = 3
+  end
+  if fn = 'HISTO' then do
+    args = args || ',' || reg(promote(expression(1)))
+    call need ','
+    args = args || ',' || reg(promote(expression(1)))
+    argc = 4
+  end
+  else do
+    normalused = 1
+    args = args || ',' || reg(seedvariable())
+  end
+  call need ')'
+  typ = 'I'
+  if fn = 'LINEAR' | fn = 'ERLANG' then typ = 'F'
+  item = fresh(typ)
+  call emit 'call' || argc reg(item) || ',stat_' || lower(fn) || '(),' || args
+  if typ = 'F' then return realresult(item)
+  return item
+
+realvector: procedure = .string
+  spec = substr(arrayactual(),2)
+  if realtype(left(spec,1)) = 0 then call fail 'Expected real array'
+  return reg(spec)
+
+/* The first data cell is 4. Return the last cell, rejecting other ranks. */
+statisticsruntime: procedure expose libraryused
+  if wordpos('#HISTO',libraryused) > 0 | wordpos('#HISTD',libraryused) > 0 | wordpos('#DISCRETE',libraryused) > 0 | wordpos('#LINEAR',libraryused) > 0 then do
+    say 'stat_last() .locals=4'
+    say ' attrgeti r1,1,a1'
+    say ' ichkrng r1,1,1'
+    say ' attrgeti r1,2,a1'
+    say ' attrgeti r2,3,a1'
+    say ' isub r2,r2,r1'
+    say ' iadd r2,r2,4'
+    say ' ichkrng r2,4,10000003'
+    say ' ret r2'
+  end
+  if wordpos('#POISSON',libraryused) > 0 then do
+    /* Accumulate exponential waiting times. Above 20 use the permitted
+       rounded normal approximation to bound work for large means. */
+    say 'stat_poisson() .locals=9'
+    say numericline('fgte r1,a1,0.0',0)
+    say ' ichkrng r1,1,1'
+    say numericline('fgt r1,a1,20.0',0)
+    say ' brt poislarge,r1'
+    say ' load r2,0'
+    say numericline('load r3,0.0',0)
+    say 'poisnext:'
+    say ' call1 r4,uniformdraw(),a2'
+    say numericline('feq r1,r4,0.0',0)
+    say ' brt poisdone,r1'
+    say ' call1 r4,neglog(),r4'
+    say numericline('fadd r3,r3,r4',0)
+    say numericline('fgt r1,r3,a1',0)
+    say ' brt poisdone,r1'
+    say ' iadd r2,r2,1'
+    say ' br poisnext'
+    say 'poislarge:'
+    say numericline('fpow r4,a1,0.5',0)
+    say ' call3 r3,normal(),a1,r4,a2'
+    say numericline('fadd r3,r3,0.5',0)
+    say ' load r2,0'
+    say numericline('flt r1,r3,1.0',0)
+    say ' brt poisdone,r1'
+    say numericline('fidiv r2,r3,1.0',0)
+    say numericline('ftoi r2',0)
+    say 'poisdone:'
+    say ' ret r2'
+  end
+  if wordpos('#ERLANG',libraryused) > 0 then do
+    /* The final exponential term has the remaining fractional weight. */
+    say 'stat_erlang() .locals=8'
+    say numericline('fgt r1,a1,0.0',0)
+    say ' ichkrng r1,1,1'
+    say numericline('fgt r1,a2,0.0',0)
+    say ' ichkrng r1,1,1'
+    /* Integer loop control also works when decimal precision is too
+       small to distinguish the shape from the shape minus one. */
+    say numericline('fidiv r5,a2,1.0',0)
+    say numericline('ftoi r5',0)
+    say numericline('itof r2,r5',0)
+    say numericline('fsub r2,a2,r2',0)
+    say numericline('load r3,0.0',0)
+    say ' brf erlfrac,r5'
+    say 'erlnext:'
+    say ' call1 r4,uniformdraw(),a3'
+    say ' call1 r4,neglog(),r4'
+    say numericline('fadd r3,r3,r4',0)
+    say ' isub r5,r5,1'
+    say ' brt erlnext,r5'
+    say 'erlfrac:'
+    say numericline('fgt r1,r2,0.0',0)
+    say ' brf erldone,r1'
+    say ' call1 r4,uniformdraw(),a3'
+    say ' call1 r4,neglog(),r4'
+    say numericline('fmult r4,r4,r2',0)
+    say numericline('fadd r3,r3,r4',0)
+    say 'erldone:'
+    say numericline('fmult r2,a1,a2',0)
+    say numericline('fdiv r3,r3,r2',0)
+    say ' ret r3'
+  end
+  if wordpos('#DISCRETE',libraryused) > 0 then do
+    /* The implicit final probability is one. */
+    say 'stat_discrete() .locals=8'
+    say ' call1 r1,stat_last(),a1'
+    say ' call1 r2,uniformdraw(),a2'
+    say ' attrgeti r3,2,a1'
+    say ' load r4,4'
+    say 'discnext:'
+    say numericline('attrgetf r5,r4,a1',0)
+    say numericline('fgt r6,r5,r2',0)
+    say ' brt discdone,r6'
+    say ' iadd r3,r3,1'
+    say ' iadd r4,r4,1'
+    say ' ilte r6,r4,r1'
+    say ' brt discnext,r6'
+    say 'discdone:'
+    say ' ret r3'
+  end
+  if wordpos('#LINEAR',libraryused) > 0 then do
+    /* Invert a tabulated CDF. Pair elements by offset, even when the
+       arrays have different lower bounds. */
+    say 'stat_linear() .locals=12'
+    say ' call1 r1,stat_last(),a1'
+    say ' call1 r2,stat_last(),a2'
+    say ' ichkrng r2,r1,r1'
+    say ' ichkrng r1,5,10000003'
+    say ' load r8,4'
+    say numericline('attrgetf r3,r8,a1',0)
+    say numericline('feq r4,r3,0.0',0)
+    say ' ichkrng r4,1,1'
+    say numericline('attrgetf r5,r1,a1',0)
+    say numericline('feq r4,r5,1.0',0)
+    say ' ichkrng r4,1,1'
+    say numericline('attrgetf r6,r8,a2',0)
+    say ' call1 r7,uniformdraw(),a3'
+    say ' load r8,5'
+    say 'linnext:'
+    say numericline('attrgetf r5,r8,a1',0)
+    say numericline('attrgetf r9,r8,a2',0)
+    say numericline('fgte r4,r5,r7',0)
+    say ' brt lininterp,r4'
+    say ' copy r3,r5'
+    say ' copy r6,r9'
+    say ' iadd r8,r8,1'
+    say ' br linnext'
+    say 'lininterp:'
+    say numericline('fsub r5,r5,r3',0)
+    say numericline('feq r4,r5,0.0',0)
+    say ' brt lindone,r4'
+    say numericline('fsub r7,r7,r3',0)
+    say numericline('fdiv r7,r7,r5',0)
+    say numericline('fsub r9,r9,r6',0)
+    say numericline('fmult r7,r7,r9',0)
+    say numericline('fadd r6,r6,r7',0)
+    say 'lindone:'
+    say ' ret r6'
+  end
+  if wordpos('#HISTD',libraryused) > 0 then do
+    /* Select by cumulative weight, skipping zero-weight bins. */
+    say 'stat_histd() .locals=10'
+    say ' call1 r1,stat_last(),a1'
+    say ' load r2,4'
+    say numericline('load r3,0.0',0)
+    say 'histsum:'
+    say numericline('attrgetf r4,r2,a1',0)
+    say numericline('fgte r5,r4,0.0',0)
+    say ' ichkrng r5,1,1'
+    say numericline('fadd r3,r3,r4',0)
+    say ' iadd r2,r2,1'
+    say ' ilte r5,r2,r1'
+    say ' brt histsum,r5'
+    say numericline('fgt r5,r3,0.0',0)
+    say ' ichkrng r5,1,1'
+    say ' call1 r6,uniformdraw(),a2'
+    say numericline('fmult r6,r6,r3',0)
+    say ' load r2,4'
+    say ' attrgeti r7,2,a1'
+    say numericline('load r3,0.0',0)
+    say 'histpick:'
+    say numericline('attrgetf r4,r2,a1',0)
+    say numericline('fadd r3,r3,r4',0)
+    say numericline('fgt r5,r3,r6',0)
+    say ' brt histdone,r5'
+    say ' ieq r5,r2,r1'
+    say ' brt histdone,r5'
+    say ' iadd r2,r2,1'
+    say ' iadd r7,r7,1'
+    say ' br histpick'
+    say 'histdone:'
+    say ' ret r7'
+  end
+  if wordpos('#HISTO',libraryused) > 0 then do
+    /* Equal observations go in the bin above the boundary. */
+    say 'stat_histo() .locals=7'
+    say ' call1 r1,stat_last(),a1'
+    say ' call1 r2,stat_last(),a2'
+    say ' isub r1,r1,1'
+    say ' ichkrng r2,r1,r1'
+    say ' load r3,4'
+    say 'histbin:'
+    say numericline('attrgetf r4,r3,a2',0)
+    say numericline('flt r5,a3,r4',0)
+    say ' brt histadd,r5'
+    say ' iadd r3,r3,1'
+    say ' ilte r5,r3,r2'
+    say ' brt histbin,r5'
+    say 'histadd:'
+    say numericline('attrgetf r4,r3,a1',0)
+    say numericline('fadd r4,r4,a4',1)
+    say numericline('attrsetf a1,r3,r4',0)
+    say ' ret'
+  end
+  return
+
 distribution: procedure = .string expose tok normalused
   fn = tok
   normalused = 1
@@ -6816,13 +7077,15 @@ normalruntime: procedure expose backend
   say numericline('fdiv r8,r8,r9',0)
   say numericline('fmult r9,r8,r8',0)
   say numericline('fmult r8,r8,2.0',0)
-  say numericline('load r10,1.0',0)
+  /* Keep the odd denominator exact even at one decimal digit. */
+  say ' load r4,1'
   say 'logterm:'
+  say numericline('itof r10,r4',0)
   say numericline('fdiv r11,r8,r10',0)
   say numericline('fadd r7,r7,r11',0)
   say numericline('fmult r8,r8,r9',0)
-  say numericline('fadd r10,r10,2.0',0)
-  say numericline('flt r5,r10,35.0',0)
+  say ' iadd r4,r4,2'
+  say ' ilt r5,r4,35'
   say ' brt logterm,r5'
   say numericline('fsub r7,0.0,r7',0)
   say ' ret r7'

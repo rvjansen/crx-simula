@@ -39,10 +39,35 @@ The last argument u is an integer seed variable. The procedure updates it. Initi
 | `DRAW(p,u)` | Boolean draw with probability p of true |
 | `NEGEXP(a,u)` | Negative exponential draw with rate a |
 | `NORMAL(m,s,u)` | Normal draw with mean m and standard deviation s |
+| `POISSON(a,u)` | Integer count with mean a, where a is nonnegative |
+| `ERLANG(a,b,u)` | Waiting time with mean 1/a for positive rate a and shape b |
+| `DISCRETE(A,u)` | First index with cumulative probability greater than the draw, or upper bound plus one |
+| `LINEAR(A,B,u)` | Interpolated value of B at the probability drawn on A |
+| `HISTD(A,u)` | Index drawn in proportion to the weights in A |
 
 A zero seed starts at one. RANDINT uses multiplier 5 raised to power 13 and modulus 2 raised to power 32. In IBM mode signed 32-bit seeds and the high 24 bits for UNIFORM affect reproduction. The NORMAL calculation also differs between modes. The [dispatch records](../../tests/ibm/dispatch/release12.txt) provide comparison sequences.
 
-The five entries above are the built-in random procedures. See [Appendix C](comparison.md#distributions-and-histograms) before porting code that uses other Common Base distributions or histograms.
+POISSON counts exponential waiting times until their sum exceeds a. For a greater than 20 the compiler uses a normal draw with mean a and standard deviation SQRT(a), rounds to the nearest integer and replaces negative counts by zero. ERLANG sums b exponential terms of rate a times b. For a nonintegral b, use the integer part of b for the number of whole terms and its fractional part as the weight of one more term.
+
+## Tabulated distributions and histograms
+
+Use one-dimensional real arrays. Their lower bounds need not be one. DISCRETE takes nondecreasing cumulative probabilities. LINEAR takes strictly increasing probabilities from zero to one in A and corresponding increasing values in B. The two tables must have equal length. HISTD takes nonnegative weights with a positive sum. Each of these functions consumes one basic draw.
+
+`HISTO(A,B,c,d)` is a procedure. It adds weight d to the bin for observation c without drawing a random number. Supply increasing boundaries in B and one more element in A than in B. The first boundary strictly greater than c selects the corresponding bin by offset. If none is greater, use the last bin.
+
+```simula
+begin
+   real array count(0:2), limit(1:2);
+   limit(1) := 5; limit(2) := 10;
+   histo(count,limit,4,1);
+   histo(count,limit,5,2);
+   histo(count,limit,12,3);
+   outfix(count(0),0,3); outfix(count(1),0,3);
+   outfix(count(2),0,3); outimage
+end
+```
+
+The weights are 1, 2 and 3. An observation equal to 5 belongs in the second bin. To sample a bin from the resulting weights, use HISTD with count and a seed variable.
 
 ## Enquiries
 

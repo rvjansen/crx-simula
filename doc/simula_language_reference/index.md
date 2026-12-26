@@ -60,7 +60,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | INTO | [SIMSET](simulation.md#simset) |
 | Installation | [Programming Guide, Chapter 0](../simula_programming_guide/installation.md) |
 | LABEL | [Transfers](statements.md#labels-and-switches) |
-| LINKAGE, PREV | [Common Base sets](comparison.md#sets-and-processes) |
+| LINKAGE, PREV | [SIMSET](simulation.md#simset), [set example](comparison.md#sets-and-processes) |
 | LAST, LINK | [SIMSET](simulation.md#simset) |
 | LASTITEM, LOCATE | [Files](io.md) |
 | LENGTH, LETTER, LOWCASE | [Characters and text](text.md) |
@@ -68,7 +68,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | LN, MAX, MAXINT, MIN, MOD | [Standard procedures](facilities.md) |
 | LONG REAL | [Arithmetic modes](expressions.md#arithmetic-expressions) |
 | LOWERBOUND | [Arrays](data.md#arrays) |
-| MAIN | [Simulation](simulation.md#simulation) |
+| MAIN | [Containing text](text.md#text-frames), [Simulation](simulation.md#simulation) |
 | NAME | [Parameter evaluation](procedures.md#name) |
 | NEGEXP, NORMAL | [Random drawing](facilities.md#random-drawing) |
 | NEW, NONE | [Objects](classes.md#class-declaration) |
@@ -78,7 +78,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | object orientation | [History](history.md#from-process-to-object) |
 | OUT | [Set membership](simulation.md#simset) |
 | OUTFILE, OUTIMAGE, OUTINT, OUTREAL, OUTTEXT | [Output](io.md) |
-| POISSON, ERLANG, DISCRETE, LINEAR, HISTD, HISTO | [Common Base distributions](comparison.md#distributions-and-histograms) |
+| POISSON, ERLANG, DISCRETE, LINEAR, HISTD, HISTO | [Random drawing](facilities.md#random-drawing), [histograms](facilities.md#tabulated-distributions-and-histograms) |
 | PARM, PUT | [Optional assembly library](facilities.md#optional-assembly-library) |
 | PASSIVATE, PRIOR, PROCESS | [Simulation](simulation.md#simulation) |
 | POS, PUTCHAR, PUTINT | [Text](text.md), [editing](io.md#numeric-fields) |

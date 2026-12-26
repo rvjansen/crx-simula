@@ -30,7 +30,7 @@ The result is `ABC`. The prefix of a class and the place from which a suspended 
 
 ## SIMSET
 
-A `HEAD` anchors an ordered set. A `LINK` object has one membership at a time. Use `LINK CLASS Job` to provide application fields. Keep a second link object if a record must occur independently in two queues.
+LINKAGE is the common prefix of HEAD and LINK. A `REF(LINKAGE)` variable can designate either. A `HEAD` anchors an ordered set. A `LINK` object has one membership at a time. Use `LINK CLASS Job` to provide application fields. Keep a second link object if a record must occur independently in two queues.
 
 | Operation | Effect |
 | --- | --- |
@@ -38,11 +38,12 @@ A `HEAD` anchors an ordered set. A `LINK` object has one membership at a time. U
 | `x.OUT` | Remove x from its set |
 | `x.FOLLOW(y)`, `x.PRECEDE(y)` | Place x immediately after or before y |
 | `x.SUC`, `x.PRED` | Return a neighbouring link, or NONE at the corresponding end |
+| `x.PREV` | Return the predecessor including the head, or NONE if detached from the set |
 | `h.FIRST`, `h.LAST` | Return a boundary link, or NONE on an empty set |
 | `h.EMPTY`, `h.CARDINAL` | Report emptiness or member count |
 | `h.CLEAR` | Disconnect the members |
 
-For a single member a in head h, both `h.SUC` and `h.PRED` designate a. Both `a.SUC` and `a.PRED` yield NONE. Keep a separate reference to h if you need the head during traversal. See [the limits on LINKAGE and PREV](comparison.md#sets-and-processes).
+For a single member a in head h, both `h.SUC` and `h.PRED` designate a. Both `a.SUC` and `a.PRED` yield NONE. By contrast, `a.PREV` designates h. On an empty head `h.PREV` designates h itself. See [the set example](comparison.md#sets-and-processes).
 
 Removing a link changes its neighbours. Save `x.SUC` before removal if traversal is to continue at that link. A reference retained elsewhere remains usable after removal.
 

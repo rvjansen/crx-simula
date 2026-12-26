@@ -1,0 +1,18 @@
+begin
+  integer u,v,n;
+  real x,y;
+  u := 1; v := 1;
+  n := poisson(2,u);
+  x := negexp(1,v);
+  while x <= 2 do x := x + negexp(1,v);
+  if n = 1 and u = v then outtext("P");
+  x := erlang(2,2.5,u);
+  y := (negexp(1,v) + negexp(1,v) + 0.5*negexp(1,v))/5;
+  if abs(x-y) < 0.00001 and u = v then outtext("E");
+  x := erlang(1,1,u); y := negexp(1,v);
+  if abs(x-y) < 0.00001 and u = v then outtext("I");
+  n := poisson(30,u);
+  y := normal(30,sqrt(30),v);
+  if n = max(0,entier(y+0.5)) and u = v then outtext("N");
+  outimage
+end

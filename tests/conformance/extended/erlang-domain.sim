@@ -1,0 +1,1 @@
+begin integer u; real x; u := 1; x := erlang(2,0,u) end

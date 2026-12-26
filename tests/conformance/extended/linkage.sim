@@ -1,0 +1,13 @@
+simset begin
+  link class member; begin end;
+  ref(linkage) p; ref(link) a,b; ref(head) h;
+  h :- new head; p :- h; a :- new member; b :- new link;
+  if p.prev == h then outtext("A");
+  a.follow(p); b.precede(p);
+  if p.suc == a and p.pred == b and a.prev == h and b.prev == a
+     and a.pred == none then outtext("B");
+  if h in linkage and a in linkage then outtext("C");
+  a.out;
+  if a.prev == none and b.prev == h then outtext("D");
+  outimage
+end

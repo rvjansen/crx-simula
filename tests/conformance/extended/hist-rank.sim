@@ -1,0 +1,1 @@
+begin real array a(1:2,1:2); integer u; u := 1; u := histd(a,u) end

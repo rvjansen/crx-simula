@@ -310,7 +310,7 @@ offline. It runs nine comparison groups and the two pet store simulations.
 | [Two-counter pet store](examples/petrush.sim) | All 43 lines match [job 539](tests/ibm/petrush.txt) in all three arithmetic modes. |
 
 `make test` includes both simulations, 16 IBM numeric output checks
-(`make ibmformat`) and 64 [Common Base Language checks](tests/conformance/README.md)
+(`make ibmformat`) and 74 [Common Base Language checks](tests/conformance/README.md)
 (`make conformance`). The language checks use the specification as their
 reference and share some programs with the IBM comparisons. Each checks
 output, a compile-time rejection or a runtime error. Run `make ibmprobes`
@@ -444,7 +444,9 @@ archive and tests 20 programs using two class libraries. Try
   same generator. In `ibm370` mode, seeds are signed 32-bit integers
   and UNIFORM uses the high 24 bits. NORMAL uses the signed coordinates
   observed in Release 12. Native and decimal retain the guide's formula.
-  CLOCKTIME returns seconds since local midnight.
+  The [random procedures](doc/simula_language_reference/facilities.md#random-drawing)
+  include POISSON, ERLANG, DISCRETE, LINEAR and HISTD. HISTO updates
+  weighted bins. CLOCKTIME returns seconds since local midnight.
 - Sequential, printer, byte and direct files use host paths. Sequential
   output OPEN truncates existing files. Modified direct files are rewritten
   on CHECKPOINT, CLOSE or normal termination.

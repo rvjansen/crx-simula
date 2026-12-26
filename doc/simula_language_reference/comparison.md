@@ -43,21 +43,24 @@ The first line reads 12 and the second reads 2. A false condition ends that list
 
 ## Text positions
 
-PDF pages 79–80 describe both the containing text and the position within a view. Two differences matter when porting a scanner.
+PDF pages 79–80 describe both the containing text and the position within a view. In this example the position supplied to SETPOS is outside the view. The containing frame remains accessible.
 
-* The report provides `t.MAIN` to recover the containing text. The compiler rejects this attribute. Keep the original text variable when taking a subtext. The process called MAIN in SIMULATION is unrelated.
-* For a position outside 1 through LENGTH+1 the report sets the cursor to LENGTH+1. The compiler emits a range check. For a three-character variable, SETPOS(4) succeeds, while SETPOS(0) and SETPOS(5) each signal `OUT_OF_RANGE`. In particular, replacing zero with one would restart a scan that the report says should end.
-
-To reproduce the report's behaviour for a text variable t and an integer i, use
-
-```text
-if i < 1 or i > t.length+1 then t.setpos(t.length+1)
-else t.setpos(i)
+```simula
+begin
+   text t,s;
+   t :- copy("ABCDE");
+   s :- t.sub(2,2);
+   s.setpos(0);
+   outint(s.pos,1); outint(s.main.pos,1);
+   outtext(s.main); outimage
+end
 ```
+
+The output is `31ABCDE`. Position 3 is just past the last character of the two-character view. MAIN supplies a fresh cursor at 1 on the original frame. This rule for text variables is independent of file positioning.
 
 ## Distributions and histograms
 
-The five built-in [random procedures](facilities.md#random-drawing) cover only part of the report. With no user declarations, the compiler rejects each of the following names. Check for a separately supplied procedure when reading an old program.
+The [random procedures](facilities.md#random-drawing) use the compiler's existing seed generator. The report permits implementations to choose the generator and the threshold for the normal approximation to POISSON. An identical initial seed alone does not ensure the same series across implementations.
 
 | PDF pages | Operation described in S-22 |
 | --- | --- |
@@ -71,7 +74,7 @@ HISTD draws from an existing histogram. HISTO changes one. Replacing either call
 
 ## Sets and processes
 
-The report describes LINKAGE as the common class of LINK and HEAD (PDF page 118). In crx-simula both a head and a member answer SUC and PRED, but the declaration `ref(linkage) p` is rejected. The recommended PREV extension on pages 140–141, which can return a set head, is also unavailable. PRED on the first member yields NONE. A program that needs to find the head again should retain its reference separately.
+LINKAGE is the common prefix of LINK and HEAD (PDF page 118). The recommended PREV extension on pages 140–141 exposes the set head. For example, immediately after `a.into(h)` on an empty set, `a.pred` is NONE and `a.prev` is h. After `a.out` both yield NONE. See [the LINKAGE test](../../tests/conformance/extended/linkage.sim).
 
 PDF page 130 gives the scheduling algorithm. To distinguish an earlier time from a replacement notice, advance the clock to 3, activate an idle process AT 1, then activate it again AT 8 before yielding. The first request schedules the process at 3. The second leaves that notice alone. A process that prints TIME when it begins therefore reports 3. Use REACTIVATE for replacement.
 
