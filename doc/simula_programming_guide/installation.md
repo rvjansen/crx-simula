@@ -16,8 +16,9 @@ The [crx-simula repository](https://github.com/rvjansen/crx-simula) contains the
 | Mac with Intel processor | `crx-simula-macos-x86_64` |
 | Windows x64 | `crx-simula-windows-x64` |
 | Linux x64 | `crx-simula-linux-x64` |
+| Linux ARM64 | `crx-simula-linux-arm64` |
 
-On a Mac, check **About This Mac**. On Linux, check that `uname -m` reports `x86_64`. The Linux package requires glibc 2.38 or later and the OpenSSL 3 runtime. For macOS, prefer the Developer ID signed and notarized packages from a successful version tag run. Look for the suffix `-signed` on both the base package and the optional Forge add-on. Ordinary builds omit release signing. Check the source of the download before running it.
+On a Mac, check **About This Mac**. On Linux, use `uname -m`. Select Linux x64 for `x86_64` and Linux ARM64 for `aarch64`. The Linux package requires glibc 2.38 or later and the OpenSSL 3 runtime. For macOS, prefer the Developer ID signed and notarized packages from a successful version tag run. Look for the suffix `-signed` on both the base package and the optional Forge add-on. Ordinary builds omit release signing. Check the source of the download before running it.
 
 ## Unpack the base package
 
@@ -61,7 +62,7 @@ The first command lists options. The next command compiles, assembles and runs t
 
 ## Add native linking
 
-To produce a standalone executable, download the matching forge artifact from the same run. For example, pair the Linux package with `crx-simula-forge-linux-x64`. Extract it so that `forge` and `bin` are neighbours. Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
+To produce a standalone executable, download the matching forge artifact from the same run. For example, pair the Linux ARM64 package with `crx-simula-forge-linux-arm64`. Extract it so that `forge` and `bin` are neighbours. Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
 
 ## Build from source
 

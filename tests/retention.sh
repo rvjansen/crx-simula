@@ -15,7 +15,10 @@ case "$*" in
                 assets:([{id:($n*10),name:"crx-simula-macos-universal-notarized.tar.gz"},
                          {id:($n*10+1),name:"SHA256SUMS"},{id:($n*10+2),name:"manual.pdf"}]
                         + if $type=="incomplete" then [] else [{id:($n*10+3),name:"crx-simula-forge-macos-universal-notarized.tar.gz"}] end)};
-            [[kit(5;"draft"),kit(4;"pre")],[kit(3;"incomplete"),kit(2;"stable"),kit(1;"stable")]]'
+            [[kit(5;"draft"),kit(4;"pre")],[kit(3;"incomplete"),kit(2;"stable"),kit(1;"stable"),kit(0;"incomplete")]] |
+            .[1][3].assets += [{id:5,name:"crx-simula-linux-arm64.tar.gz"},{id:6,name:"crx-simula-forge-linux-arm64.tar.gz"},{id:7,name:"SHA256SUMS-linux-arm64"}] |
+            .[1][2].assets += [{id:15,name:"crx-simula-linux-arm64.tar.gz"},{id:16,name:"crx-simula-forge-linux-arm64.tar.gz"},{id:17,name:"SHA256SUMS-linux-arm64"}] |
+            .[1][1].assets += [{id:25,name:"crx-simula-linux-arm64.tar.gz"}]'
         ;;
     *artifacts*)
         jq -n '[{artifacts:[range(1;6) as $n | {id:$n,name:"crx-simula-macos-arm64",expired:false,created_at:($n|tostring),workflow_run:{id:$n}}]}]'
@@ -34,4 +37,4 @@ chmod +x "$work/gh"
 bash .github/scripts/retain.sh builds | cut -f1,2 > "$work/builds"
 printf 'remove\t1\nkeep\t2\nremove\t3\n' | diff -u - "$work/builds"
 bash .github/scripts/retain.sh releases | cut -f1,2 > "$work/releases"
-printf 'keep\t20\nkeep\t21\nkeep\t23\nremove\t10\nremove\t11\nremove\t13\n' | diff -u - "$work/releases"
+printf 'keep\t20\nkeep\t21\nkeep\t23\nremove\t10\nremove\t11\nremove\t13\nkeep\t15\nkeep\t16\nkeep\t17\nremove\t5\nremove\t6\nremove\t7\n' | diff -u - "$work/releases"

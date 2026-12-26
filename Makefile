@@ -134,3 +134,7 @@ sign-universal notarize-universal release-universal:
 .PHONY: publish publish-preview
 publish publish-preview:
 	bash .github/scripts/publish.sh $@
+
+.PHONY: publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-x64-preview
+publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-x64-preview:
+	bash .github/scripts/publish-linux.sh $@
