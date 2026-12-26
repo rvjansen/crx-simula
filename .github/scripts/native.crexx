@@ -5,7 +5,7 @@ import _rxsysb
 
 arg argv = .string[]
 platform = argv[1]
-if wordpos(platform,'macos-arm64 macos-x86_64 linux-x64 windows-x64') = 0 then exit 2
+if wordpos(platform,'macos-arm64 macos-x86_64 linux-x64 linux-arm64 windows-x64') = 0 then exit 2
 call run 'rxc simula'
 call run "rxas-boot simula"
 call run 'rxc simc'

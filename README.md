@@ -41,6 +41,7 @@ Under **Artifacts**, select the base package for your machine.
 | macOS, Intel | `crx-simula-macos-x86_64` | `crx-simula-forge-macos-x86_64` |
 | Windows x64 | `crx-simula-windows-x64` | `crx-simula-forge-windows-x64` |
 | Linux x64 | `crx-simula-linux-x64` | `crx-simula-forge-linux-x64` |
+| Linux ARM64 | `crx-simula-linux-arm64` | `crx-simula-forge-linux-arm64` |
 
 Unzip the download and extract the enclosed `.tar.gz` (macOS and Linux)
 or `.zip` (Windows) into a new folder. Keep `simc` or `simc.exe` and its
@@ -52,6 +53,35 @@ signing and Apple notarization. See [macOS release signing](.github/MACOS-SIGNIN
 Ordinary builds do not go through release signing. The Linux compiler requires glibc 2.38
 or newer and the OpenSSL 3 runtime.
 
+On Linux, use `uname -m` to select `linux-arm64` for `aarch64` or `linux-x64`
+for `x86_64`. Both downloads in a pair must match the machine and workflow run.
+The ARM64 build runs on Ubuntu 24.04 with the LLVM 18 backend. It requires a
+64-bit userspace.
+
+### Linux release packages
+
+The [native workflow](.github/workflows/native.yml) builds the ARM64 SDK from
+the same pinned cREXX revision as the other platforms. It checks the ELF
+architecture of the tools, runtime archive, LLVM plug-in and a generated program.
+The compiler and Forge add-on are separate artifacts.
+
+For a new version, first create the tag and release draft. Wait for the
+corresponding Linux job to pass. Use GitHub CLI and jq to preview the
+downloads, then attach them to the draft. Substitute the actual release
+version for the example below.
+
+```sh
+make publish-linux-arm64-preview VERSION=0.1.1
+make publish-linux-arm64 VERSION=0.1.1
+```
+
+The preview checks the successful job on the exact tag and prints SHA-256
+checksums. The upload adds both tar archives and `SHA256SUMS-linux-arm64`.
+It leaves existing assets untouched. On an already published release the new
+files become public immediately. Use `publish-linux-x64-preview` and
+`publish-linux-x64` for the other Linux architecture. The original v0.1.0
+tag predates the ARM64 job.
+
 ### Local macOS releases
 
 Run `make sign` to build and sign with Developer ID, then `make notarize` to
@@ -59,8 +89,17 @@ submit the signed packages to Apple. Use `make release` for both steps in one
 command. The packages are in `build/dist/`. See [local Keychain setup](.github/MACOS-SIGNING.md#local-releases-on-a-mac).
 
 On Apple silicon with Rosetta, `make release-intel` builds an Intel kit and
-`make release-universal` builds one kit for both Mac architectures. Run
-`make publish-preview VERSION=0.1.0` to check the universal archives locally.
+`make release-universal` builds one kit for both Mac architectures.
+
+The `simc --help` banner records the version at build time. GitHub tag builds
+show the release number without the leading `v`. Local and branch builds use
+`git describe`, for example `0.1.0-2-gd168710` for two commits after
+`v0.1.0`. Without a matching tag the banner shows the commit ID, or `dev`
+without Git metadata.
+
+When building before the tag exists, use the same version throughout.
+Run `make release-universal VERSION=0.1.0` to embed the intended release
+number, then `make publish-preview VERSION=0.1.0` to check the universal archives locally.
 `make publish VERSION=0.1.0` pushes the version tag and uploads a draft
 GitHub release. See [publishing instructions](.github/MACOS-SIGNING.md#prepare-a-draft-github-release)
 for version selection and architecture options.
@@ -101,7 +140,7 @@ lean runtime archive. The C toolchain is needed only at build time.
 | Platform | Requirements for `--native` |
 | --- | --- |
 | macOS | Xcode Command Line Tools (`xcode-select --install`) |
-| Linux x64 | A C compiler and linker, libc development files, OpenSSL 3, zlib, libtinfo 6 and libstdc++. On Ubuntu 24.04 install `build-essential libssl3t64 zlib1g libtinfo6 libstdc++6`. |
+| Linux x64 and ARM64 | A C compiler and linker, libc development files, OpenSSL 3, zlib, libtinfo 6 and libstdc++. On Ubuntu 24.04 install `build-essential libssl3t64 zlib1g libtinfo6 libstdc++6`. |
 | Windows x64 | Visual Studio Build Tools with Desktop development with C++ and the Windows SDK. Run from an x64 Developer Command Prompt with `cl.exe` on PATH. |
 
 On **macOS or Linux**, the driver uses `cc` on PATH. Set `CC` to a

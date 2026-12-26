@@ -67,7 +67,7 @@ version and build the intended commit in a clean working tree. The following
 example uses version 0.1.0.
 
 ```sh
-make release-universal
+make release-universal VERSION=0.1.0
 make publish-preview VERSION=0.1.0
 make publish VERSION=0.1.0
 ```
@@ -145,6 +145,9 @@ your own credentials for details. The ordinary build remains available.
 See [GitHub's certificate guidance](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications)
 and [Apple's notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
+For Linux artifacts, follow the [tagged release steps](../README.md#linux-release-packages)
+after the relevant Linux job succeeds.
+
 ## Package retention
 
 After the Native compiler workflow finishes, GitHub Actions retains the
@@ -157,7 +160,10 @@ GitHub's normal expiration policy still applies to retained Actions artifacts.
 When a stable release is published, the newest published release with a
 complete notarized macOS compiler and Forge pair keeps its downloads.
 Older complete stable releases lose their notarized macOS archives and
-SHA256SUMS. Tags, source archives, notes, unrelated attachments, drafts,
+SHA256SUMS. Linux x64 and ARM64 each keep the latest complete stable pair
+and its platform-specific checksum file independently. Attach the Linux
+assets to the draft before publication so the release workflow sees them.
+Tags, source archives, notes, unrelated attachments, drafts,
 prereleases and incomplete releases are preserved. Creating a draft alone
 does not trigger this cleanup. GitHub may prevent deletion of immutable assets.
 

@@ -11,7 +11,7 @@ case "${1:-}" in
         endpoint=actions/artifacts
         gh api --paginate --slurp "$repo/actions/artifacts?per_page=100" \
             | jq '[.[].artifacts[] | select(.expired == false and
-                (.name | test("^crx-simula-(forge-)?(linux-x64|windows-x64|macos-(arm64|x86_64))(-signed)?$")))]' > "$work/files"
+                (.name | test("^crx-simula-(forge-)?(linux-(x64|arm64)|windows-x64|macos-(arm64|x86_64))(-signed)?$")))]' > "$work/files"
         # Only finished runs of this workflow are candidates. A run with a
         # cancelled matrix leg may still have usable packages on other systems.
         gh api --paginate --slurp "$repo/actions/workflows/native.yml/runs?per_page=100" \
@@ -44,14 +44,19 @@ case "${1:-}" in
         endpoint=releases/assets
         # A draft or prerelease must never displace a stable release.
         gh api --paginate --slurp "$repo/releases?per_page=100" | jq -r '
+            def plan($platform; $checksum):
+                ("^crx-simula-(forge-)?"+$platform+"[.]tar[.]gz$") as $pattern |
+                map(select(.assets as $assets | any($assets[];
+                    (.name | test($pattern) and startswith("crx-simula-forge-")) and
+                    (.name | sub("^crx-simula-forge-";"crx-simula-") as $base | any($assets[]; .name==$base))))) |
+                .[0].id as $latest | .[] | . as $release |
+                .assets[] | select(.name==$checksum or (.name | test($pattern))) |
+                [if $release.id==$latest then "keep" else "remove" end,.id,.name,$release.tag_name] | @tsv;
             [ .[][] | select(.draft==false and .prerelease==false and .published_at!=null) ] |
             sort_by(.published_at,.id) | reverse |
-            map(. as $release | [.assets[] | select(.name | test("^crx-simula-(forge-)?macos-(arm64|x86_64|universal)-notarized[.]tar[.]gz$"))] as $kits |
-                select(any($kits[]; .name | startswith("crx-simula-macos-") and
-                    (sub("^crx-simula-";"crx-simula-forge-") as $addon | any($kits[]; .name==$addon))))) |
-            .[0].id as $latest | .[] | . as $release |
-            .assets[] | select(.name=="SHA256SUMS" or (.name | test("^crx-simula-(forge-)?macos-(arm64|x86_64|universal)-notarized[.]tar[.]gz$"))) |
-            [if $release.id==$latest then "keep" else "remove" end,.id,.name,$release.tag_name] | @tsv
+            (plan("macos-(arm64|x86_64|universal)-notarized";"SHA256SUMS"),
+             plan("linux-arm64";"SHA256SUMS-linux-arm64"),
+             plan("linux-x64";"SHA256SUMS-linux-x64"))
         ' > "$work/plan"
         ;;
     *) echo "Usage: $0 builds|releases [--preview|--apply]" >&2; exit 2 ;;
