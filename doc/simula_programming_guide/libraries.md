@@ -2,6 +2,8 @@
 
 *Simula 67 Programming Guide* · [Contents](README.md) · [Index](index.md)
 
+Part Four gives the full procedures for [building class images](members.md), [calling SDK methods](sdk.md) and [combining the two libraries](integration.md).
+
 ## Make a small library
 
 A member name identifies a file. An external identifier identifies a declaration in that file. Keep these two names separate when deciding how to organize a library.

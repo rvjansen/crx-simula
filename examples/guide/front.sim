@@ -1,0 +1,16 @@
+external class Desk;
+begin
+    Desk class Counter;
+    begin
+        procedure print(key); text key;
+        begin
+            outtext(lookup(key)); outimage
+        end;
+        record("A","fold")
+    end;
+    ref(Counter) service;
+    service :- new Counter;
+    service.print("A");
+    service.record("A","bind");
+    service.print("A")
+end

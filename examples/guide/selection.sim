@@ -1,0 +1,6 @@
+begin
+    outint(rank('A'),4);
+    if 'A' < '0' then outtext(" letters first")
+                 else outtext(" digits first");
+    outimage
+end

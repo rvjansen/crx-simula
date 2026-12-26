@@ -1,0 +1,6 @@
+external class Tariff=prices;
+Tariff class Rush;
+begin
+    integer procedure charge(pages); integer pages;
+        charge := 10+rate*pages;
+end;

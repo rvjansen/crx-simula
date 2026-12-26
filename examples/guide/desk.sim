@@ -1,0 +1,11 @@
+external crexx class data.StringTreeMap as Notes;
+class Desk;
+begin
+    ref(Notes) entries;
+    procedure record(key,note); text key,note;
+        entries.put(key,note);
+    text procedure lookup(key); text key;
+        lookup :- entries.get(key);
+    entries :- new Notes;
+    inner
+end;

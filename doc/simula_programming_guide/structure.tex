@@ -1,3 +1,8 @@
+% Use the book's mixed-case monospace face for case-sensitive commands,
+% paths and output. The 1403 face renders lowercase letters as capitals.
+\lstset{basicstyle=\fontsize{11}{13}\selectfont\ttfamily,
+  columns=fullflexible,keywordstyle={},stringstyle={},commentstyle={},
+  literate={-}{{\texttt{-}}}1}
 \part{Preparing a Program}
 \setcounter{chapter}{-1}
 \input{installation}
@@ -13,6 +18,12 @@
 \input{migration}
 \input{diagnosis}
 \input{coroutines}
+\part{Compiler Operation and Class Libraries}
+\input{driver}
+\input{options}
+\input{members}
+\input{sdk}
+\input{integration}
 \part{Appendices}
 \appendix
 \renewcommand{\theHchapter}{appendix.\Alph{chapter}}

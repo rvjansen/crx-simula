@@ -1,0 +1,9 @@
+external class Rush=urgent;
+begin
+    ref(Tariff) job;
+    job :- new Tariff(3);
+    job.quote(4);
+    job :- new Rush(3);
+    job.quote(4);
+    outimage
+end

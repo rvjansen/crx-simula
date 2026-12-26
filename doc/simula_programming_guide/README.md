@@ -32,6 +32,14 @@ First edition · Working draft
 - [Chapter 9. Problem Determination and Storage](diagnosis.md)
 - [Chapter 10. Passing Control Between Objects](coroutines.md)
 
+### Part Four. Compiler operation and class libraries
+
+- [Chapter 11. Invoking the Compiler and Running a Job](driver.md)
+- [Chapter 12. Selecting Compiler and Runtime Options](options.md)
+- [Chapter 13. Building and Using Simula Class Libraries](members.md)
+- [Chapter 14. Calling cREXX Library Classes](sdk.md)
+- [Chapter 15. Combining and Installing Class Libraries](integration.md)
+
 ### Appendixes and index
 
 - [Appendix A. Answers to Exercises](answers.md)

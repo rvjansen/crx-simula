@@ -1,0 +1,8 @@
+class Tariff(rate); integer rate;
+virtual: procedure charge is integer procedure charge;;
+begin
+    integer procedure charge(pages); integer pages;
+        charge := rate*pages;
+    procedure quote(pages); integer pages;
+        outint(charge(pages),4);
+end;

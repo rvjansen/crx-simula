@@ -8,6 +8,8 @@ simc [ options ] input-file [ output-file ]
 
 Options precede the input. One or two leading hyphens are accepted. Use `--` before an input name beginning with a hyphen. With no output path, the driver normally uses the input directory and base name. Use explicit destinations in repeatable builds.
 
+For the order of operations, output handling and completion status, see [Chapter 11](driver.md). For interactions between settings, see [Chapter 12](options.md). The two library interfaces are described in [Chapter 13](members.md) and [Chapter 14](sdk.md).
+
 ## Select one action
 
 | Option | Product |

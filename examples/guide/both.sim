@@ -1,0 +1,12 @@
+external class StringTreeMap=treemap;
+begin
+    external crexx class data.StringTreeMap as RexxMap;
+    ref(StringTreeMap) local;
+    ref(RexxMap) sdk;
+    local :- new StringTreeMap;
+    sdk :- new RexxMap;
+    local.put("A","proof");
+    sdk.put("A","final");
+    outtext(local.get("A")); outchar('/');
+    outtext(sdk.get("A")); outimage
+end

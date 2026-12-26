@@ -1,0 +1,9 @@
+begin
+    integer jobs, pages;
+    jobs := inint;
+    while jobs > 0 do begin
+        pages := pages+inint;
+        jobs := jobs-1
+    end;
+    outtext("Pages"); outint(pages,4); outimage
+end

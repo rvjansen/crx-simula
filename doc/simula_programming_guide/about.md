@@ -14,6 +14,8 @@ For a first reading, work through Parts One and Two in order. A print shop has t
 
 For a program brought from an IBM installation, start with [Preparing a program](running.md) and [Converting a card program](migration.md). For an existing library, turn to [Combining separately compiled programs](libraries.md). For a wrong answer or a failed run, use [Problem determination](diagnosis.md).
 
+For operating instructions, turn to Part Four. Start with [the compiler command](driver.md) or [option selection](options.md). To install a library, choose [Simula class images](members.md), [cREXX classes](sdk.md) or [a program combining both](integration.md). The [command summary](commands.md) provides a quick lookup.
+
 The companion [Language Reference](../simula_language_reference/README.md) states the rules of the implementation. Links from the discussion lead to the relevant entries. The reference also distinguishes compatibility options from extensions.
 
 ## Conventions

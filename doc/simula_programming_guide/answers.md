@@ -35,4 +35,4 @@ To prove this experimentally, print the job number and time on separate complete
 
 ---
 
-[Previous](coroutines.md) · [Contents](README.md) · [Next — Appendix B. Compiler Command Summary](commands.md)
+[Previous](integration.md) · [Contents](README.md) · [Next — Appendix B. Compiler Command Summary](commands.md)

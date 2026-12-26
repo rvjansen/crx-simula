@@ -1,0 +1,18 @@
+begin
+    external crexx class data.StringTreeMap as Tickets;
+    external crexx class data.StringTreeMapIterator as Keys;
+    ref(Tickets) jobs;
+    ref(Keys) it;
+    text key, note;
+    jobs :- new Tickets;
+    note :- copy("fold");
+    jobs.put("B","bind");
+    jobs.put("A",note);
+    note.putchar('X');
+    it :- jobs.iterator;
+    while it.hasNext = 1 do begin
+        key :- it.next;
+        outtext(key); outchar(' ');
+        outtext(jobs.get(key)); outimage
+    end
+end
