@@ -89,7 +89,7 @@ precision hercules: build/check.rxbin
 	sh tests/check $@
 
 .PHONY: appendix
-INDEX_DECK ?= ../jcl/appendix-i.jcl
+INDEX_DECK ?= doc/programming_guide_360/jcl/appendix-i.jcl
 appendix: $(SIMC)
 	sh tests/ibm/appendix.sh "$(INDEX_DECK)"
 

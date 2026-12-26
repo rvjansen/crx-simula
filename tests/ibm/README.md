@@ -427,10 +427,11 @@ and compare build/ibm.txt with the corresponding release12.txt.
 
 ## Appendix I
 
-`make appendix` extracts the index builder and 18 input cards from the
-separately supplied Programmer's Guide deck. Override the default with
+`make appendix` tests the [original deck](../../doc/programming_guide_360/jcl/appendix-i.jcl)
+both by extracting the source and 18 input cards independently and by
+passing the complete deck to simc in IBM mode. Override the default with
 `make appendix INDEX_DECK=/path/to/appendix-i.jcl`. The test compiles
 the original source in card mode with IBM scope checks and ibm370
 arithmetic. It compares all 14 output lines against the [report](appendix-i.txt)
-from archived job 529, preserving spacing. The deck is outside the repository,
-so this target runs separately from the standard suite.
+from archived job 529, preserving spacing. The standard suite also tests source and data separation, inherited input,
+column 73 and duplicate source sections in [instream.sh](instream.sh).

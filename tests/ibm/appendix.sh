@@ -1,5 +1,5 @@
 #!/bin/sh
-# Use the separately supplied Programmer's Guide Appendix I deck.
+# Use the original Programmer's Guide Appendix I deck.
 set -eu
 deck=$1
 work=$(mktemp -d build/appendix.XXXXXXXX)
@@ -17,3 +17,8 @@ rxas "$work/index"
 if command -v timeout >/dev/null 2>&1; then timer=timeout; else timer=gtimeout; fi
 "$timer" 30 rxvm "$work/index" <"$work/GO" >"$work/output"
 diff -u tests/ibm/appendix-i.txt "$work/output"
+
+# Run the same unmodified deck through the native driver's in-stream reader.
+"$timer" 30 ./simc --mode ibm370 --ibm-scope --cards --sysin-cards --run \
+    "$deck" "$work/deck.rxbin" </dev/null >"$work/deck.out"
+diff -u tests/ibm/appendix-i.txt "$work/deck.out"

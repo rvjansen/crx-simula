@@ -18,7 +18,7 @@ Select the compiler options again when recompiling. A runner cannot change an ar
 
 ## Separate the two card readers
 
-Use `--cards` for a source deck with sequence numbers in columns 73 through 80. The driver takes at most the first 72 positions of each source line before translation. A short line stays short. Remove job control statements and decode the source to host text first. Expand tabs according to the original punching convention. A tab that appears to span several screen columns can move the apparent cut point.
+For a job containing control cards, see [Run a job deck directly](migration.md#run-a-job-deck-directly). Use `--cards` for a source deck with sequence numbers in columns 73 through 80. The driver takes at most the first 72 positions of each source line before translation. A short line stays short. Remove job control statements and decode the source to host text first. Expand tabs according to the original punching convention. A tab that appears to span several screen columns can move the apparent cut point.
 
 Use `--sysin-cards` for data read by the program. SYSIN starts with length 80 and position 81. Each INIMAGE reads one host line, pads a short line with blanks or discards positions beyond 80. The end image starts with `/*` followed by blanks. These rules matter to a program that tests positions or reads fixed fields, even if a simple ININT gives the same number in both modes.
 

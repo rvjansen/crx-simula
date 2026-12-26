@@ -36,6 +36,7 @@ Entries refer to the operating procedure or example in this volume. For language
 | Garbage collection | [Storage report](diagnosis.md#read-the-storage-report) |
 | IBM scope and labels | [Control transfers](options.md#reproduce-ibm-control-transfers) |
 | Installation | [Obtain the compiler](installation.md), [check the installation](installation.md#check-the-installation), [source build](installation.md#build-from-source) |
+| JCL and in-stream data | [Run a job deck](migration.md#run-a-job-deck-directly) |
 | Libraries, replacing a procedure | [Relinking](libraries.md#replace-a-procedure) |
 | Library deployment | [Installation failures](integration.md#diagnose-an-installation-failure) |
 | Library replacement | [Build order](members.md#replace-a-member-safely) |

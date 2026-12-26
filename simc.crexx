@@ -27,6 +27,7 @@ drive: procedure = .int
   source = ''
   output = ''
   cards = 0
+  ibmdeck = 0
   i = 1
   do while i <= parameters[0]
     flag = parameters[i]
@@ -51,6 +52,7 @@ drive: procedure = .int
         if i > parameters[0] then return help(2)
         n = n+1
         args[n] = parameters[i]
+        if flag == '--mode' then ibmdeck = lower(parameters[i]) = 'ibm370'
       end
     end
     i = i+1
@@ -113,13 +115,17 @@ drive: procedure = .int
   if work = '' then return problem('Cannot create temporary directory beside' output)
   base = work || '/program'
   result = 1
+  deck = 0
+  input = ''
   do
-    if cards then do
-      call trimcards source,work || '/cards'
-      source = work || '/cards'
+    if cards | (ibmdeck & mode <> '--relink') then do
+      deck = preparecards(source,work || '/cards',cards,ibmdeck,input)
+      if deck > 0 then source = work || '/cards'
     end
-    args[n+1] = source
-    result = build(executable,args,mode,asmtool,forge,windows,base,suffix,output)
+    if deck >= 0 then do
+      args[n+1] = source
+      result = build(executable,args,mode,asmtool,forge,windows,base,suffix,output)
+    end
   on signal notready
     result = problem('Cannot read or write files for' output)
   end
@@ -131,7 +137,8 @@ drive: procedure = .int
   if result = 0 & runafter then do
     program = .string[]
     program[1] = rxfs..abspath(output)
-    result = processrun(runner,program)
+    if deck = 2 then result = processrun(runner,program,.addressredirect.input_binary(input as .binary))
+    else result = processrun(runner,program)
   on signal channel_error
     return problem('Cannot launch' runner)
   end
@@ -148,21 +155,79 @@ canonical: procedure = .string
   if rxfs..chdir(saved) <> 0 then exit 1
   return resolved
 
-trimcards: procedure
-  arg source = .string, destination = .string
+/* Result: 0 original source, 1 staged source, 2 staged source with
+   in-stream GO input, -1 invalid deck. Never interpret EXEC or DSN. */
+preparecards: procedure = .int
+  arg source = .string, destination = .string, cards = .int, ibm = .int, expose input = .string
   data = readbinary(source) as .string
+  deck = 0
+  if ibm then do
+    first = 1
+    do while first <= length(data)
+      if pos(substr(data,first,1),'0d0a'x) = 0 then leave
+      first = first+1
+    end
+    deck = substr(data,first,2) = '//'
+  end
+  if deck = 0 & cards = 0 then return 0
   text = ''
+  section = ''
+  found = 0
+  result = 1
   start = 1
   do while start <= length(data)
     stop = pos('0a'x,data,start)
     if stop = 0 then stop = length(data)+1
     row = substr(data,start,stop-start)
-    if right(row,1) = '0d'x then row = left(row,length(row)-1)
-    text = text || left(row,min(72,length(row))) || '0a'x
     start = stop+1
+    if right(row,1) = '0d'x then row = left(row,length(row)-1)
+    if deck then do
+      marker = left(row,2)
+      if marker = '//' | marker = '/*' then do
+        section = ''
+        control = upper(left(row,min(length(row),72)))
+        dd = word(control,1)
+        if word(control,2) = 'DD' & wordpos(dd,'//SIM.SYSIN //SYSIN //GO.SYSIN') > 0 then do
+          if word(control,3) <> '*' then do
+            call problem 'Expected DD * for' dd
+            return -1
+          end
+          if dd = '//GO.SYSIN' then do
+            if found = 0 | result = 2 then do
+              call problem 'Unexpected GO.SYSIN in JCL deck'
+              return -1
+            end
+            result = 2
+            section = 'GO'
+          end
+          else do
+            if found then do
+              call problem 'Multiple Simula source sections in JCL deck'
+              return -1
+            end
+            found = 1
+            section = 'SIM'
+          end
+        end
+        /* Keep physical source card numbers in diagnostics. */
+        text = text || '0a'x
+        iterate
+      end
+      if section <> 'SIM' then do
+        if section = 'GO' then input = input || row || '0a'x
+        if found = 0 then text = text || '0a'x
+        iterate
+      end
+    end
+    if cards then row = left(row,min(72,length(row)))
+    text = text || row || '0a'x
+  end
+  if deck & found = 0 then do
+    call problem 'Missing SIM.SYSIN DD * in JCL deck'
+    return -1
   end
   call writebinary destination,text as .binary
-  return
+  return result
 
 build: procedure = .int
   arg tool = .string, args = .string[], mode = .string, asmtool = .string, forge = .string, windows = .int, base = .string, suffix = .string, output = .string
@@ -264,6 +329,7 @@ say '  -lib DIR       Find external modules in DIR (default: current directory).
 say '  -mode MODE     Arithmetic: native (binary64, default), decimal or ibm370.'
 say '  -charset NAME  unicode (default) or ebcdic for CHAR, RANK and comparisons.'
 say '                 ibm370 defaults to ebcdic unless -cim is used.'
+say '                 ibm370 accepts //SIM.SYSIN DD * and GO.SYSIN for -run.'
 say '  -digits N      Decimal precision from 1 to 1000 digits (default: 34).'
 say ''
 say 'IBM compatibility (off by default)'

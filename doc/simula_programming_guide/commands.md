@@ -46,7 +46,7 @@ For the order of operations, output handling and completion status, see [Chapter
 | `SIMULA_HOST_LINES=1` | Use physical line lengths and lookahead for plain named INFILE input |
 | `SIMULA_PARM` | Supply fields for the optional PARM operation |
 
-Set these in the environment of the running program. With `--run` the child inherits the driver's environment. The compiler does not interpret JCL.
+Set these in the environment of the running program. With `--run` the child inherits the driver's environment. In IBM mode the driver can [read in-stream source and GO data](migration.md#run-a-job-deck-directly) from a single deck. It does not execute JCL.
 
 ---
 

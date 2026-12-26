@@ -239,7 +239,16 @@ For IBM conventions use the *Simula Programmer’s Guide* for
 language”. [hello.sim](examples/hello.sim) uses the source from the
 guide's SIMCG smoke test. Supply decoded text with one record per line.
 Use `./simc --cards deck.sim` to discard columns after 72, including
-sequence numbers. Extract the Simula source from JCL first.
+sequence numbers. In `--mode ibm370`, simc also accepts a single decoded
+[job deck](doc/simula_programming_guide/migration.md#run-a-job-deck-directly)
+starting with `//`. It compiles the in-stream `//SIM.SYSIN DD *` or
+`//SYSIN DD *` source. With `--run`, an optional following `//GO.SYSIN DD *`
+supplies standard input for this run only. No JCL steps are executed.
+
+```sh
+./simc --mode ibm370 --cards --sysin-cards --ibm-scope --run \
+    doc/programming_guide_360/jcl/appendix-i.jcl build/index.rxbin
+```
 
 - Identifiers ignore case and use the first 12 characters by default.
   `--cim` makes subsequent characters significant. Text and
@@ -316,8 +325,7 @@ reference and share some programs with the IBM comparisons. Each checks
 output, a compile-time rejection or a runtime error. Run `make ibmprobes`
 for 29 additional IBM cases, including comparisons across arithmetic modes.
 
-With the separately supplied Programmer's Guide deck, run
-`make appendix INDEX_DECK=/path/to/appendix-i.jcl` to reproduce the
+Run `make appendix` with the included Programmer’s Guide deck to reproduce the
 [Appendix I index builder](tests/ibm/README.md#appendix-i) comparison.
 All 14 lines match the archived output from IBM job 529.
 
