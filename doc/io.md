@@ -8,6 +8,9 @@ SDK can build the compiler and run the recursive smoke test. Its assembler
 lacks the typed attribute instructions used for file objects. The local
 tests used cREXX 1.0.0-beta.3+local.g309f8b0562d8.
 
+See [UTF-8 file boundaries](utf8.md#file-boundaries) for the exact bytes
+written by ordinary, fixed, variable and CP037 output.
+
 ## Images and cursors
 
 `OUTCHAR`, `OUTTEXT` and formatted output edit a pending record. Positions
@@ -229,6 +232,9 @@ Writes are not atomic. Close explicitly and avoid concurrent writers.
 Abnormal termination can lose changes since the last successful save.
 The limit is 16,777,216 characters or bytes. This approach targets small
 data sets. It does not reproduce BDAM allocation or space reclamation.
+
+See [Why rxvm needs a file-positioning instruction](rxvm-file-positioning.md)
+for the current buffering costs and a proposed seek operation.
 
 ## Binary transfers
 

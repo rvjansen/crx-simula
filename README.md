@@ -197,6 +197,24 @@ a LONG REAL step or an operation with a LONG REAL variable. A value
 already stored in REAL retains its short rounding when widened. See the
 [measurements and limitations](doc/floating-point.md).
 
+## UTF-8 and character handling
+
+Save source as UTF-8 without a BOM. Text positions count Unicode code
+points. Identifiers use ASCII. Use `--charset unicode` or `--charset ebcdic`
+to select how CHAR, RANK and CHARACTER comparisons work.
+
+| Compilation options | Default character semantics | RANK('A') |
+| --- | --- | ---: |
+| Native or decimal arithmetic | Unicode | 65 |
+| `--mode ibm370` | IBM CP037 | 193 |
+| `--cim` with any arithmetic mode | Unicode | 65 |
+
+An explicit `--charset` takes precedence regardless of option order.
+For the previous character behavior with native arithmetic, run
+`./simc --charset ebcdic --run examples/utf8.sim`. File encoding remains
+independent and is controlled by SETACCESS. See the
+[UTF-8 technical note](doc/utf8.md) and [example](examples/utf8.sim).
+
 ## IBM source conventions
 
 The language reference is Dahl, Myhrhaug and Nygaard’s
@@ -312,7 +330,7 @@ declarations or an enclosing program. Two more cases, `rain` and `set`,
 pass output checks after corrections in temporary copies. The baseline
 excludes the [Lisp-style example](tests/compat/excluded/array-length-2.simula).
 
-Both modes have 74 exact output matches for unwrapped programs, up from
+Both modes have 75 exact output matches for unwrapped programs, up from
 11 in the [initial baseline](tests/compat/baseline.tsv). Build counts
 also include programs without full output checks. Run `make cim-compat`
 for focused tests. The generated reports are `build/compatibility.tsv`
@@ -387,7 +405,9 @@ archive and tests 20 programs using two class libraries. Try
   [typed virtual procedures](tests/ibm/probes/typed.sim) check the result
   type of the implementing method. [Reference expressions](tests/qualification.sim)
   support IF with NONE or a common prefix class, chained method calls,
-  QUA, IS, IN and THIS in nested INSPECT statements.
+  QUA, IS, IN and THIS in nested INSPECT statements. The
+  [technical note on inheritance](doc/inheritance.md) traces field access,
+  INNER and virtual calls through the generated cREXX assembly.
 - [Procedure-local classes](tests/localclass.sim) capture the declaring
   invocation’s variables. A local method can call a sibling procedure
   through [virtual dispatch](tests/localvirtual.sim). A [nested class](tests/nestedclass.sim)
@@ -409,8 +429,8 @@ archive and tests 20 programs using two class libraries. Try
 - [Image and record I/O](doc/io.md) includes buffered SYSOUT, SYSIN,
   image positioning and numeric editing on text and SUB fields. OUTIMAGE
   transmits the pending record. BREAKOUT writes a prompt without a newline.
-- CHARACTER comparisons, CHAR and RANK use IBM code page 037 for
-  Latin-1 characters. RANDINT uses the guide's multiplier 5**13 and
+- CHARACTER comparisons, CHAR and RANK follow the selected
+  [character semantics](#utf-8-and-character-handling). RANDINT uses the guide's multiplier 5**13 and
   modulus 2**32. A zero seed starts at one. DRAW, UNIFORM and NEGEXP use the
   same generator. In `ibm370` mode, seeds are signed 32-bit integers
   and UNIFORM uses the high 24 bits. NORMAL uses the signed coordinates
@@ -509,6 +529,9 @@ for measurements and limits.
 
 ## Compatibility limits
 
+See [compiler limits](doc/limits.md) for numeric bounds on source size,
+arrays, text, file images and precision.
+
 For callbacks without an IS profile the compiler infers scalar argument
 types at each call and checks the signature at runtime. Use an IS profile
 for array or NAME arguments. Switch actuals require a named switch. Virtual dispatch
@@ -523,7 +546,9 @@ when a program declares classes inside procedures. Tests also cover label
 expiration on normal block exit and re-entry.
 Full IBM coroutine sequencing and jumps across suspended frames remain
 unverified. [Direct files](doc/io.md#direct-files) buffer the entire file
-in memory and support one writer at a time.
+in memory and support one writer at a time. The [file-positioning
+note](doc/rxvm-file-positioning.md) explains why and proposes an rxvm
+seek instruction.
 Blocked IBM data sets and full printer behavior remain open.
 Text ordering follows the VM. Legacy P1 procedure objects and delayed
 NAME evaluations can postpone collection. Function calls and FOR loops

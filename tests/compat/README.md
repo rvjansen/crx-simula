@@ -50,8 +50,8 @@ Run `make cim-corpus` to regenerate `build/cim-compatibility.tsv`.
 ## Current results
 
 The [current report](current.tsv) retains the original filenames. On the
-local cREXX VM, 74 originals match the expected output, three compile as
-library modules, 21 are rejected and eleven have narrower checks.
+local cREXX VM, 75 originals match the expected output, three compile as
+library modules, 21 are rejected and ten have narrower checks.
 Stored reference results check the full
 event traces for the village, dining philosophers and coroutine sieve.
 These checks use VM arithmetic and do not establish bit-for-bit agreement
@@ -62,8 +62,8 @@ with IBM floating point.
 - `prime-decomposition` assembles with the BIGNUM module. The smoke suite
   checks the factors of 12 and 1957 in a build copy with smaller inputs.
 - `runtime-evaluation-in-an-environment` assumes ASCII CHAR(32) is a space.
-  The original produces a checked diagnostic. A build copy with a space
-  literal verifies that separate environments compute 2^5 − 2^3 = 24.
+  The original now computes 2^5 − 2^3 = 24 in Unicode mode. A separate
+  EBCDIC check uses a space literal.
 - `avl-tree-1`, `brace-expansion-1` and `pi-1` build the AVL, ARRAYLISTS
   and BIGNUM [class images](../../doc/modules.md). The AVL and brace
   expansion clients have output checks. The unmodified `pi-2` generates
@@ -71,8 +71,8 @@ with IBM floating point.
   after the first 40 digits.
 - `tokenize-a-string` stores SUB views in an object’s text array.
   `determine-if-a-string-is-numeric` reads the last character of a SUB
-  view. Its output fixture uses `<U+008D>` for the character produced
-  by CHAR(9) under CP037.
+  view. Its output fixture uses `<TAB>` for the tab produced
+  by CHAR(9) in Unicode mode.
 - `conways-game-of-life` checks five generations of a blinker and 30
   generations of a glider, with dead cells outside each grid.
 - In `array-concatenation` the comment before the second copy loop extends
@@ -93,8 +93,8 @@ with IBM floating point.
 - `safe-primes-and-unsafe-primes` assembles. Its sieve requests 10,000,001
   elements, exceeding the current ten-million-element runtime limit.
 
-- `string-length-2` passes with punctuation whose EBCDIC ranks are below
-  128. Its UTF-8 byte algorithm cannot generally use IBM RANK values.
+- `string-length-2` is checked with ASCII input only. Its UTF-8 byte
+  algorithm assumes GETCHAR reads bytes instead of decoded characters.
 - `count-in-octal` assembles. Its full loop would print 2,147,483,647
   records, so the adapted test exercises values 0 through 64.
 

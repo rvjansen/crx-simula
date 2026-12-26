@@ -18,6 +18,7 @@ labelflag = 0
 relinkflag = 0
 librarypath = '.'
 arithmetic = 'native'
+charset = ''
 precision = ''
 i = 1
 do while i <= argv[0]
@@ -28,11 +29,15 @@ do while i <= argv[0]
   else if option = '--cim' then cimflag = 1
   else if option = '--ibm-scope' then scopeflag = 1
   else if option = '--relink' then relinkflag = 1
-  else if option = '--mode' | option = '--digits' | option = '--lib' then do
+  else if option = '--mode' | option = '--digits' | option = '--charset' | option = '--lib' then do
     i = i+1
     if i > argv[0] then call usage
     if option = '--lib' then librarypath = argv[i]
     else if option = '--mode' then arithmetic = lower(argv[i])
+    else if option = '--charset' then do
+      charset = lower(argv[i])
+      if charset <> 'unicode' & charset <> 'ebcdic' then call usage
+    end
     else if argv[i] = '' then call usage
     else precision = argv[i]
   end
@@ -49,18 +54,23 @@ if precision <> '' then do
   if precision+0 < 1 | precision+0 > 1000 then call usage
 end
 else precision = '34'
+if charset = '' then do
+  charset = 'unicode'
+  if arithmetic = 'ibm370' & cimflag = 0 then charset = 'ebcdic'
+end
 if relinkflag then do
   if moduleflag then call usage
   call relink sourcefile,librarypath
 end
-else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag
+else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag,charset
 return
 usage: procedure
-say 'usage: simc [--cim] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
-  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int
+compile: procedure expose ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string
+  ebcdicchars = charsetname = 'ebcdic'
   cimstyle = cimarg
   syscards = cardsarg
   ibmlabels = labelarg
@@ -2033,8 +2043,8 @@ expression: procedure = .string expose tok kind backend names
       if realtype(t) = 0 then call checktype rhs,t
       if n > 9 & t <> 'I' & realtype(t) = 0 then call fail 'Expected numeric operands'
       if t = 'C' then do
-        lhs = ebcdicrank(lhs)
-        rhs = ebcdicrank(rhs)
+        lhs = characterrank(lhs)
+        rhs = characterrank(rhs)
         t = 'I'
       end
       if t = 'B' then t = 'I'
@@ -5095,30 +5105,45 @@ cp037table: procedure = .string
   if encode then return '0x00010203372d2e2f1605250b0c0d0e0f101112133c3d322618193f271c1d1e1f405a7f7b5b6c507d4d5d5c4e6b604b61f0f1f2f3f4f5f6f7f8f97a5e4c7e6e6f7cc1c2c3c4c5c6c7c8c9d1d2d3d4d5d6d7d8d9e2e3e4e5e6e7e8e9bae0bbb06d79818283848586878889919293949596979899a2a3a4a5a6a7a8a9c04fd0a107202122232415061728292a2b2c090a1b30311a333435360838393a3b04143eff41aa4ab19fb26ab5bdb49a8a5fcaafbc908feafabea0b6b39dda9b8bb7b8b9ab6465626663679e687471727378757677ac69edeeebefecbf80fdfefbfcadae594445424643479c4854515253585556578c49cdcecbcfcce170dddedbdc8d8edf'
   return '0x000102039c09867f978d8e0b0c0d0e0f101112139d8508871819928f1c1d1e1f80818283840a171b88898a8b8c050607909116939495960498999a9b14159e1a20a0e2e4e0e1e3e5e7f1a22e3c282b7c26e9eaebe8edeeefecdf21242a293bac2d2fc2c4c0c1c3c5c7d1a62c255f3e3ff8c9cacbc8cdcecfcc603a2340273d22d8616263646566676869abbbf0fdfeb1b06a6b6c6d6e6f707172aabae6b8c6a4b57e737475767778797aa1bfd0dddeae5ea3a5b7a9a7b6bcbdbe5b5dafa8b4d77b414243444546474849adf4f6f2f3f57d4a4b4c4d4e4f505152b9fbfcf9faff5cf7535455565758595ab2d4d6d2d3d530313233343536373839b3dbdcd9da9f'
 
-ebcdicrank: procedure = .string
+characterrank: procedure = .string expose ebcdicchars
   arg x = .string
   call checktype x,'C'
-  item = fresh('I')
-  r = reg(item)
-  ix = reg(fresh('I'))
+  point = fresh('I')
+  ix = reg(point)
   call emit 'load' ix || ',0'
   call emit 'strchar' ix || ',' || reg(x) || ',' || ix
+  if ebcdicchars = 0 then return point
+  item = fresh('I')
+  r = reg(item)
   call emit 'ichkrng' ix || ',0,255'
   call emit 'bgetu8' r || ',' || cp037table(1) || ',' || ix
   return item
 
-characterfn: procedure = .string expose tok
+characterfn: procedure = .string expose tok ebcdicchars
   fn = tok
   call scan
   call need '('
   x = expression(1)
   call need ')'
-  if fn = 'RANK' then return ebcdicrank(x)
+  if fn = 'RANK' then return characterrank(x)
   call checktype x,'I'
   item = fresh('C')
-  cp = reg(fresh('I'))
-  call emit 'ichkrng' reg(x) || ',0,255'
-  call emit 'bgetu8' cp || ',' || cp037table(0) || ',' || reg(x)
+  cp = reg(x)
+  if ebcdicchars then do
+    call emit 'ichkrng' cp || ',0,255'
+    cp = reg(fresh('I'))
+    call emit 'bgetu8' cp || ',' || cp037table(0) || ',' || reg(x)
+  end
+  else do
+    /* Unicode scalar values exclude the UTF-16 surrogate range. */
+    valid = fresh('L')
+    below = reg(fresh('B'))
+    call emit 'ichkrng' cp || ',0,1114111'
+    call emit 'ilt' below || ',' || cp || ',55296'
+    call emit 'brt' valid || ',' || below
+    call emit 'ichkrng' cp || ',57344,1114111'
+    call emit valid || ':'
+  end
   call emit 'load' reg(item) || ',""'
   call emit 'appendchar' reg(item) || ',' || cp
   return item

@@ -2,13 +2,18 @@
 set -eu
 check() {
     stem=build/$(basename "$1" .sim)
-    ./simc "$1" "$stem.rxas"
+    if [ "$#" -eq 3 ]; then
+        ./simc --charset "$3" "$1" "$stem.rxas"
+    else
+        ./simc "$1" "$stem.rxas"
+    fi
     rxas "$stem.rxas"
     rxvm "$stem.rxbin" >"$stem.actual"
     printf '%s\n' "$2" >"$stem.expected"
     diff -u "$stem.expected" "$stem.actual"
     echo "PASS $1"
 }
+sh tests/check-charset
 check examples/hello.sim 'Hello, World'
 check examples/factorial.sim '6! = 720'
 check examples/recursive.sim '5040/7'
@@ -45,7 +50,7 @@ check examples/points.sim '8 5'
 check tests/mainframe.sim '240 1930
  2 -1 -2  1
  1 2 4 6 9
-10'
+10' ebcdic
 check tests/parameters.sim '-13957'
 check tests/callback.sim '8'
 check tests/boundmethod.sim ' 715'
@@ -53,7 +58,7 @@ check tests/refcallback.sim '7'
 check tests/value-real.sim ' 3.5 2.0'
 check tests/jumps.sim 'ok'
 check tests/ibm/probes/typed.sim '2'
-check tests/ibm/probes/literal-rank.sim '129194131'
+check tests/ibm/probes/literal-rank.sim '129194131' ebcdic
 check tests/methodjump.sim '4'
 check tests/nonlocal.sim '123'
 check tests/switchscope.sim 'ok'
@@ -76,7 +81,7 @@ done
 # The solver assumes ASCII SPACE. Keep the original unchanged and exercise
 # all permutations, recursive method calls and divide-by-zero label exits.
 sed "s/SPACE := CHAR(32)/SPACE := ' '/" tests/compat/sources/24-game-solve.simula >build/solve-ebcdic.sim
-./simc build/solve-ebcdic.sim build/solve-ebcdic.rxas
+./simc --charset ebcdic build/solve-ebcdic.sim build/solve-ebcdic.rxas
 rxas build/solve-ebcdic
 echo '6 6 6 6' | rxvm build/solve-ebcdic.rxbin >build/solve-ebcdic.actual
 test "$(tail -1 build/solve-ebcdic.actual)" = '168 SOLUTIONS FOUND'
@@ -84,7 +89,7 @@ test "$(grep -c '=    24.0000$' build/solve-ebcdic.actual)" = 168
 test "$(wc -l <build/solve-ebcdic.actual | tr -d ' ')" = 170
 echo 'PASS 24-game solver with EBCDIC space'
 sed "s/SPACE := CHAR(32)/SPACE := ' '/" tests/compat/sources/runtime-evaluation-in-an-environment.simula >build/env-ebcdic.sim
-check build/env-ebcdic.sim '    24.000'
+check build/env-ebcdic.sim '    24.000' ebcdic
 check tests/qualification.sim '1123311 ok'
 check tests/arrayfield.sim '77'
 # End the original comment before the second array copy loop.

@@ -114,8 +114,7 @@ fixture: procedure = .string expose refdata nl
   b = pos(nl || '@',refdata,a)
   data = substr(refdata,a,b-a-1)
   data = changestr('|' || nl || '|',data,nl)
-  /* EBCDIC CHAR(9) maps to U+008D under CP037. */
-  data = changestr('<U+008D>',data,'c28d'x)
+  data = changestr('<TAB>',data,'09'x)
   return changestr('<CR>',data,'0d'x)
 
 startcase: procedure expose testroot work label
@@ -269,6 +268,10 @@ probes: procedure expose testroot work nl label
     call startcase key || '-' || word(row,3)
     stem = 'tests/cases/' || key
     flags = '--mode' word(row,3)
+    if word(row,4) = '--charset' then do
+      if wordpos(word(row,5),'unicode ebcdic') = 0 then call fail 'Invalid charset'
+      flags = flags '--charset' word(row,5)
+    end
     if word(row,4) = '--digits' then do
       if verify(word(row,5),'0123456789') <> 0 then call fail 'Invalid precision'
       flags = flags '--digits' word(row,5)
@@ -294,6 +297,7 @@ probes: procedure expose testroot work nl label
   end
   call startcase 'invalid'
   call reject '--mode unknown'
+  call reject '--charset unknown'
   call reject '--digits 7'
   call reject '--mode decimal --digits 0'
   call reject '--mode decimal --digits 1001'
@@ -379,14 +383,9 @@ corpus: procedure expose testroot work nl htab label
         if key = 'ordered-words' then call writefile work || '/unixdict.txt','abcdef' || nl || 'aabbcc' || nl || 'abc' || nl || 'defba' || nl
         call runcheck key,0
         state = 'passed'
-        if key = 'runtime-evaluation-in-an-environment' then do
+        if key = 'string-length-2' then do
           state = 'limited'
-          diag = 'ASCII SPACE assumption, see EBCDIC smoke test'
-          limited = limited+1
-        end
-        else if key = 'string-length-2' then do
-          state = 'limited'
-          diag = 'Punctuation only. UTF-8 algorithm incompatible with EBCDIC RANK'
+          diag = 'ASCII only. GETCHAR returns code points, not UTF-8 bytes'
           limited = limited+1
         end
         else passed = passed+1

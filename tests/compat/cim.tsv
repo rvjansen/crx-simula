@@ -86,7 +86,7 @@ reverse-a-string.simula	passed	-
 roman-numerals-decode.simula	passed	-
 roman-numerals-encode.simula	passed	-
 rot-13.simula	module	rot-13.smi
-runtime-evaluation-in-an-environment.simula	limited	ASCII SPACE assumption, see EBCDIC smoke test
+runtime-evaluation-in-an-environment.simula	passed	-
 safe-primes-and-unsafe-primes.simula	assembled	Needs an output check
 set.simula	corrected	Corrected temporary copy, output verified
 short-circuit-evaluation.simula	passed	-
@@ -99,7 +99,7 @@ sorting-algorithms-sleep-sort.simula	passed	-
 string-case.simula	wrapped	Original fragment with enclosing declarations or driver
 string-concatenation.simula	wrapped	Original fragment with enclosing declarations or driver
 string-length-1.simula	passed	-
-string-length-2.simula	limited	Punctuation only. UTF-8 algorithm incompatible with EBCDIC RANK
+string-length-2.simula	limited	ASCII only. GETCHAR returns code points, not UTF-8 bytes
 sum-multiples-of-3-and-5.simula	assembled	Needs an output check
 the-twelve-days-of-christmas.simula	passed	-
 tokenize-a-string-with-escaping.simula	passed	-

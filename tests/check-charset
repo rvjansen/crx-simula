@@ -1,0 +1,53 @@
+#!/bin/sh
+set -eu
+work=$(mktemp -d build/charset.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+
+cat >"$work/rank.sim" <<'SIM'
+begin
+    outint(rank('A'),0); outchar(' '); outint(rank('é'),0);
+    if 'a' < 'A' then outtext(" lower") else outtext(" upper");
+    outchar(char(rank('é'))); outimage
+end
+SIM
+check_rank() {
+    expected=$1
+    shift
+    ./simc "$@" --rxbin "$work/rank.sim" "$work/rank.rxbin"
+    test "$(rxvm "$work/rank.rxbin")" = "$expected"
+}
+unicode='65 233 upperé'
+ebcdic='193 81 loweré'
+check_rank "$unicode"
+check_rank "$unicode" --mode decimal
+check_rank "$ebcdic" --mode ibm370
+check_rank "$unicode" --cim --mode ibm370
+check_rank "$unicode" -charset unicode -mode ibm370
+check_rank "$ebcdic" --charset ebcdic --cim
+check_rank "$ebcdic" --mode decimal --charset ebcdic
+
+cat >"$work/scalars.sim" <<'SIM'
+begin integer i;
+    for i := 0, 255, 256, 55295, 57344, 128512, 1114111 do
+        if rank(char(i)) <> i then outtext("bad round trip");
+    if '😀' = char(128512) and '中' < '😀' then outtext("OK");
+    outimage
+end
+SIM
+./simc --rxbin "$work/scalars.sim" "$work/scalars.rxbin"
+test "$(rxvm "$work/scalars.rxbin")" = OK
+range_error() {
+    echo "begin $1 end" >"$work/bad.sim"
+    ./simc --charset "$2" --rxbin "$work/bad.sim" "$work/bad.rxbin"
+    status=0
+    rxvm "$work/bad.rxbin" 2>"$work/error" || status=$?
+    test "$status" = 8
+    grep -q 'SIGNAL OUT_OF_RANGE' "$work/error"
+}
+for value in -1 55296 57343 1114112; do
+    range_error "outchar(char($value))" unicode
+done
+range_error 'outchar(char(256))' ebcdic
+range_error "outint(rank('中'),0)" ebcdic
+range_error "if '😀' = '😀' then outimage" ebcdic
+echo 'PASS character modes, ordering and scalar boundaries'

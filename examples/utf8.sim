@@ -1,0 +1,12 @@
+begin
+    text t;
+    ! The last two code points are e and a combining acute accent ;
+    t :- copy("Aé中😀é");
+    outint(t.length, 0); outimage;
+    outtext(t.sub(2, 3)); outimage;
+    t.setpos(4);
+    outchar(t.getchar); outint(t.pos, 2); outimage;
+    t.sub(2, 1) := "😀";
+    outtext(t); outimage;
+    outint(rank('é'), 0); outchar(char(rank('é'))); outimage
+end

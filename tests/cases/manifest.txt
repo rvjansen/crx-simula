@@ -52,8 +52,8 @@ hfp-bits 0 ibm370 in/lowin out/lowout
 binary-bad-count 8 native
 binary-bad-rank 8 native
 binary-bad-type 8 native
-binary-array 0 native out/arrays
-binary-array 0 decimal out/arrays
+binary-array 0 native --charset ebcdic out/arrays
+binary-array 0 decimal --charset ebcdic out/arrays
 binary-array 0 ibm370 out/arrays
 binary-rank 0 ibm370 out/ranks
 binary-get 0 native
