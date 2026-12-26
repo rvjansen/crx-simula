@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+tools=${TEXTTOOLS:-"$HOME/apps/TextTools"}
+export PATH="$tools:$PATH"
+exec "${OOREXX:-$HOME/apps/oorexx_release/bin/rexx}" buildbooks.rexx "$@"

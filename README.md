@@ -14,6 +14,13 @@ It passes arguments directly to the tools without a command shell.
 For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 [comparison results](#compatibility-testing) and [known limits](#compatibility-limits).
 
+## Simula 67 books
+
+- [Programming Guide](doc/simula_programming_guide/README.md) — Run your first program, develop a print-shop simulation, convert card input and diagnose problems.
+- [Language Reference](doc/simula_language_reference/README.md) — Look up syntax, execution rules, system facilities, IBM options and implementation limits.
+
+[Build both PDF editions](doc/BUILDING.md) with TextTools and XeLaTeX.
+
 ## Run the native compiler
 
 Download the base package to compile and run Simula programs without

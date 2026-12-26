@@ -1,0 +1,51 @@
+# Appendix B. Compiler Command Summary
+
+*Simula 67 Programming Guide* · [Contents](README.md) · [Index](index.md)
+
+```text
+simc [ options ] input-file [ output-file ]
+```
+
+Options precede the input. One or two leading hyphens are accepted. Use `--` before an input name beginning with a hyphen. With no output path, the driver normally uses the input directory and base name. Use explicit destinations in repeatable builds.
+
+## Select one action
+
+| Option | Product |
+| --- | --- |
+| `--rxas` or omitted | Assembly source with suffix `.rxas` |
+| `--rxbin` | Assembled program with suffix `.rxbin` |
+| `--run` | Assembled program, followed by execution |
+| `--native` | Host executable, with `.exe` on Windows |
+| `--module` | Class or procedure member with suffix `.smi` |
+| `--relink` | Updated assembly from saved RXAS, normally `.linked.rxas` |
+| `--help` | Installed driver's usage information |
+
+## Select source and execution conventions
+
+| Option | Use |
+| --- | --- |
+| `--lib directory` | Search for Simula members. Default is the current directory. |
+| `--mode native` | Binary64 arithmetic, the default |
+| `--mode decimal --digits n` | Decimal arithmetic with 1 to 1000 digits, default 34 |
+| `--mode ibm370` | Experimental IBM hexadecimal arithmetic |
+| `--charset unicode` or `--charset ebcdic` | Select CHARACTER operations |
+| `--cards` | Keep the first 72 columns of source |
+| `--sysin-cards` | Supply 80-column SYSIN images |
+| `--ibm-scope` | Select IBM scope checks and lexical DETACH |
+| `--ibm-labels` | Select IBM treatment of switch elements as default LABEL actuals |
+| `--cim` | Enable long names and selected GNU Cim source conventions |
+
+## Selected execution settings
+
+| Setting | Effect |
+| --- | --- |
+| `SIMULA_GC_STATS=1` | Add the final storage report to standard output |
+| `SIMULA_STORAGE_BYTES=n` | Set the budget for the BITS enquiry |
+| `SIMULA_HOST_LINES=1` | Use physical line lengths and lookahead for plain named INFILE input |
+| `SIMULA_PARM` | Supply fields for the optional PARM operation |
+
+Set these in the environment of the running program. With `--run` the child inherits the driver's environment. The compiler does not interpret JCL.
+
+---
+
+[Previous](answers.md) · [Contents](README.md) · [Next — Index](index.md)
