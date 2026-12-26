@@ -4,7 +4,7 @@
 
 ## Select an installation
 
-Complete the [installation check](installation.md#check-the-installation) first. Work in the directory containing the driver and create a subdirectory called `build` for the results. On Windows substitute `.\simc.exe` for `./simc` in the examples.
+Complete the [installation check](installation.md#check-the-installation) first. Work in the directory containing the driver and create a subdirectory called `build` for the results. The examples use `./simc` and `./rxlean` for macOS, Linux and Git Bash. In PowerShell use `.\simc` and `.\rxlean`. In Command Prompt use `simc` and `rxlean`.
 
 ## Make the first run
 

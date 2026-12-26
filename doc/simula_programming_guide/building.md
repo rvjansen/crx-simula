@@ -15,7 +15,7 @@ make
 ./simc --run examples/recursive.sim
 ```
 
-The example prints 5040 and 7. On Windows use Git Bash with the Visual Studio x64 tools configured and invoke `./simc.exe`.
+The example prints 5040 and 7. On Windows use Git Bash with the Visual Studio x64 tools configured.
 
 With no target, Make selects `all`. The cREXX compiler and assembler translate the Simula compiler and its driver into two bytecode files under `build/compiler`. Forge links them with the runtime library and file system support to produce the executable.
 

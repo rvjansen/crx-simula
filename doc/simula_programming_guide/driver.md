@@ -37,7 +37,7 @@ On Windows, start in the directory containing `simc.exe`. Use one line for each 
 ```text
 mkdir build\guide\lib
 >build\guide\orders.dat echo 3 4 2 1
-.\simc.exe --run examples\guide\batch.sim build\guide\batch.rxbin ^
+simc --run examples\guide\batch.sim build\guide\batch.rxbin ^
     <build\guide\orders.dat >build\guide\report.txt
 type build\guide\report.txt
 ```
@@ -90,7 +90,7 @@ printf '2 6 5\n' >build/guide/tomorrow.dat
 ./rxlean build/guide/batch.rxbin <build/guide/tomorrow.dat
 ```
 
-The packaged runner prints totals 7 and 11. In a source checkout use `rxlean` from PATH in place of `./rxlean`. On Windows use `.\rxlean.exe` from the package. The runner needs the bytecode, its runtime dependencies and the data. A change to `batch.sim` has no effect on these runs until a successful translation replaces the bytecode.
+The packaged runner prints totals 7 and 11. In a source checkout use `rxlean` from PATH in place of `./rxlean`. From the package directory use `rxlean` in Command Prompt or `.\rxlean` in PowerShell. The runner needs the bytecode, its runtime dependencies and the data. A change to `batch.sim` has no effect on these runs until a successful translation replaces the bytecode.
 
 To inspect the boundary between the translator and the assembler, issue the following with a full SDK on PATH.
 

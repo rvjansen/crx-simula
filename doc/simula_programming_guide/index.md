@@ -46,6 +46,7 @@ Entries refer to the operating procedure or example in this volume. For language
 | Options | [Selection by step](options.md#decide-when-a-selection-takes-effect) |
 | Orders, pricing | [Procedure](orders.md) and [virtual operation](objects.md) |
 | Output filenames | [Stopping points](driver.md#select-the-stopping-point) |
+| PATH, compiler installation | [Run from another directory](installation.md#run-the-compiler-from-another-directory) |
 | Prefixes and INNER | [Operation selection](objects.md#select-the-operation-at-a-prefix-level) |
 | Queues, first in first out | [Waiting line](queues.md) |
 | Random service times | [Model checks](simulation.md#check-the-model-before-adding-variation) |
