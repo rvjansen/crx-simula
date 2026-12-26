@@ -54,7 +54,9 @@ Entries refer to the operating procedure or example in this volume. For language
 | StringTreeMap | [Two implementations](integration.md#give-the-two-maps-distinct-names) |
 | Subclassing with a cREXX field | [Desk and Counter](integration.md#place-a-crexx-object-in-a-simula-prefix) |
 | Switch elements | [Recorded transfer](migration.md#compare-a-recorded-transfer) |
+| Symbolic dump | [Inspect the state](debugging.md#inspect-the-state) |
 | Text fields | [Fixed fields](records.md) |
+| Tracing and profiling | [Execution counts](debugging.md#count-executions) |
 | Virtual matching | [Order class](objects.md) |
 
 ---

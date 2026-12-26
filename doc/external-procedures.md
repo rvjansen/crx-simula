@@ -5,6 +5,10 @@ Library](External_Procedure_Library.pdf), publication S.56.0, 1 November
 1973, including the SETCC addendum. Page numbers below refer to the
 printed guide.
 
+The [debugging procedures](simula_programming_guide/debugging.md) include
+TRACE, NOTRACE, TRACEON, TRACEOFF, TRACETXT, SYMBDUMP and the integer
+function TRACECNT.
+
 Use explicit declarations in a block, as in [the assembly test](../tests/assembly.sim).
 
 ```simula

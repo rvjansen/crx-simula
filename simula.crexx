@@ -18,6 +18,7 @@ scopeflag = 0
 inputflag = 0
 labelflag = 0
 relinkflag = 0
+diagnostics = ''
 librarypath = '.'
 arithmetic = 'native'
 charset = ''
@@ -25,7 +26,17 @@ precision = ''
 i = 1
 do while i <= argv[0]
   option = argv[i]
-  if option = '--module' then moduleflag = 1
+  if wordpos(option,'--trace --symbdump --profile') > 0 then diagnostics = diagnostics option
+  else if left(option,8) = '--trace=' then do
+    sizearg = substr(option,9)
+    if left(sizearg,1) = '-' then sizearg = substr(sizearg,2)
+    if sizearg = '' | length(sizearg) > 6 then call usage
+    do digit = 1 to length(sizearg)
+      if pos(substr(sizearg,digit,1),'0123456789') = 0 then call usage
+    end
+    diagnostics = diagnostics option
+  end
+  else if option = '--module' then moduleflag = 1
   else if option = '--sysin-cards' then inputflag = 1
   else if option = '--ibm-labels' then labelflag = 1
   else if option = '--cim' then cimflag = 1
@@ -60,18 +71,19 @@ if charset = '' then do
   charset = 'unicode'
   if arithmetic = 'ibm370' & cimflag = 0 then charset = 'ebcdic'
 end
+if diagnostics <> '' & (moduleflag | relinkflag) then call usage
 if relinkflag then do
   if moduleflag then call usage
   call relink sourcefile,librarypath
 end
-else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag,charset
+else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag,charset,diagnostics
 return
 usage: procedure
-say 'usage: simc [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc [--trace[=N]] [--symbdump] [--profile] [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
-  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string
+compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln debug dbsites dbvars dbclasses dbopts dbsymbols
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string, dbargs = .string
   ebcdicchars = charsetname = 'ebcdic'
   cimstyle = cimarg
   syscards = cardsarg
@@ -101,6 +113,11 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
   code = ''
   count = 1
   globals = 114
+  dbopts = dbargs
+  dbsites = 1 /* Site 1 belongs to the scheduler. */
+  dbclasses = ''
+  dbvars = ''
+  debug = 0
   bitsrequest = 0
   bitarrays = ''
   safepoints = ''
@@ -126,6 +143,10 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
      the requested transfer. g20 propagates suspension up the VM stack. */
   if unit | pos('EXTERNAL',upper(src)) > 0 then call prepareunits
   sourcecase = upper(src)
+  controls = pos('ASSEMBLY',sourcecase) > 0 | pos('OSSIMULA',sourcecase) > 0
+  controls = controls & (pos('TRACE',sourcecase) > 0 | pos('SYMBDUMP',sourcecase) > 0)
+  dbsymbols = controls | wordpos('--symbdump',dbopts) > 0
+  debug = (unit = 0) & (dbopts <> '' | controls)
   timerdepth = 0
   timed = (unit = 0) & pos('SETTIME',sourcecase) > 0
   if timed then do
@@ -133,6 +154,7 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
     globals = 117
     call emit 'load g114,0'
   end
+  if debug then globals = 150
   canescape = 0
   transfers = timed | unit | wordpos('TRANSFERS',objectoptions) > 0 | pos('GO',sourcecase) > 0 | pos('LABEL',sourcecase) > 0 | pos('SWITCH',sourcecase) > 0
   if transfers then do
@@ -327,6 +349,7 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
   if transfers then call jumpdispatch
   if globals > 0 then say '.globals=' || globals
   say 'main() .locals=' || (count+1)
+  if debug then call dbinit
   if backend <> 'native' then say ' setnumdgts' workingdigits
   if backend = 'ibm370' then do
     say ' load g46,1048576.0d'
@@ -347,6 +370,7 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
     say ' load g8,0'
   end
   say code || funcs
+  if debug then call dbruntime
   call crexximports
   /* The packaged beta.3 assembler can still run scalar programs without
      the later attribute instructions used by the Simula heap. */
@@ -812,8 +836,14 @@ need: procedure expose tok
   call scan
   return
 
-emit: procedure expose code backend
+emit: procedure expose code backend debug
   arg line = .string
+  if debug then do
+    if left(line,5) = 'exit ' then do
+      if line = 'exit 1' | line = 'exit 8' then code = code || ' call db_failure()' || '0a'x
+      else code = code || ' call db_finish()' || '0a'x
+    end
+  end
   if backend <> 'native' then line = numericline(line,1)
   code = code || ' ' || line || '0a'x
   return
@@ -1138,6 +1168,8 @@ librarydecl: procedure = .string expose names slots tok
   entries = entries 'BITSININ BITSINRE BITSINSI BITSINLR BITSINRF BITSINCH'
   entries = entries 'DATE FILENAME LINECNT MAXLOC SMALLREAL MAXREAL SMALLONG MAXLONGR READINTO WRITEOUT GET PUT SETTIME BITS'
   results = 'IIFSSSIIVVAA' || 'IIIIII' || 'SSIIFFFFVVVVVI'
+  entries = entries 'TRACE NOTRACE TRACEON TRACEOFF TRACECNT SYMBDUMP TRACETXT'
+  results = results || 'VVVVIVV'
   implicit = tok = '%'
   t = 'V'
   call scan
@@ -1200,6 +1232,11 @@ libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused i
   if wordpos(fn,libraryused) = 0 then libraryused = libraryused fn
   result = fresh(substr(entry,2))
   r = reg(result)
+  if fn = 'TRACECNT' then do
+    call dbcontrol fn
+    call emit 'copy' r || ',g130'
+    return result
+  end
   if fn = 'MAXINT' then call emit 'load' r || ',2147483647'
   else if fn = 'BITS' then do
     bitsrequest = 1
@@ -1752,6 +1789,10 @@ librarystmt: procedure expose tok
   fn = tok
   entry = lookup()
   if entry <> 'XV' then call fail 'Expected external procedure without result'
+  if wordpos(fn,'TRACE NOTRACE TRACEON TRACEOFF SYMBDUMP TRACETXT') > 0 then do
+    call dbcontrol fn
+    return
+  end
   if fn = 'SETTIME' then do
     call settimer
     return
@@ -1799,7 +1840,7 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose bitarrays current timed timerdepth localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates
+block: procedure expose bitarrays current timed timerdepth localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates dbvars dbsymbols
   arg mainblock = .int
   declaredblock = mainblock
   outerarrays = bitarrays
@@ -1810,6 +1851,7 @@ block: procedure expose bitarrays current timed timerdepth localroots names slot
   call need 'BEGIN'
   outer = names
   saved = slots
+  outervars = dbvars
   localnames = ''
   switches = ''
   pending = ''
@@ -2105,10 +2147,14 @@ block: procedure expose bitarrays current timed timerdepth localroots names slot
   do s = 1 to words(switches)
     call initswitch word(switches,s)
   end
+  if dbsymbols then call dbbindings localnames
+  call dbevent ln,12,'FIRST STATEMENT',''
   do while tok <> 'END'
     if tok <> ';' then call statement
     if tok <> 'END' then call need ';'
   end
+  call dbsnapshot
+  dbvars = outervars
   if mainblock & timed then call timerpoll
   if declaredblock then timerdepth = timerdepth-1
   do jlabel = 1 to words(here)
@@ -2373,10 +2419,18 @@ timerpoll: procedure
 
 /* BITS requests the ordinary safe-point trace before evaluation. Never
    sweep in the middle of an expression with unrooted temporary operands. */
-statement: procedure expose bitsrequest code
+statement: procedure expose bitsrequest code ln tok debug kind
   prior = bitsrequest
   bitsrequest = 0
   start = length(code)
+  if debug & kind = 'ID' then do
+    call dbsnapshot
+    if tok <> 'WHILE' then call dbevent ln,23,'STATEMENT' tok,''
+    if tok = 'DETACH' then call dbevent ln,4,tok,''
+    if tok = 'GOTO' | tok = 'GO' then call dbevent ln,7,tok,''
+    if tok = 'INNER' then call dbevent ln,10,tok,''
+    if tok = 'PASSIVATE' | tok = 'WAIT' then call dbevent ln,14,tok,''
+  end
   call statementbody
   if bitsrequest then code = left(code,start) || ' load g91,0' || '0a'x || substr(code,start+1)
   bitsrequest = prior
@@ -2422,6 +2476,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
     call emit skipgc || ':'
   end
   cmd = tok
+  cmdline = ln
   value = ''
   if cmd = 'GOTO' | cmd = 'GO' then do
     call scan
@@ -2543,7 +2598,11 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
     call scan
     top = fresh('L')
     done = fresh('L')
-    if cmd = 'WHILE' then call emit top || ':'
+    if cmd = 'WHILE' then do
+      call emit top || ':'
+      call dbsnapshot
+      call dbevent cmdline,23,'STATEMENT WHILE',''
+    end
     test = expression(1)
     call checktype test,'B'
     call emit 'brf' done || ',' || reg(test)
@@ -2619,7 +2678,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
       target = substr(target,2)
     end
     if left(target,1) = 'R' then do
-      if tok = ':-' then call storeref target,offset
+      if tok = ':-' then call storeref target,offset,cmd,cmdline
       else do
         if offset <> '' then target = readfield(offset,target)
         call objectstmt target
@@ -2659,6 +2718,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
     if offset <> '' then call emit 'attrset' || component(target) reg(target) || ',' || offset || ',' || reg(value)
     else if byvalue & t = 'S' then call textassign target,value
     else call emit 'copy' reg(target) || ',' || reg(value)
+    call dbevent cmdline,0,'ASSIGN' cmd,value
   end
   return
 
@@ -2790,8 +2850,10 @@ renderfield: procedure = .string expose realused backend
 
 /* Each list element branches to one shared body. The selector sends
    control back to the right increment, retest or next list element. */
-forloop: procedure expose tok looplimit
+forloop: procedure expose tok looplimit ln
   call need 'FOR'
+  controlname = tok
+  controlline = ln
   v = lookup()
   if left(v,1) = 'Z' then do
     owner = substr(v,2,pos('#',v)-2)
@@ -2881,6 +2943,7 @@ forloop: procedure expose tok looplimit
   call need 'DO'
   call emit 'br' done
   call emit bodylabel || ':'
+  call dbevent controlline,0,'ASSIGN' controlname,v
   call statement
   looplimit = outerlimit
   do i = 1 to words(resumes)-1
@@ -3141,7 +3204,7 @@ callbackruntime: procedure expose callbacks bindings
     end
     say word(route,1) ' .locals=' || high
     say body || ' say "Procedure signature mismatch"'
-    say ' exit 1'
+    call dbexit 1
   end
   return
 
@@ -3363,7 +3426,10 @@ jumpdispatch: procedure expose jumpowner destinations current
     call emit 'say "Inactive label activation"'
     call emit 'exit 1'
   end
-  else call emit 'ret'
+  else do
+    call dbpop
+    call emit 'ret'
+  end
   return
 
 /* Signatures are P, result type, argument types, colon, RXAS entry. */
@@ -3540,7 +3606,7 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   kind = savedkind
   return
 
-compilebody: procedure expose looplimit localroots pollreg objectname canescape retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod
+compilebody: procedure expose looplimit localroots pollreg objectname canescape retained context jumpowner destinations transfers current retval names slots idx ln tok kind count code funcs methodstates resumable withinmethod dbvars dbsymbols debug
   arg record = .string, methodinfo = .int
   outerlimit = looplimit
   looplimit = ''
@@ -3646,7 +3712,20 @@ compilebody: procedure expose looplimit localroots pollreg objectname canescape 
     call emit 'load' reg(retval) || ',' || initial
     if typ = 'S' then call textframe retval
   end
+  outervars = dbvars
+  dbvars = ''
+  if dbsymbols then call dbbindings params
+  firstline = ln
+  if debug then do
+    call dbsnapshot
+    call dbevent firstline,1,'CALLING' pname,''
+  end
   call statement
+  if debug then do
+    call dbevent firstline,3,'EXIT' pname,retval
+    call dbpop
+  end
+  dbvars = outervars
   if typ = 'V' then call emit 'ret'
   else call emit 'ret' reg(retval)
   if transfers then call jumpdispatch
@@ -3683,6 +3762,12 @@ compilebody: procedure expose looplimit localroots pollreg objectname canescape 
     call methodframe aliases,allocate,restore
   end
   else code = allocate || restore || aliases || code
+  if debug then do
+    usercode = code
+    code = ''
+    call dbpush pname
+    code = code || usercode
+  end
   withinmethod = outermethod
   methodstates = outerstates
   funcs = funcs || entry || ' .locals=' || (count+1) || '0a'x || code
@@ -3905,6 +3990,7 @@ endcall: procedure expose context withinmethod methodstates states
     if withinmethod then call savepoint words(methodstates)
     else do
       call emit 'attrseti g10,r' || (classframe(context)+1) || ',' || words(states)
+      call dbpop
       call emit 'ret g27'
     end
     call emit ready || ':'
@@ -3920,7 +4006,7 @@ classstorage: procedure = .string expose globals
   globals = globals+1
   return t || 'g' || (globals-1)
 
-classdecl: procedure expose names slots tok kind current idx ln
+classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymbols
   arg base = .string
   if foreignclass(base) then call fail 'Cannot prefix with a cREXX class'
   if kind <> 'ID' then call fail 'Expected class name'
@@ -4141,6 +4227,23 @@ classdecl: procedure expose names slots tok kind current idx ln
   do i = 1 to words(fields)
     names = counter || '.' || word(fields,i) names
     slots = word(vectors,i) slots
+  end
+  if dbsymbols then do
+    classinfo = substr(counter,2) || ':' || cname
+    do i = 1 to words(fields)
+      classinfo = classinfo || ':' || word(fields,i) || ':' || word(translate(word(vectors,i),' ',':'),1)
+    end
+    if base <> '' then do
+      parenttag = substr(classkey(base),2)
+      do ancestor = 1 to words(dbclasses)
+        inheritedinfo = word(dbclasses,ancestor)
+        if left(inheritedinfo,length(parenttag)+1) <> parenttag || ':' then iterate
+        startfields = pos(':',inheritedinfo,pos(':',inheritedinfo)+1)
+        if startfields > 0 then classinfo = classinfo || substr(inheritedinfo,startfields)
+        leave
+      end
+    end
+    dbclasses = dbclasses classinfo
   end
   /* Hide both the forward and final bindings outside the owner. */
   if children <> '' then do
@@ -4364,8 +4467,10 @@ allocateinstance: procedure = .string expose system names gcclasses transfers
   end
   return item
 
-newobject: procedure = .string expose tok names
+newobject: procedure = .string expose tok names ln
   if tok = 'NEW' then call scan
+  dbname = tok
+  dbline = ln
   cls = lookup()
   call checktype cls,'K'
   if foreignclass(cls) then return sdkcall(cls,'','§factory',0)
@@ -4401,6 +4506,7 @@ newobject: procedure = .string expose tok names
     end
   end
   if arity > 0 then call need ')'
+  call dbevent dbline,2,'GENERATING' dbname,item
   if wordpos('#rule' || classkey(cls),names) > 0 & subtype(cls,'Kg24:0') = 0 then do
     call emit 'call1' reg(fresh('I')) || ',drive(),' || counter
     call checktransfer
@@ -5201,7 +5307,7 @@ inputruntime: procedure expose syscards cardimage
   say ' ret r1'
   say 'badreal:'
   say ' say "Invalid real input"'
-  say ' exit 1'
+  call dbexit 1
   say 'infrac() .locals=11'
   say ' load r10,1'
   say ' br parseinteger'
@@ -5268,7 +5374,7 @@ inputruntime: procedure expose syscards cardimage
   say ' ret r1'
   say 'invalidint:'
   say ' say "Expected integer input"'
-  say ' exit 1'
+  call dbexit 1
   return
 
 /* 360/370 Programmer's Guide, Random drawing procedures.
@@ -5558,6 +5664,8 @@ makethunk: procedure = .string expose pollreg transfers thunkexit tok idx kind t
   lastfield = ''
   oldexit = thunkexit
   if transfers then thunkexit = fresh('L')
+  thline = ln
+  call dbevent thline,8,'THUNK',''
   if t = 'J' then x = bindjump('NJ')
   else x = expression(1)
   if realtype(t) then x = asreal(x,t)
@@ -5568,6 +5676,7 @@ makethunk: procedure = .string expose pollreg transfers thunkexit tok idx kind t
     call emit 'refmake a2,' || addrreg
   end
   else if x = binding then call emit 'refmake a2,' || reg(x)
+  call dbevent thline,9,'THUNK COMPLETE',''
   call emit 'ret' reg(x)
   if transfers then do
     call emit thunkexit || ':'
@@ -5595,7 +5704,7 @@ nameruntime: procedure expose thunks
     say ' ret r2'
     say 'skip' || entry || ':'
   end
-  say ' exit 1'
+  call dbexit 1
   return
 
 evaluateactual: procedure = .string expose needthunk
@@ -5796,12 +5905,13 @@ qualify: procedure expose names slots
   return
 
 storeref: procedure
-  arg target = .string, offset = .string
+  arg target = .string, offset = .string, dbname = .string, dbline = .int
   call need ':-'
   value = expression(1)
   call qualify value,refclass(target)
   if offset = '' then call emit 'copy' reg(target) || ',' || reg(value)
   else call emit 'attrseti' reg(target) || ',' || offset || ',' || reg(value)
+  call dbevent dbline,0,'ASSIGN' dbname,value
   return
 
 thisobject: procedure = .string expose context names slots
@@ -5863,9 +5973,10 @@ refattribute: procedure = .string expose system
   end
   return readfield(r,field)
 
-objectstmt: procedure expose tok system
+objectstmt: procedure expose tok system ln
   arg start = .string
   obj = start
+  dbline = ln
   do forever
     if tok = 'QUA' then do
       call scan
@@ -5890,6 +6001,7 @@ objectstmt: procedure expose tok system
       return
     end
     if system <> '' & wordpos(attr,'OUT INTO FOLLOW PRECEDE CLEAR') > 0 then do
+      call dbevent dbline,21+(attr <> 'OUT'),attr,obj
       call setoperation obj,attr
       return
     end
@@ -5918,7 +6030,7 @@ objectstmt: procedure expose tok system
       return
     end
     if left(field,1) = 'P' then call dispatch cls,attr,field,owner
-    else if left(field,1) = 'R' then call storeref field,owner
+    else if left(field,1) = 'R' then call storeref field,owner,attr,dbline
     else if left(field,1) = 'S' then do
       cell = readfield(owner,field)
       if tok = '.' then call textedit cell
@@ -5930,6 +6042,7 @@ objectstmt: procedure expose tok system
         call checktype source,'S'
         if assignvalue then call textassign cell,source
         else call emit 'copy' reg(cell) || ',' || reg(source)
+        call dbevent dbline,0,'ASSIGN' attr,source
       end
     end
     else do
@@ -5938,6 +6051,7 @@ objectstmt: procedure expose tok system
       if realtype(left(field,1)) then val = asreal(val,left(field,1))
       call checktype val,left(field,1)
       call emit 'attrset' || component(field) reg(field) || ',' || owner || ',' || reg(val)
+      call dbevent dbline,0,'ASSIGN' attr,val
     end
     return
   end
@@ -6054,8 +6168,10 @@ setruntime: procedure
 /* Each instance owns a register frame in g9 and a program counter
    in g10. A transfer returns a new object index to the dispatch loop,
    so alternating RESUMEs never grow the VM call stack. */
-operating: procedure expose looplimit pollreg system localroots withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind
+operating: procedure expose looplimit pollreg system localroots withinmethod jumpowner destinations transfers names slots tok code count funcs current context states bodies innerchain finishedidx finishedln idx ln kind dbvars
   arg cls = .string
+  outervars = dbvars
+  dbvars = ''
   j = 0
   savednames = names
   savedslots = slots
@@ -6101,6 +6217,7 @@ operating: procedure expose looplimit pollreg system localroots withinmethod jum
     call emit 'copy' jumpowner || ',g75'
   end
   lasttok = tok
+  call dbevent ln,11,'STARTING PREFIX','I' || substr(receiverreg,2)
   call nextrule 1
   idx = finishedidx
   ln = finishedln
@@ -6110,7 +6227,9 @@ operating: procedure expose looplimit pollreg system localroots withinmethod jum
     tok = ';'
     kind = 'OP'
   end
+  call dbevent ln,13,'TERMINATED','I' || substr(receiverreg,2)
   call emit 'attrseti g10,' || receiverreg || ',-1'
+  call dbpop
   call emit 'ret 0'
   if transfers then call jumpdispatch
   destinations = oldtargets
@@ -6120,6 +6239,7 @@ operating: procedure expose looplimit pollreg system localroots withinmethod jum
   frame = reg(fresh('I'))
   state = reg(fresh('I'))
   flag = reg(fresh('B'))
+  call dbpush 'OBJECT'
   call emit 'copy' receiverreg || ',a1'
   /* Permission belongs to this dispatch, not to the saved continuation.
      A process can resume later under an opaque caller. */
@@ -6148,6 +6268,7 @@ operating: procedure expose looplimit pollreg system localroots withinmethod jum
   slots = savedslots
   context = oldcontext
   current = oldcurrent
+  dbvars = outervars
   states = oldstates
   innerchain = oldchain
   withinmethod = oldmethod
@@ -6164,6 +6285,7 @@ savepoint: procedure
   call emit 'attrlink' frame || ',' || stack || ',g26'
   call emit 'attrlink' stack || ',' || frame || ',1'
   call emit 'load' stack || ',' || point
+  call dbpop
   call emit 'ret 0'
   return
 
@@ -6184,6 +6306,7 @@ suspend: procedure expose states context withinmethod methodstates
   point = fresh('L')
   states = states point
   call emit 'attrseti g10,r' || (classframe(context)+1) || ',' || words(states)
+  call dbpop
   call emit 'ret' nextobj
   call emit point || ':'
   return
@@ -6216,7 +6339,7 @@ driveruntime: procedure expose bodies transfers
     say 'skipobject' || tag || ':'
   end
   say ' say "Object has no operating rule"'
-  say ' exit 1'
+  call dbexit 1
   if transfers then do
     say 'abortobject:'
     say ' attrseti g10,r1,-1'
@@ -6250,8 +6373,9 @@ issimstmt: procedure = .boolean expose system
   if wordpos(cmd,'RESUME DETACH CALL') > 0 then return 1
   return system = 'SIMULATION' & wordpos(cmd,'ACTIVATE REACTIVATE HOLD PASSIVATE WAIT CANCEL') > 0
 
-simstatement: procedure expose names ibmscope tok context driveused methodstates withinmethod transfers
+simstatement: procedure expose ln names ibmscope tok context driveused methodstates withinmethod transfers
   cmd = tok
+  origin = ln
   call scan
   sink = reg(fresh('I'))
   if cmd = 'PASSIVATE' then do
@@ -6272,7 +6396,9 @@ simstatement: procedure expose names ibmscope tok context driveused methodstates
   call need '('
   val = expression(1)
   call need ')'
+  if cmd = 'CANCEL' then call dbevent origin,15,cmd,val
   if cmd = 'RESUME' | cmd = 'CALL' then do
+    call dbevent origin,5+(cmd = 'CALL'),cmd,val
     driveused = 1
     call checktype val,'R'
     valid = fresh('L')
@@ -6340,6 +6466,7 @@ simstatement: procedure expose names ibmscope tok context driveused methodstates
   val = promote(val)
   due = reg(fresh('F'))
   call emit 'fadd' due || ',g14,' || reg(val)
+  call dbevent origin,17,'HOLD UNTIL','F' || substr(due,2)
   if withinmethod then do
     mainhold = fresh('L')
     held = fresh('L')
@@ -6402,8 +6529,9 @@ queuecall: procedure expose names pollreg current context
   if safe then call callerroots 0
   return
 
-activateprocess: procedure expose tok context
+activateprocess: procedure expose tok context ln
   arg cmd = .string
+  origin = ln
   obj = expression(1)
   call checktype obj,'R'
   if refclass(obj) <> 'Kg22:0' then call qualify obj,'Kg24:0'
@@ -6411,6 +6539,7 @@ activateprocess: procedure expose tok context
   mode = reg(fresh('I'))
   sink = reg(fresh('I'))
   immediate = 1
+  call dbevent origin,16,cmd,obj
   relative = tok = 'BEFORE' | tok = 'AFTER'
   anchor = ''
   if relative then do
@@ -6418,6 +6547,7 @@ activateprocess: procedure expose tok context
     call scan
     anchor = expression(1)
     call qualify anchor,'Kg24:0'
+    call dbevent origin,18+immediate,word('AFTER BEFORE',1+immediate),anchor
   end
   else if tok = 'DELAY' | tok = 'AT' then do
     timing = tok
@@ -6500,7 +6630,7 @@ processquery: procedure = .string
   end
   return value
 
-eventruntime: procedure expose transfers
+eventruntime: procedure expose transfers debug
   /* The dense list g33 contains only scheduled processes. g35 maps
      process IDs to positions so cancellation can move the tail into
      the vacated slot without changing the event ordering keys. */
@@ -6672,6 +6802,15 @@ eventruntime: procedure expose transfers
   say ' call1 r4,successor(),r2'
   say ' ichkrng r4,1,g4'
   say numericline('attrgetf g14,r4,g15',0)
+  if debug then do
+    say ' load g120,1'
+    say ' load g121,20'
+    say ' load g118,"SIMULATION CLOCK"'
+    say ' copy g119,g14'
+    say ' ' || dbconvert('F') 'g119'
+    say ' concat g119," = ",g119'
+    say ' call db_event()'
+  end
   say ' call1 r3,dequeue(),r4'
   say ' copy g18,r4'
   say ' ieq r5,r4,1'
@@ -7091,7 +7230,7 @@ normalruntime: procedure expose backend
   say ' ret r7'
   return
 
-virtualspec: procedure expose tok names slots funcs
+virtualspec: procedure expose tok names slots funcs debug
   arg counter = .string, name = .string
   call need 'IS'
   typ = 'V'
@@ -7117,7 +7256,9 @@ virtualspec: procedure expose tok names slots funcs
     names = '#result' || entry names
     slots = target slots
   end
-  funcs = funcs || entry || ' .locals=2' || '0a'x || ' say "Unmatched virtual procedure"' || '0a'x || ' exit 1' || '0a'x
+  funcs = funcs || entry || ' .locals=2' || '0a'x || ' say "Unmatched virtual procedure"' || '0a'x
+  if debug then funcs = funcs || ' call db_failure()' || '0a'x
+  funcs = funcs || ' exit 1' || '0a'x
   return
 
 /* Bind connected attributes to both their descriptor and the fixed
@@ -7461,7 +7602,7 @@ libraryruntime: procedure expose timed libraryused
       say word('filespec fileoperation fileprotection',errorno) || '() .locals=1'
       say ' call finishout()'
       say ' say "ZYQ077' word('SPECIFICATION OPERATION PROTECTION',errorno) || '"'
-      say ' exit 8'
+      call dbexit 8
     end
   end
   if wordpos('BITS',libraryused) > 0 then call bitsruntime
@@ -7474,7 +7615,7 @@ libraryruntime: procedure expose timed libraryused
     say ' load g114,0'
     say ' brt timerjump,g116'
     say ' call finishout()'
-    say ' exit 0'
+    call dbexit 0
     say 'timerjump:'
     say ' copy g73,g116'
     say ' copy g74,g76'
@@ -9953,7 +10094,7 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
     say ' br gccaller'
     say 'gccallernext' || j || ':'
   end
-  say ' exit 1'
+  call dbexit 1
   say 'gcglobals:'
   do j = 1 to words(gcroots)
     call gcedge word(gcroots,j),0
@@ -10155,4 +10296,381 @@ gcfields: procedure expose gcclasses
     end
     say skip || ':'
   end
+  return
+
+/* Optional source diagnostics. Reserve g117..149 before user globals.
+   g117 stderr; g118..121 description, value, site and event number;
+   g122..124 counts, site names and disabled events; g125 live budget;
+   g126..129 capacity, next index, used slots and history; g130..131
+   assignment count and per-site limit; g132..134 depth, names and
+   snapshots; g136 finalization guard; g138 delay; g139 custom messages;
+   g140..141 control arguments. Never convert a user register in place
+   or force a thunk. */
+dbpush: procedure expose debug
+  arg title = .string
+  if debug = 0 then return
+  call emit 'iadd g132,g132,1'
+  call emit 'minattrs g134,g132'
+  call emit 'minattrs g133,g132'
+  call emit 'attrsets g133,g132,"' || title || '"'
+  call emit 'attrsets g134,g132,""'
+  return
+
+dbpop: procedure expose debug
+  if debug then call emit 'isub g132,g132,1'
+  return
+
+dbexit: procedure expose debug
+  arg rc = .int
+  if debug then do
+    if rc = 0 then say ' call db_finish()'
+    else say ' call db_failure()'
+  end
+  say ' exit' rc
+  return
+
+dbbindings: procedure expose names slots dbvars
+  arg keys = .string
+  do j = 1 to words(keys)
+    key = word(keys,j)
+    p = wordpos(key,names)
+    if p = 0 then iterate
+    item = word(slots,p)
+    if pos(left(item,1),'IFQRSBC') = 0 then iterate
+    if pos(substr(item,2,1),'g0123456789') = 0 then iterate
+    dbvars = dbvars key item
+  end
+  return
+
+dbconvert: procedure = .string expose backend
+  arg t = .string
+  if realtype(t) then do
+    if backend <> 'native' then return 'dtos'
+    return 'ftos'
+  end
+  if t = 'S' | t = 'C' then return ''
+  return 'itos'
+
+dbvalue: procedure
+  arg item = .string
+  call emit 'copy g119,' || reg(item)
+  op = dbconvert(left(item,1))
+  if op <> '' then call emit op 'g119'
+  if left(item,1) = 'R' then call emit 'concat g119,"#",g119'
+  return
+
+dbsnapshot: procedure expose debug dbvars dbsymbols
+  if debug = 0 | dbsymbols = 0 then return
+  call emit 'load g118,""'
+  do j = 1 to words(dbvars) by 2
+    call dbvalue word(dbvars,j+1)
+    call emit 'concat g118,g118,"  ' || word(dbvars,j) || '="'
+    call emit 'concat g118,g118,g119'
+  end
+  call emit 'attrsets g134,g132,g118'
+  return
+
+dbevent: procedure expose debug dbsites dbopts
+  arg line = .int, event = .int, label = .string, item = .string
+  if debug = 0 then return
+  if event = 23 & wordpos('--profile',dbopts) = 0 then return
+  dbsites = dbsites+1
+  call emit 'load g120,' || dbsites
+  call emit 'load g121,' || event
+  call emit 'load g118,"line ' || line || ' ' || label || '"'
+  if item = '' then call emit 'load g119,""'
+  else do
+    call dbvalue item
+    call emit 'concat g119," = ",g119'
+  end
+  call emit 'call db_event()'
+  return
+
+dbcontrol: procedure expose tok debug
+  arg fn = .string
+  if debug = 0 then call fail 'Diagnostics require an instrumented main program'
+  args = ''
+  j = 0
+  if tok = '(' then do
+    call scan
+    do while tok <> ')'
+      if args <> '' then call need ','
+      argitem = expression(1)
+      args = args argitem
+      if words(args) > 18 then call fail 'Too many diagnostic arguments'
+    end
+    call scan
+  end
+  n = words(args)
+  limit = 2
+  if fn = 'NOTRACE' then limit = 0
+  if fn = 'TRACE' then limit = 1
+  if fn = 'TRACEON' | fn = 'TRACEOFF' then limit = 18
+  if n > limit | (fn = 'TRACETXT' & n <> 2) then call fail 'Invalid diagnostic argument count'
+  do j = 1 to n
+    if j = 2 & (fn = 'TRACETXT' | fn = 'SYMBDUMP') then call checktype word(args,j),'S'
+    else call checktype word(args,j),'I'
+  end
+  if n > 0 then call emit 'copy g140,' || reg(word(args,1))
+  if fn = 'TRACE' then do
+    if n = 0 then call emit 'load g125,-1'
+    else call emit 'call db_trace()'
+  end
+  else if fn = 'NOTRACE' then call emit 'load g125,0'
+  else if fn = 'TRACECNT' then do
+    if n > 0 then call emit 'call db_limit()'
+  end
+  else if fn = 'SYMBDUMP' then do
+    if n = 2 then do
+      call emit 'copy g118,' || reg(word(args,2))
+      call emit 'call db_print()'
+    end
+    call emit 'call db_dump()'
+  end
+  else if fn = 'TRACETXT' then do
+    call emit 'copy g118,' || reg(word(args,2))
+    call emit 'call db_text()'
+  end
+  else do
+    muted = fn = 'TRACEOFF'
+    if n = 0 then do j = 1 to 23
+      call emit 'attrseti g124,' || j || ',' || muted
+    end
+    else do j = 1 to n
+      call emit 'copy g140,' || reg(word(args,j))
+      call emit 'load g141,' || muted
+      call emit 'call db_filter()'
+    end
+  end
+  return
+
+dbinit: procedure expose dbopts dbsites
+  capacity = 0
+  delay = 0
+  i = 0
+  do i = 1 to words(dbopts)
+    opt = word(dbopts,i)
+    if left(opt,9) = '--trace=-' then delay = substr(opt,10)+0
+    else if left(opt,8) = '--trace=' then capacity = substr(opt,9)+0
+  end
+  say ' load g118,"stderr"'
+  say ' load g119,"w"'
+  say ' fopen g117,g118,g119'
+  say ' setattrs g122,' || (dbsites+1)
+  say ' setattrs g123,' || (dbsites+1)
+  say ' setattrs g124,23'
+  say ' setattrs g139,23'
+  say ' load g125,' || (0-(wordpos('--trace',dbopts)>0))
+  say ' load g126,' || capacity
+  say ' setattrs g129,' || (capacity+1)
+  say ' load g127,1'
+  say ' load g128,0'
+  say ' load g130,0'
+  say ' load g138,' || delay
+  say ' load g131,-1'
+  say ' load g132,1'
+  say ' setattrs g133,1'
+  say ' setattrs g134,1'
+  say ' attrsets g133,1,"MAIN"'
+  say ' attrsets g134,1,""'
+  say ' load g136,0'
+  signals = 'FAILURE ERROR OVERFLOW_UNDERFLOW DIVISION_BY_ZERO CONVERSION_ERROR INVALID_ARGUMENTS OUT_OF_RANGE NOTREADY REFERENCE_INVALID OBJECT_NOT_INITIALIZED'
+  do i = 1 to words(signals)
+    say ' sigtrap db_handler(),"' || word(signals,i) || '"'
+  end
+  return
+
+dbruntime: procedure expose dbopts dbsites dbclasses
+  say 'db_print() .locals=2'
+  say ' concat r1,g118,"\n"'
+  say ' fwrite g117,r1'
+  say ' ret 0'
+  say 'db_event() .locals=6'
+  say ' attrgeti r1,g120,g122'
+  say ' iadd r1,r1,1'
+  say ' attrseti g122,g120,r1'
+  say ' attrsets g123,g120,g118'
+  say ' ieq r2,g121,23'
+  say ' brt db_done,r2'
+  say ' brt db_nonassign,g121'
+  say ' iadd g130,g130,1'
+  say ' brf db_nodelay,g138'
+  say ' isub g138,g138,1'
+  say ' brt db_done,g138'
+  say ' load g125,-1'
+  say ' br db_done'
+  say 'db_nodelay:'
+  say ' ilt r2,g131,0'
+  say ' brt db_nonassign,r2'
+  say ' igt r2,r1,g131'
+  say ' brt db_done,r2'
+  say 'db_nonassign:'
+  say ' brt db_done,g138'
+  say ' iadd r3,g121,1'
+  say ' attrgeti r2,r3,g124'
+  say ' brt db_done,r2'
+  say ' brt db_enabled,g125'
+  say ' brf db_done,g126'
+  say 'db_enabled:'
+  say ' attrgets r4,r3,g139'
+  say ' seq r2,r4,""'
+  say ' brt db_default,r2'
+  say ' copy g118,r4'
+  say 'db_default:'
+  say ' concat g118,g118,g119'
+  say ' concat g118,"TRACE ",g118'
+  say ' brf db_store,g125'
+  say ' call db_print()'
+  say ' ilt r2,g125,0'
+  say ' brt db_store,r2'
+  say ' isub g125,g125,1'
+  say 'db_store:'
+  say ' brf db_done,g126'
+  say ' attrsets g129,g127,g118'
+  say ' iadd g127,g127,1'
+  say ' ilte r2,g127,g126'
+  say ' brt db_used,r2'
+  say ' load g127,1'
+  say 'db_used:'
+  say ' ilte r2,g126,g128'
+  say ' brt db_done,r2'
+  say ' iadd g128,g128,1'
+  say 'db_done:'
+  say ' ret 0'
+  say 'db_trace() .locals=2'
+  say ' ilt r1,g140,0'
+  say ' brt db_history,r1'
+  say ' copy g125,g140'
+  say ' ret 0'
+  say 'db_history:'
+  say ' isub g140,0,g140'
+  say ' ilt r1,g140,0'
+  say ' brf db_positive,r1'
+  say ' copy g140,g128'
+  say 'db_positive:'
+  say ' call db_flush()'
+  say ' ret 0'
+  say 'db_flush() .locals=4'
+  say ' ilt r1,g140,g128'
+  say ' brf db_count,r1'
+  say ' copy g128,g140'
+  say 'db_count:'
+  say ' isub r2,g127,g128'
+  say ' igt r1,r2,0'
+  say ' brt db_loop,r1'
+  say ' iadd r2,r2,g126'
+  say 'db_loop:'
+  say ' brf db_end,g128'
+  say ' attrgets g118,r2,g129'
+  say ' call db_print()'
+  say ' isub g128,g128,1'
+  say ' iadd r2,r2,1'
+  say ' ilte r1,r2,g126'
+  say ' brt db_loop,r1'
+  say ' load r2,1'
+  say ' br db_loop'
+  say 'db_end:'
+  say ' ret 0'
+  say 'db_limit() .locals=2'
+  say ' ilt r1,g140,0'
+  say ' brt db_skiplimit,r1'
+  say ' copy g131,g140'
+  say 'db_skiplimit:'
+  say ' ret 0'
+  say 'db_filter() .locals=2'
+  say ' ilt r1,g140,0'
+  say ' brt db_skipfilter,r1'
+  say ' igt r1,g140,22'
+  say ' brt db_skipfilter,r1'
+  say ' iadd r1,g140,1'
+  say ' attrseti g124,r1,g141'
+  say 'db_skipfilter:'
+  say ' ret 0'
+  say 'db_text() .locals=2'
+  say ' ilt r1,g140,0'
+  say ' brt db_skiptext,r1'
+  say ' igt r1,g140,22'
+  say ' brt db_skiptext,r1'
+  say ' iadd r1,g140,1'
+  say ' attrsets g139,r1,g118'
+  say 'db_skiptext:'
+  say ' ret 0'
+  say 'db_handler() .locals=1'
+  say ' call db_failure()'
+  say ' ret "__rxsignal_fail"'
+  say 'db_failure() .locals=1'
+  say ' brt db_failed,g136'
+  say ' copy g140,g128'
+  say ' call db_flush()'
+  say ' call db_finish()'
+  say 'db_failed:'
+  say ' ret 0'
+  say 'db_finish() .locals=5'
+  say ' brt db_finished,g136'
+  say ' load g136,1'
+  if wordpos('--symbdump',dbopts) > 0 then say ' call db_dump()'
+  if wordpos('--profile',dbopts) > 0 then do
+  say ' load g118,"PROFILE count by source site"'
+  say ' call db_print()'
+  say ' load r1,1'
+  say 'db_nextsite:'
+    say ' igt r2,r1,' || dbsites
+  say ' brt db_finished,r2'
+  say ' attrgeti r3,r1,g122'
+  say ' brf db_unused,r3'
+  say ' itos r3'
+  say ' attrgets r4,r1,g123'
+  say ' concat g118,r3," "'
+  say ' concat g118,g118,r4'
+  say ' call db_print()'
+  say 'db_unused:'
+  say ' iadd r1,r1,1'
+  say ' br db_nextsite'
+  end
+  say 'db_finished:'
+  say ' ret 0'
+  say 'db_dump() .locals=6'
+  say ' load g118,"SYMBDUMP"'
+  say ' call db_print()'
+  say ' copy r1,g132'
+  say 'db_frame:'
+  say ' attrgets g118,r1,g133'
+  say ' attrgets r2,r1,g134'
+  say ' concat g118,g118,r2'
+  say ' call db_print()'
+  say ' isub r1,r1,1'
+  say ' brt db_frame,r1'
+  if dbclasses <> '' then call dbobjects
+  say ' ret 0'
+  return
+
+dbobjects: procedure expose dbclasses
+  say ' load r1,1'
+  say ' getattrs r5,g5'
+  say 'db_object:'
+  say ' igt r2,r1,r5'
+  say ' brt db_last,r2'
+  say ' attrgeti r3,r1,g5'
+  do j = 1 to words(dbclasses)
+    spec = translate(word(dbclasses,j),' ',':')
+    say ' ieq r2,r3,' || word(spec,1)
+    say ' brf db_other' || j || ',r2'
+    say ' copy r4,r1'
+    say ' itos r4'
+    say ' concat g118,"' || word(spec,2) || ' #",r4'
+    do k = 3 to words(spec) by 2
+      field = word(spec,k+1)
+      if pos(left(field,1),'IFQRSBC') = 0 then iterate
+      say numericline('attrget' || component(field) 'r4,r1,' || reg(field),0)
+      op = dbconvert(left(field,1))
+      if op <> '' then say ' ' || op 'r4'
+      say ' concat g118,g118,"  ' || word(spec,k) || '="'
+      say ' concat g118,g118,r4'
+    end
+    say ' call db_print()'
+    say 'db_other' || j || ':'
+  end
+  say ' iadd r1,r1,1'
+  say ' br db_object'
+  say 'db_last:'
   return

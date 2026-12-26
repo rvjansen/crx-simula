@@ -37,6 +37,16 @@ For the order of operations, output handling and completion status, see [Chapter
 | `--ibm-labels` | Select IBM treatment of switch elements as default LABEL actuals |
 | `--cim` | Enable long names and selected GNU Cim source conventions |
 
+## Select [diagnostics](debugging.md)
+
+| Option | Standard error output |
+| --- | --- |
+| `--trace` | Live event listing |
+| `--trace=n` | Last n events on failure |
+| `--trace=-n` | Live output after n assignments |
+| `--symbdump` | Frames and object fields at exit |
+| `--profile` | Execution counts by source site |
+
 ## Selected execution settings
 
 | Setting | Effect |

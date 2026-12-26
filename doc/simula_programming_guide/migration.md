@@ -43,7 +43,7 @@ Select `--cards` to discard source sequence numbers and `--sysin-cards` to give 
     doc/programming_guide_360/jcl/appendix-i.jcl build/index.rxbin
 ```
 
-Compare the fourteen output lines with the [archived report](../../tests/ibm/appendix-i.txt). The command selects execution. The EXEC card does not start a program. JOB, EXEC, PARM and unrelated DD cards do not set compiler options or allocate host files. Multiple source sections, repeated GO input and unsupported SYSIN forms such as DD DSN are rejected. For such jobs, separate the steps and supply the files explicitly.
+Compare the fourteen output lines with the [archived report](../../tests/ibm/appendix-i.txt). The command selects execution. The EXEC card does not start a program. The driver reads [diagnostic parameters](debugging.md#run-a-job-deck) from EXEC cards. Other job controls do not set compiler options or allocate host files. Multiple source sections, repeated GO input and unsupported SYSIN forms such as DD DSN are rejected. For such jobs, separate the steps and supply the files explicitly.
 
 ## Make the first comparison
 

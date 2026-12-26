@@ -14,6 +14,7 @@ check() {
     echo "PASS $1"
 }
 sh tests/check-charset
+sh tests/diagnostics.sh
 sh tests/ibm/instream.sh
 ./simc --module examples/stringtreemap.sim build/treemap.smi
 ./simc --lib build --rxbin tests/crexxmap.sim build/crexxmap.rxbin

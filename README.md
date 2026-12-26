@@ -559,6 +559,14 @@ input and output (`READINTO` and `WRITEOUT`), limited
 DATE, numeric limits, IBM storage widths, file enquiries, extrema and
 program termination. Run `make enquiries` to check the library routines.
 
+## Source diagnostics
+
+Run `./simc --run --trace --symbdump --profile examples/factorial.sim`
+to follow assignments, inspect final values and count executions.
+Use `--trace=100` to keep the last hundred events for a failure.
+Diagnostics go to standard error. See the [Programming Guide](doc/simula_programming_guide/debugging.md)
+for IBM job parameters and program controls.
+
 ## Runtime storage
 
 The generated program automatically reuses unreachable object slots and

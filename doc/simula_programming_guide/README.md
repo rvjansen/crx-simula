@@ -39,6 +39,7 @@ First edition · Working draft
 - [Chapter 13. Building and Using Simula Class Libraries](members.md)
 - [Chapter 14. Calling cREXX Library Classes](sdk.md)
 - [Chapter 15. Combining and Installing Class Libraries](integration.md)
+- [Chapter 16. Tracing and Measuring a Program](debugging.md)
 
 ### Appendixes and index
 
