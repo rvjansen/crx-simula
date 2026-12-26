@@ -1,5 +1,7 @@
 \input{../boilerplate/preamble}
 \usepackage{needspace}
+% The NR section rule precedes the heading. Reserve space above the rule.
+\sectionfont{\vspace{1.5ex}\hrule\vspace{1ex}\fontspec{Avenir Light}}
 \providecommand{\crexx}{\textsc{crexx}}
 \setlength{\emergencystretch}{3em}
 \ifdefempty{\volumeisbn}{\renewcommand{\isbn}{to be assigned}}{\renewcommand{\isbn}{\volumeisbn}}

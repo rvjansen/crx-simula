@@ -53,6 +53,12 @@ function Pandoc(doc)
       listing = listing + 1
       local name = chapter .. '-' .. listing .. '.' .. lang
       assert(os.rename(file, name))
+      -- Keep short examples together when a page ends mid-listing.
+      local lines = 0
+      for _ in io.lines(name) do lines = lines + 1 end
+      if lines <= 10 then
+        body:insert(pandoc.RawBlock('latex', '\\Needspace{'..(lines+2)..'\\baselineskip}'))
+      end
       body:insert(pandoc.Para{pandoc.Str('%includesource='..name..':'..lang..'%')})
     else
       body:insert(block)
