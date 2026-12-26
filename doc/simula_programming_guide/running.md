@@ -4,9 +4,7 @@
 
 ## Select an installation
 
-With the [binary distribution](../../README.md#run-the-native-compiler), extract the base package and keep its directories together. On Windows use `.\simc.exe` in place of `./simc`. The base package supplies the assembler and lean bytecode runner. A standalone executable also requires the matching forge package and a C compiler.
-
-With a source checkout, put the cREXX SDK tools on PATH and issue `make`. The [build instructions](../../README.md#build-the-native-compiler-from-source) describe the SDK layout. In either installation check `./simc --help`. Create an output directory called `build` if it does not exist.
+Complete the [installation check](installation.md#check-the-installation) first. Work in the directory containing the driver and create a subdirectory called `build` for the results. On Windows substitute `.\simc.exe` for `./simc` in the examples.
 
 ## Make the first run
 
@@ -56,4 +54,4 @@ The driver publishes a new output file only after a successful build. A file lef
 
 ---
 
-[Previous](about.md) · [Contents](README.md) · [Next — Chapter 2. Reading Orders and Preparing a Report](orders.md)
+[Previous](installation.md) · [Contents](README.md) · [Next — Chapter 2. Reading Orders and Preparing a Report](orders.md)

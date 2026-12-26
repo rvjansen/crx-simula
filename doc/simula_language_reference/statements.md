@@ -8,6 +8,8 @@
 IF condition THEN statement [ ELSE statement ]
 WHILE condition DO statement
 FOR variable := element { , element }... DO statement
+FOR reference :- object-element { , object-element }... DO statement
+object-element = object-expression [ WHILE condition ]
 element = expression
         | initial STEP increment UNTIL bound
         | expression WHILE condition
@@ -16,6 +18,8 @@ element = expression
 A condition is Boolean. Put a group of statements in `BEGIN ... END` to make it one branch or one loop body. A semicolon before `ELSE` ends the preceding statement prematurely.
 
 `WHILE` tests before each execution. A FOR list processes elements in order. A simple expression supplies one control value. A step element moves towards an inclusive bound according to the sign of the increment. A WHILE element assigns the next value before testing its condition. A zero increment may prevent termination.
+
+Use `:-` for an object reference control variable. For example, if a and b refer to objects with an integer attribute n, `for x :- a,b do outint(x.n,1)` visits the two objects in order. With `a while false,b` the loop assigns a, skips the body for that element and proceeds to b. STEP and UNTIL belong to arithmetic elements.
 
 ```simula
 begin

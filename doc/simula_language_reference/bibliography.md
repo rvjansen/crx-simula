@@ -25,3 +25,7 @@ Kristen Nygaard and Ole-Johan Dahl. [The Development of the SIMULA Languages](ht
 <a id="black2013"></a>
 
 Andrew P. Black. [Object-oriented programming. Some history, and challenges for the next fifty years](https://www.sciencedirect.com/science/article/pii/S0890540113000795). *Information and Computation* 231, 2013, pp. 3–20.
+
+<a id="cbl1970"></a>
+
+Ole-Johan Dahl, Bjørn Myhrhaug and Kristen Nygaard. [SIMULA 67 Common Base Language](../91ni00345.pdf). Norsk Regnesentral, Oslo, October 1970 edition.

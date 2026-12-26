@@ -34,6 +34,7 @@ First edition · Working draft
 
 - [Appendix A. Implementation Characteristics](limits.md)
 - [Appendix B. Glossary](glossary.md)
+- [Appendix C. The Common Base Language and crx-simula](comparison.md)
 - [Bibliography](bibliography.md)
 - [Index](index.md)
 
@@ -44,4 +45,5 @@ First edition · Working draft
 - [Simula Common Base Language](../91ni00345.pdf) (PDF)
 - [External Procedure Library](../External_Procedure_Library.pdf) (PDF)
 - [IBM Release 12 comparison records](../../tests/ibm/README.md)
+- [Installing crx-Simula 67](../simula_programming_guide/installation.md)
 - [Compiler distribution and build instructions](../../README.md)

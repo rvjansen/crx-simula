@@ -42,6 +42,8 @@ The last argument u is an integer seed variable. The procedure updates it. Initi
 
 A zero seed starts at one. RANDINT uses multiplier 5 raised to power 13 and modulus 2 raised to power 32. In IBM mode signed 32-bit seeds and the high 24 bits for UNIFORM affect reproduction. The NORMAL calculation also differs between modes. The [dispatch records](../../tests/ibm/dispatch/release12.txt) provide comparison sequences.
 
+The five entries above are the built-in random procedures. See [Appendix C](comparison.md#distributions-and-histograms) before porting code that uses other Common Base distributions or histograms.
+
 ## Enquiries
 
 `CLOCKTIME` gives seconds since local midnight. `TIME` in SIMULATION denotes simulated time. Neither is a measure of CPU consumption. For the optional CPU accounting and time-limit operations see [CPU time limits](../external-procedures.md#cpu-time-limits).

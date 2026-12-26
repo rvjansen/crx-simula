@@ -42,6 +42,8 @@ A `HEAD` anchors an ordered set. A `LINK` object has one membership at a time. U
 | `h.EMPTY`, `h.CARDINAL` | Report emptiness or member count |
 | `h.CLEAR` | Disconnect the members |
 
+For a single member a in head h, both `h.SUC` and `h.PRED` designate a. Both `a.SUC` and `a.PRED` yield NONE. Keep a separate reference to h if you need the head during traversal. See [the limits on LINKAGE and PREV](comparison.md#sets-and-processes).
+
 Removing a link changes its neighbours. Save `x.SUC` before removal if traversal is to continue at that link. A reference retained elsewhere remains usable after removal.
 
 ## SIMULATION
@@ -56,7 +58,7 @@ scheduling-clause = AT time-expression [ PRIOR ]
                   | BEFORE process | AFTER process
 ```
 
-ACTIVATE schedules an idle process. REACTIVATE can also replace a pending notice. AT gives an absolute time and DELAY an interval from the present time. At equal times an ordinary time insertion follows existing notices. PRIOR puts it ahead. BEFORE and AFTER specify a neighbour directly. Immediate activation can interrupt the current process, which retains a notice. See [event order](../../tests/order.sim) and [preemption](../../tests/preempt.sim).
+ACTIVATE schedules an idle process. REACTIVATE can also replace a pending notice. AT gives an absolute time and DELAY an interval from the present time. A time earlier than TIME is treated as TIME. ACTIVATE leaves a process that already has a notice in its existing position. Use REACTIVATE to change its position. At equal times an ordinary time insertion follows existing notices. PRIOR puts it ahead. BEFORE and AFTER specify a neighbour directly. Immediate activation can interrupt the current process, which retains a notice. See [event order](../../tests/order.sim) and [preemption](../../tests/preempt.sim).
 
 | Operation | Effect |
 | --- | --- |

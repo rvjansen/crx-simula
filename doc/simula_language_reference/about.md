@@ -4,7 +4,7 @@
 
 This volume describes Simula 67 as accepted by **crx-simula**. It is intended for programmers maintaining existing source, authors of new class libraries and people comparing results with an IBM System/360 or System/370 installation. The compiler identifies itself as `simc`. The implementation target is IBM Simula 67 Release 12.
 
-Consult the [Programming Guide](../simula_programming_guide/README.md) for a first program, operating procedures and worked problems. This volume answers questions such as which declaration an identifier denotes, when an actual parameter is evaluated and what a file operation changes.
+For downloads, installation and a test run, see [Chapter 0, Installing crx-Simula 67](../simula_programming_guide/installation.md), in the Programming Guide. Consult the [Programming Guide](../simula_programming_guide/README.md) for a first program, operating procedures and worked problems. This volume answers questions such as which declaration an identifier denotes, when an actual parameter is evaluated and what a file operation changes.
 
 ## Arrangement
 
@@ -19,7 +19,7 @@ The following distinctions apply throughout.
 | Extension | A facility on which portable historical source should not depend |
 | Restriction | A limit or incomplete facility in this compiler or its runtime |
 
-The [IBM comparison records](../../tests/ibm/README.md) identify the jobs used to establish individual results. An observed result for one job does not establish compatibility for all operands or devices. The [Common Base Language tests](../../tests/conformance/README.md) provide a second, independent way of locating small examples.
+The [IBM comparison records](../../tests/ibm/README.md) identify the jobs used to establish individual results. An observed result for one job does not establish compatibility for all operands or devices. [Appendix C](comparison.md) compares this implementation with the 1970 report. The [Common Base Language tests](../../tests/conformance/README.md) provide a second, independent way of locating small examples.
 
 ## How to read a format
 

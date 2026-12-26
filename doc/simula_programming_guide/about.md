@@ -30,4 +30,4 @@ Write down the three completion times before running the model. Keep this calcul
 
 ---
 
-[Contents](README.md) · [Next — Chapter 1. Preparing and Running a Program](running.md)
+[Contents](README.md) · [Next — Chapter 0. Installing crx-Simula 67](installation.md)

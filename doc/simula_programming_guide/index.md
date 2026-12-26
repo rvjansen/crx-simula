@@ -22,7 +22,7 @@ Entries refer to the operating procedure or example in this volume. For language
 | Files, named | [Ticket input](records.md#read-a-named-file) |
 | Formatting and editing | [Ticket preparation](records.md) |
 | Garbage collection | [Storage report](diagnosis.md#read-the-storage-report) |
-| Installation | [First run](running.md) |
+| Installation | [Obtain the compiler](installation.md), [check the installation](installation.md#check-the-installation), [source build](installation.md#build-from-source) |
 | Libraries, replacing a procedure | [Relinking](libraries.md#replace-a-procedure) |
 | Native executables | [Product selection](running.md#keep-the-right-product) |
 | Orders, pricing | [Procedure](orders.md) and [virtual operation](objects.md) |

@@ -26,6 +26,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | CLASS, class body | [Declaration](classes.md#class-declaration) |
 | CLOCKTIME | [Enquiries](facilities.md#enquiries) |
 | COMMENT, comments after END | [Comments](source.md#comments) |
+| Common Base Language | [Comparison with S-22](comparison.md) |
 | COPY, cursor | [Text frames](text.md#text-frames) |
 | COS, COSH | [Arithmetic](facilities.md#arithmetic) |
 | cREXX binding | [Modules](modules.md), [type conversions](../crexx-classes.md) |
@@ -57,7 +58,9 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | IN, INNER, INSPECT, IS | [Classes](classes.md) |
 | INTEGER | [Data](data.md) |
 | INTO | [SIMSET](simulation.md#simset) |
+| Installation | [Programming Guide, Chapter 0](../simula_programming_guide/installation.md) |
 | LABEL | [Transfers](statements.md#labels-and-switches) |
+| LINKAGE, PREV | [Common Base sets](comparison.md#sets-and-processes) |
 | LAST, LINK | [SIMSET](simulation.md#simset) |
 | LASTITEM, LOCATE | [Files](io.md) |
 | LENGTH, LETTER, LOWCASE | [Characters and text](text.md) |
@@ -75,6 +78,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | object orientation | [History](history.md#from-process-to-object) |
 | OUT | [Set membership](simulation.md#simset) |
 | OUTFILE, OUTIMAGE, OUTINT, OUTREAL, OUTTEXT | [Output](io.md) |
+| POISSON, ERLANG, DISCRETE, LINEAR, HISTD, HISTO | [Common Base distributions](comparison.md#distributions-and-histograms) |
 | PARM, PUT | [Optional assembly library](facilities.md#optional-assembly-library) |
 | PASSIVATE, PRIOR, PROCESS | [Simulation](simulation.md#simulation) |
 | POS, PUTCHAR, PUTINT | [Text](text.md), [editing](io.md#numeric-fields) |
@@ -92,6 +96,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | REM | [Arithmetic](facilities.md#arithmetic) |
 | RESUME | [Coroutines](simulation.md#coroutines) |
 | SETACCESS | [Record options](io.md#ibm-record-selections) |
+| SETPOS range | [Common Base comparison](comparison.md#text-positions) |
 | SETPOS, START, STRIP, SUB | [Text frames](text.md#text-frames) |
 | SHORT INTEGER | [Declarations](data.md) |
 | SIGN, SIN, SINH, SQRT | [Arithmetic](facilities.md#arithmetic) |

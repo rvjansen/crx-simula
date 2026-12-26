@@ -48,4 +48,4 @@
 
 ---
 
-[Previous](limits.md) · [Contents](README.md) · [Next — Index](index.md)
+[Previous](limits.md) · [Contents](README.md) · [Next — Appendix C. The Common Base Language and crx-simula](comparison.md)

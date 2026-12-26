@@ -14,6 +14,7 @@ First edition · Working draft
 
 ### Part One. Preparing a program
 
+- [Chapter 0. Installing crx-Simula 67](installation.md)
 - [Chapter 1. Preparing and Running a Program](running.md)
 - [Chapter 2. Reading Orders and Preparing a Report](orders.md)
 - [Chapter 3. Working with Fixed Fields and Files](records.md)

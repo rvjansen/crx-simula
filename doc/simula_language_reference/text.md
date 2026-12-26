@@ -26,7 +26,11 @@ A TEXT variable describes a region of a frame of characters. Its attributes are 
 | `t.GETCHAR`, `t.PUTCHAR(c)` | Read or replace a character and advance |
 | `UPCASE(t)`, `LOWCASE(t)` | Case conversion |
 
+A new SUB view begins at position 1 even if the original cursor is elsewhere. For example, take a writable copy of `"ABCDE"`, set its position to 4 and select `SUB(2,2)`. Writing X through the view changes the original to `"AXCDE"`. The original cursor stays at 4.
+
 Positions begin at 1. After the last character, `POS` is `LENGTH+1`. A composed character represented by two Unicode code points occupies two positions.
+
+For a text variable, SETPOS accepts 1 through LENGTH+1. A position outside that interval raises `OUT_OF_RANGE`. Programs using the [Common Base rule](comparison.md#text-positions) should check both limits before calling SETPOS. Retain the original descriptor if you need the whole frame later. This compiler does not provide the text attribute MAIN.
 
 ## Transfer of characters
 
