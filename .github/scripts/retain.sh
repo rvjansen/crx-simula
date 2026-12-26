@@ -11,7 +11,7 @@ case "${1:-}" in
         endpoint=actions/artifacts
         gh api --paginate --slurp "$repo/actions/artifacts?per_page=100" \
             | jq '[.[].artifacts[] | select(.expired == false and
-                (.name | test("^crx-simula-(forge-)?(linux-x64|windows-x64|macos-(arm64|x86_64))(-signed)?$")))]' > "$work/files"
+                (.name | test("^crx-simula-(forge-)?(linux-(x64|arm64)|windows-x64|macos-(arm64|x86_64))(-signed)?$")))]' > "$work/files"
         # Only finished runs of this workflow are candidates. A run with a
         # cancelled matrix leg may still have usable packages on other systems.
         gh api --paginate --slurp "$repo/actions/workflows/native.yml/runs?per_page=100" \
