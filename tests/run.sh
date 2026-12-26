@@ -14,6 +14,33 @@ check() {
     echo "PASS $1"
 }
 sh tests/check-charset
+./simc --module examples/stringtreemap.sim build/treemap.smi
+./simc --lib build --rxbin tests/crexxmap.sim build/crexxmap.rxbin
+rxvm build/crexxmap.rxbin >build/crexxmap.actual
+grep -Fx 'maps agree' build/crexxmap.actual
+echo 'PASS Simula and cREXX StringTreeMap'
+check tests/crexxclasses.sim 'last 1 0ab'
+check tests/crexxvalues.sim '0001-01-02 0aZbc ok'
+# Use a private classlib so the SDK installation stays untouched.
+(
+    work=$(mktemp -d build/numeric.XXXXXXXX)
+    trap 'rm -rf "$work"' EXIT
+    root=$PWD
+    cd "$work"
+    rxc -o classlib "$root/tests/crexxnumeric"
+    rxas classlib
+    for mode in native decimal ibm370; do
+        "$root/simc" --run --mode "$mode" "$root/tests/crexxnumeric.sim" probe.rxbin > actual
+        expected='values nested integer unchanged long'
+        if [ "$mode" = decimal ]; then expected="$expected precise"; fi
+        printf '%s\n' "$expected" > expected
+        diff -u expected actual
+        echo "PASS cREXX numeric arguments and results in $mode mode"
+    done
+    echo 'begin external crexx class math.NumericProbe as Probe; ref(Probe) p; p :- new Probe("bad") end' > bad.sim
+    if "$root/simc" bad.sim 2>error.log; then exit 1; fi
+    grep -F 'Expected numeric cREXX argument' error.log
+)
 check examples/hello.sim 'Hello, World'
 check examples/factorial.sim '6! = 720'
 check examples/recursive.sim '5040/7'
@@ -129,6 +156,14 @@ reject() {
     grep -F "$2" build/error.log
     test "$(cat build/bad.rxas)" = sentinel
 }
+reject 'begin external crexx class other.StringTreeMap as Map; end' 'Unknown cREXX class other.stringtreemap'
+reject 'begin external crexx class data.StringTreeMap; class StringTreeMap;; end' 'Duplicate declaration'
+reject 'begin external crexx class data.StringTreeMap as Map; ref(Map) m; m.put(1,"x") end' 'Type mismatch'
+reject 'begin external crexx class data.StringTreeMap as Map; ref(Map) m; m.clear end' 'Unknown cREXX method data.stringtreemap.clear'
+reject 'begin external crexx class data.StringArrayList as L; ref(L) x; outint(x.clear,1) end' 'Procedure has no result'
+reject 'begin external crexx class data.StringTreeMap as Map; ref(Map) m; m.keyArray end' 'Unsupported cREXX type'
+reject 'begin external crexx class data.StringStack as S; ref(S) x; x.push end' 'Missing cREXX argument'
+reject 'begin external crexx class data.StringTreeMap as Map; ref(Map) m; m.iterator end' 'missing cREXX import for data.stringtreemapiterator'
 reject 'begin procedure p(f); procedure f is procedure f(x); integer x;; begin end; procedure q; begin end; p(q) end' 'Procedure signature mismatch'
 reject 'begin procedure p(f); integer procedure f; begin end; procedure q; begin end; p(q) end' 'Procedure result mismatch'
 reject 'begin procedure p(a); value a; text array a; begin end end' 'Invalid VALUE array type'

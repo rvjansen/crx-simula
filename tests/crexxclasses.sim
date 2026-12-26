@@ -1,0 +1,29 @@
+begin
+    external crexx class data.StringArrayList as List;
+    external crexx class data.StringStack as Stack;
+    external crexx class data.StringTreeMap as Map;
+    external crexx class data.StringTreeMapIterator as Keys;
+    external crexx class data.StringTreeMap as Dictionary;
+    ref(List) items;
+    ref(Stack) pending;
+    ref(Map) m;
+    ref(Dictionary) same;
+    ref(Keys) it;
+    items :- new List;
+    pending :- new Stack;
+    items.add("first");
+    items.add("second");
+    items.set(2,"last");
+    pending.push(items.get(2));
+    outtext(pending.pop);
+    outint(items.indexOf("first"),2);
+    items.clear;
+    outint(items.size,2);
+    m :- new Map;
+    same :- m;
+    same.put("b","two");
+    same.put("a","one");
+    it :- m.iterator;
+    while it.hasNext = 1 do outtext(it.next);
+    outimage
+end

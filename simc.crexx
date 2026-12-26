@@ -200,6 +200,13 @@ build: procedure = .int
       link[6] = '-o'
       link[7] = base || suffix
       link[8] = product
+      /* Native executables cannot defer classlib loading to the VM. */
+      if pos('".autoload" "classlib"',captured) > 0 then do
+        directory = ''
+        if rxfs..isfile(rxfs..loadpath() || '/classlib.rxbin') = 1 then directory = rxfs..loadpath() || '/'
+        link[9] = directory || 'classlib.rxbin'
+        link[10] = directory || 'library.rxbin'
+      end
       status = processrun(tool,link)
       if status <> 0 then return problem('Native linking failed. Check that' cc 'is on PATH and configured.')
       product = base || suffix

@@ -18,7 +18,8 @@ For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 
 Download the base package to compile and run Simula programs without
 installing cREXX or a C compiler. It contains the native compiler,
-the compact assembler `rxas-boot` and the `rxlean` bytecode runner.
+the compact assembler `rxas-boot`, the `rxlean` bytecode runner and
+the `rxdas` tool and libraries for [cREXX imports](doc/crexx-classes.md).
 Add the matching **forge** package to build standalone executables.
 
 ### Download for macOS, Windows or Linux
@@ -481,6 +482,54 @@ recompiling its clients.
 New procedure objects use the P2 format for garbage collection across
 module boundaries. The compiler still reads P1 objects. Recompile the
 client when upgrading an imported member from P1 to P2.
+
+## Calling cREXX classes
+
+Import a class by its qualified SDK name. The optional `AS` clause
+chooses the name visible in the Simula block. This lets a Simula class
+called `StringTreeMap` coexist with the cREXX implementation.
+
+```simula
+external class StringTreeMap=treemap;
+begin
+    external crexx class data.StringTreeMap as RexxMap;
+    ref(StringTreeMap) local;
+    ref(RexxMap) m;
+    local :- new StringTreeMap;
+    m :- new RexxMap;
+    local.put("language", "Simula");
+    m.put("language", local.get("language"));
+    outtext(m.get("language"));
+    outimage
+end
+```
+
+Without `AS`, the local name defaults to `StringTreeMap`. The usual
+12-character IBM limit applies to local names. The compiler checks the
+full external name case-insensitively. An import brings only one name
+into scope. A duplicate in the same block is an error.
+
+The compiler discovers classes and signatures from the SDK's
+`classlib.rxbin`. Import each class you use, including the concrete
+types of object results. No compiler changes are needed for new
+classes using supported signatures.
+
+```sh
+./simc --module examples/stringtreemap.sim build/treemap.smi
+./simc --lib build --run tests/crexxmap.sim build/map.rxbin
+./simc --run tests/crexxclasses.sim build/collections.rxbin
+./simc --run tests/crexxvalues.sim build/values.rxbin
+```
+
+The [Simula StringTreeMap](examples/stringtreemap.sim) implements an AVL
+tree using ordinary Simula objects. The [comparison test](tests/crexxmap.sim)
+checks it against the SDK map. See [StringTreeMap operations and
+benchmark](doc/stringtreemap.md) for the API and measurements.
+
+See [Calling cREXX classes](doc/crexx-classes.md) for type mappings,
+iterators, optional arguments, SDK requirements and limitations.
+The [numeric bridge](doc/crexx-classes.md#floating-point-and-decimal-methods)
+supports cREXX `.float` and `.decimal` in all three arithmetic modes.
 
 ## External procedures
 

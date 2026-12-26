@@ -1,0 +1,24 @@
+external class StringTreeMap=treemap;
+begin
+    ref(StringTreeMap) m;
+    integer i,n,hits;
+    text key;
+    n := inint;
+    m :- new StringTreeMap;
+    key :- blanks(8);
+    for i := 1 step 1 until n do begin
+        key.putint(i);
+        m.put(key,key)
+    end;
+    for i := n step -1 until 1 do begin
+        key.putint(i);
+        if m.get(key) = key then hits := hits+1
+    end;
+    for i := 1 step 2 until n do begin
+        key.putint(i);
+        m.remove(key)
+    end;
+    outint(hits,8);
+    outint(m.size,8);
+    outimage
+end

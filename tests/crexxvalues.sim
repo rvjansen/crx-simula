@@ -1,0 +1,17 @@
+begin
+    external crexx class time.DateTime as Stamp;
+    external crexx class time.ISO8601 as Formatter;
+    external crexx class rexx.Rexx as ValueBox;
+    ref(Stamp) d;
+    ref(Formatter) f;
+    ref(ValueBox) s, edited;
+    d :- new Stamp(1,0);
+    f :- new Formatter;
+    outtext(f.formatDate(d));
+    outint(d.dayMicroseconds,2);
+    s :- new ValueBox("abc");
+    edited :- s.insert("Z",1,1," ");
+    outtext(edited.stringValue);
+    if s.abbrev("a") then outtext(" ok");
+    outimage
+end

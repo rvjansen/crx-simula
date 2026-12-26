@@ -10,7 +10,7 @@ call run 'rxc simula'
 call run "rxas-boot simula"
 call run 'rxc simc'
 call run 'rxas-boot simc'
-/* Only the driver needs process channels and filesystem operations.
+/* The driver and SDK metadata reader use process channels and filesystem operations.
    Simula programs still use the lean runtime. */
 target = 'cc'
 extension = ''

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage only the standalone compiler, bootstrap assembler and lean VM.
+# Stage the compiler, bytecode tools and runtime libraries.
 set -euo pipefail
 sdk=$(cd "$1" && pwd)
 platform=$2
@@ -7,7 +7,7 @@ mkdir -p build/dist
 work=$(mktemp -d "$PWD/build/package.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/package/bin" "$work/addon/forge"
-cp .github/scripts/native.crexx simc.crexx simula.crexx examples/recursive.sim "$sdk/bin/library.rxbin" "$work"
+cp .github/scripts/native.crexx simc.crexx simula.crexx examples/recursive.sim examples/stringtreemap.sim tests/crexxmap.sim "$sdk/bin/library.rxbin" "$work"
 cp LICENSE "$work/package"
 cp "$sdk/LICENSE" "$work/package/CREXX-LICENSE"
 cp "$sdk/LICENSE" "$work/addon/forge/CREXX-LICENSE"
@@ -23,6 +23,8 @@ else
     cp "$sdk/bin/rxas-boot" "$work/package/bin/"
     cp "$sdk/bin/"{rxforge,librxlean_forge.a,librxvm_jit_orc.so} "$work/addon/forge/"
 fi
+cp "$sdk/bin/rxdas$ext" "$work/package/bin/"
+cp "$sdk/bin/"{classlib,library}.rxbin "$work/package/"
 cd "$work"
 (
     export PATH="$sdk/bin:$PATH"
@@ -50,6 +52,9 @@ driver="Simula kit/simc$ext"
 echo "begin outint(inint+1,2); outimage end" > input.sim
 printf "41\n" | "$driver" --run input.sim "run result.rxbin" > run.txt
 test -s "run result.rxbin"
+"$driver" --module stringtreemap.sim treemap.smi
+"$driver" --run crexxmap.sim map.rxbin > map.txt
+tr -d "\r" < map.txt | grep -Fx 'maps agree'
 tr -d "\r" < run.txt | grep -Fx 42
 "$driver" --cards --mode decimal --digits 34 --rxbin "card input.sim" "result & test.rxbin"
 "Simula kit/rxlean$ext" "result & test.rxbin" > result.txt

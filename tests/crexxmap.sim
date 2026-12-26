@@ -1,0 +1,84 @@
+external class StringTreeMap=treemap;
+begin
+    external crexx class data.StringTreeMap as RexxMap;
+    external crexx class data.StringTreeMapIterator as RexxKeys;
+    ref(MapKeys) keys;
+    ref(RexxKeys) otherKeys;
+    ref(StringTreeMap) local;
+    ref(RexxMap) m;
+    text key,item,tmp;
+    integer i,errors;
+
+    procedure check(ok); boolean ok;
+        if not ok then errors := errors+1;
+
+    integer procedure height(n); ref(MapAVLNode) n;
+    begin
+        integer a,b;
+        if n == none then height := 0
+        else begin
+            a := height(n.lo);
+            b := height(n.hi);
+            check(abs(a-b) <= 1);
+            if a > b then check(n.height = a+1) else check(n.height = b+1);
+            height := n.height
+        end
+    end;
+
+    procedure compare;
+    begin
+        check(local.size = m.size);
+        check(local.firstKey = m.firstKey);
+        check(local.lastKey = m.lastKey);
+        check(local.toString = m.toString);
+        check(height(local.root) >= 0)
+    end;
+
+    local :- new StringTreeMap;
+    m :- new RexxMap;
+    compare;
+    check(local.get("missing") = m.get("missing"));
+    check(local.remove("missing") = m.remove("missing"));
+    key :- copy("abc");
+    item :- copy("one");
+    check(local.put(key,item) = m.put(key,item));
+    key.putchar('x');
+    item.putchar('y');
+    tmp :- local.get("abc");
+    tmp.putchar('z');
+    compare;
+    check(local.put("abc","one") = 4);
+    check(local.put("abc","two") = m.put("abc","two"));
+    check(local.put("","") = m.put("",""));
+    check(local.containsKey("") = 1);
+    compare;
+    key :- blanks(3);
+    for i := 1 step 1 until 97 do begin
+        key.putint(mod(i*37,97));
+        check(local.put(key,key) = m.put(key,key));
+        check(local.get(key) = m.get(key));
+        check(height(local.root) > 0)
+    end;
+    compare;
+    keys :- local.iterator;
+    otherKeys :- m.iterator;
+    for i := 1 step 1 until 97 do begin
+        key.putint(mod(i*29,97));
+        check(local.remove(key) = m.remove(key));
+        check(local.containsKey(key) = 0);
+        check(height(local.root) > 0);
+        if mod(i,10) = 0 then compare
+    end;
+    compare;
+    for i := 1 step 1 until 99 do begin
+        check(keys.hasNext = 1);
+        check(keys.next = otherKeys.next)
+    end;
+    check(keys.hasNext = 0);
+    check(keys.next = notext);
+    local.free;
+    check(local.size = 0);
+    check(m.size = 2);
+    if errors = 0 then outtext("maps agree") else outint(errors,6);
+    outimage
+end

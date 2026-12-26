@@ -1,6 +1,8 @@
 options levelg
 namespace simula expose compiler
 import rxfnsb
+import _rxsysb
+import rxfs
 
 main: procedure
   arg argv = .string[]
@@ -68,13 +70,14 @@ usage: procedure
 say 'usage: simc [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
+compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln
   arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string
   ebcdicchars = charsetname = 'ebcdic'
   cimstyle = cimarg
   syscards = cardsarg
   ibmlabels = labelarg
   ibmscope = scopearg
+  sdkimage = ''
   gcobjects = ''
   objectname = ''
   linked = ''
@@ -344,6 +347,7 @@ compile: procedure expose ebcdicchars cimstyle bitsrequest bitarrays timed timer
     say ' load g8,0'
   end
   say code || funcs
+  call crexximports
   /* The packaged beta.3 assembler can still run scalar programs without
      the later attribute instructions used by the Simula heap. */
   if gcclasses <> '' | textused | pos(',g81',funcs) > 0 | wordpos('BITS',libraryused) > 0 then call gcruntime
@@ -537,7 +541,7 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
   call need ';'
   return result
 
-prepareunits: procedure expose src idx ln kind tok taped unit provided unitbody exports
+prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provided unitbody exports
   provided = ''
   prefix = ''
   program = ''
@@ -572,6 +576,30 @@ prepareunits: procedure expose src idx ln kind tok taped unit provided unitbody 
     if tok = 'EXTERNAL' then do
       first = recordtoken()
       call scan
+      if tok = 'CREXX' then do
+        /* Preserve the SDK spelling before IBM identifier truncation.
+           Only the alias is a Simula identifier. */
+        declaration = first
+        do part = 1 to 5
+          if kind = 'EOF' | tok = ';' then call fail 'Incomplete cREXX import'
+          if (part = 3 | part = 5) & kind = 'ID' then tok = upper(substr(src,tokenstart,idx-tokenstart))
+          declaration = declaration || recordtoken()
+          call scan
+        end
+        if tok = 'AS' then do
+          declaration = declaration || recordtoken()
+          call scan
+          if kind <> 'ID' then call fail 'Expected local class name'
+          declaration = declaration || recordtoken()
+          call scan
+        end
+        if tok <> ';' then call fail 'Expected AS or ; after cREXX class'
+        declaration = declaration || recordtoken()
+        if program = '' then prefix = prefix || declaration
+        else program = program || declaration
+        call scan
+        iterate
+      end
       if tok = 'ASSEMBLY' then program = program || first
       else do
         imported = importunit()
@@ -830,6 +858,277 @@ lookup: procedure = .string expose names slots tok
   call scan
   return item
 
+/* Read the linked SDK's public signatures once, only for programs that
+   import cREXX classes. Keep the disassembly out of generated programs. */
+loadclasslib: procedure expose sdkimage
+  if sdkimage <> '' then return
+  optionslist = .string[]
+  tool = 'rxdas'
+  if rxfs..windows() then tool = tool || '.exe'
+  home = rxfs..loadpath() || '/'
+  optionslist[1] = 'classlib'
+  if rxfs..isfile(home || 'bin/' || tool) = 1 then do
+    tool = home || 'bin/' || tool
+    optionslist[1] = home || 'classlib.rxbin'
+  end
+  captured = .string
+  sink = .addressredirect.output_string(reference captured)
+  do
+    status = processrun(tool,optionslist,,sink)
+    if status <> 0 then call fail 'Cannot read classlib.rxbin with rxdas'
+  on signal channel_error
+    call fail 'Cannot launch rxdas from the cREXX SDK'
+  end
+  sdkimage = captured
+  return
+
+/* Require the exported implementation, not just an imported prototype.
+   Return result type and comma-separated formal parameters. */
+sdksignature: procedure = .string expose sdkimage
+  arg symbol = .string
+  header = '§' || symbol || '() .locals='
+  start = pos('0a'x || header,sdkimage)
+  if start = 0 then return ''
+  stop = pos('0a'x,sdkimage,start+1)
+  if word(substr(sdkimage,start+1,stop-start-1),3) <> '.expose=' || symbol then return ''
+  marker = '.meta "' || symbol || '"="b" "'
+  start = pos(marker,sdkimage,stop)
+  if start = 0 then return ''
+  start = start+length(marker)
+  stop = pos('"',sdkimage,start)
+  resulttype = substr(sdkimage,start,stop-start)
+  marker = '" §' || symbol || '() "'
+  if substr(sdkimage,stop,length(marker)) <> marker then return ''
+  start = stop+length(marker)
+  stop = pos('"',sdkimage,start)
+  return resulttype substr(sdkimage,start,stop-start)
+
+crexxdecl: procedure = .string expose cimstyle names slots tok kind
+  arg localnames = .string
+  call need 'CREXX'
+  call need 'CLASS'
+  if kind <> 'ID' then call fail 'Expected cREXX namespace'
+  package = lower(tok)
+  call scan
+  call need '.'
+  if kind <> 'ID' then call fail 'Expected cREXX class name'
+  qualified = package || '.' || lower(tok)
+  key = tok
+  if cimstyle = 0 then key = left(key,12)
+  call loadclasslib
+  if sdksignature(qualified || '.§factory') = '' then call fail 'Unknown cREXX class' qualified
+  call scan
+  if tok = 'AS' then do
+    call scan
+    if kind <> 'ID' then call fail 'Expected local class name'
+    key = tok
+    call scan
+  end
+  call need ';'
+  if wordpos(key,localnames) > 0 then call fail 'Duplicate declaration' key
+  /* Aliases of the same SDK type share a tag and opaque object vector.
+     gcfields clears J fields without tracing VM attributes as Simula refs. */
+  cls = .string
+  n = wordpos('#sdk.' || qualified,names)
+  if n = 0 then do
+    cls = classstorage('K') || ':0:' || classstorage('J')
+    names = '#sdk.' || qualified '#type.' || classkey(cls) names
+    slots = cls qualified slots
+  end
+  else cls = word(slots,n)
+  names = key names
+  slots = cls slots
+  return key localnames
+
+foreignclass: procedure = .boolean
+  arg cls = .string
+  return pos(':0:Jg',cls) > 0
+
+crexximports: procedure expose libraryused
+  do j = 1 to words(libraryused)
+    key = word(libraryused,j)
+    if left(key,5) <> '#sdk.' then iterate
+    symbol = substr(key,6)
+    say '§' || symbol || '() .expose=' || symbol
+    say '   .meta "' || symbol || '"=".autoload" "classlib"'
+  end
+  return
+
+sdkoperand: procedure = .string
+  arg cls = .string, owner = .string
+  receiver = reg(fresh('I'))
+  call emit 'attrlink' receiver || ',' || reg(word(translate(cls,' ',':'),3)) || ',' || owner
+  return receiver
+
+sdktype: procedure = .string expose names slots
+  arg spec = .string, package = .string
+  k = wordpos(spec,'.string .int .boolean .void .float .decimal')
+  if k > 0 then return substr('SIBVFD',k,1)
+  if left(spec,1) <> '.' | pos('[',spec) > 0 then call fail 'Unsupported cREXX type' spec
+  split = pos('..',spec)
+  if split > 0 then target = substr(spec,2,split-2) || '.' || substr(spec,split+2)
+  else target = package || spec
+  n = wordpos('#sdk.' || target,names)
+  if n = 0 then call fail 'Unsupported type or missing cREXX import for' target
+  return word(slots,n)
+
+/* In IBM mode a method token has only twelve significant characters.
+   Resolve a unique exported prefix, rejecting ambiguous abbreviations. */
+sdkmethod: procedure = .string expose sdkimage cimstyle
+  arg qualified = .string, attr = .string
+  symbol = qualified || '.' || lower(attr)
+  if cimstyle | length(attr) <> 12 then return symbol
+  prefix = '0a'x || '§' || symbol
+  cursor = 1
+  found = ''
+  do forever
+    start = pos(prefix,sdkimage,cursor)
+    if start = 0 then leave
+    cursor = pos('0a'x,sdkimage,start+1)
+    if cursor = 0 then leave
+    line = substr(sdkimage,start+1,cursor-start-1)
+    if pos('() .locals=',line) = 0 then iterate
+    candidate = substr(line,2,pos('(',line)-2)
+    if word(line,3) <> '.expose=' || candidate then iterate
+    if found <> '' & found <> candidate then call fail 'Ambiguous cREXX method, use --cim' attr
+    found = candidate
+  end
+  if found <> '' then return found
+  return symbol
+
+/* F and D here describe the SDK register representation. Keep both
+   at LONG REAL precision on the Simula side of the call boundary. */
+sdknumber: procedure = .string expose backend
+  arg value = .string, expected = .string
+  tmp = reg(fresh('F'))
+  if left(value,1) = 'I' then do
+    if expected = 'D' then do
+      call emit 'copy' tmp || ',' || reg(value)
+      call emit 'itod' tmp
+    end
+    else do
+      /* numericline lowers itof to itod in the decimal-backed modes. */
+      call emit 'itof' tmp || ',' || reg(value)
+      if backend <> 'native' then call emit 'dtof' tmp
+    end
+    return tmp
+  end
+  if realtype(left(value,1)) = 0 then call fail 'Expected numeric cREXX argument'
+  item = asreal(value,'Q')
+  call emit 'copy' tmp || ',' || reg(item)
+  if backend = 'native' & expected = 'D' then call emit 'ftod' tmp
+  if backend <> 'native' & expected = 'F' then call emit 'dtof' tmp
+  return tmp
+
+sdkreal: procedure = .string expose backend
+  arg result = .string
+  dest = reg(result)
+  if backend = 'native' & left(result,1) = 'D' then call emit 'dtof' dest
+  if backend <> 'native' & left(result,1) = 'F' then call emit 'ftod' dest
+  if backend = 'ibm370' then do
+    call emit 'call2' dest || ',hround(),' || dest || ',g47'
+    return 'Q' || substr(result,2)
+  end
+  return 'F' || substr(result,2)
+
+/* Factories have no receiver. Methods take the VM object as argument
+   one. Missing optional parameters occupy registers with flags zero. */
+sdkcall: procedure = .string expose tok libraryused
+  arg cls = .string, owner = .string, attr = .string, statement = .int
+  tmp = .string
+  result = .string
+  dest = .string
+  qualified = metadata('#type.' || classkey(cls))
+  package = left(qualified,pos('.',qualified)-1)
+  symbol = sdkmethod(qualified,attr)
+  signature = sdksignature(symbol)
+  if signature = '' then call fail 'Unknown cREXX method' symbol
+  typ = sdktype(word(signature,1),package)
+  if typ = 'V' & statement = 0 then call fail 'Procedure has no result'
+  if words(signature) > 2 then call fail 'Unsupported cREXX parameter mode' symbol
+  formals = translate(subword(signature,2),' ',',')
+  operands = ''
+  arity = 0
+  if attr <> '§factory' then do
+    receiver = sdkoperand(cls,owner)
+    call emit 'setflags' receiver || ',256'
+    operands = ',' || receiver
+    arity = 1
+  end
+  parens = tok = '('
+  if parens then call scan
+  do j = 1 to words(formals)
+    formal = word(formals,j)
+    eqpos = pos('=',formal)
+    if eqpos = 0 then call fail 'Unsupported cREXX parameter' formal
+    optional = pos('?',formal) > 0
+    if parens = 0 | tok = ')' then do
+      if optional = 0 then call fail 'Missing cREXX argument' formal
+      tmp = reg(fresh('I'))
+      call emit 'setflags' tmp || ',0'
+    end
+    else do
+      if j > 1 then call need ','
+      expected = sdktype(substr(formal,eqpos+1),package)
+      value = expression(1)
+      if expected = 'F' | expected = 'D' then do
+        tmp = sdknumber(value,expected)
+        call emit 'setflags' tmp || ',768'
+      end
+      else if left(expected,1) = 'K' then do
+        call checktype value,'R'
+        if refclass(value) <> expected then call fail 'Incompatible cREXX object argument'
+        call emit 'ichkrng' reg(value) || ',1,g4'
+        tmp = sdkoperand(expected,reg(value))
+        call emit 'setflags' tmp || ',256'
+      end
+      else do
+        call checktype value,expected
+        if expected = 'S' then call textrefresh value
+        tmp = reg(fresh(expected))
+        call emit 'copy' tmp || ',' || reg(value)
+        if expected = 'S' then call emit 'setattrs' tmp || ',0'
+        call emit 'setflags' tmp || ',768'
+      end
+    end
+    operands = operands || ',' || tmp
+    arity = arity+1
+  end
+  if parens then call need ')'
+  if left(typ,1) = 'K' then do
+    result = allocateinstance(typ)
+    dest = sdkoperand(typ,reg(result))
+  end
+  else do
+    result = fresh(typ)
+    dest = reg(result)
+  end
+  opcode = 'call'
+  index = .int
+  links = ''
+  if arity > 4 then do
+    /* The general call instruction takes a count and consecutive slots. */
+    vector = reg(fresh('I'))
+    call emit 'load' vector || ',' || arity
+    argslist = translate(operands,' ',',')
+    do index = 1 to arity
+      slot = reg(fresh('I'))
+      call emit 'link' slot || ',' || word(argslist,index)
+      links = links slot
+    end
+    operands = ',' || vector
+  end
+  else if arity > 0 then opcode = opcode || arity
+  key = '#sdk.' || symbol
+  if wordpos(key,libraryused) = 0 then libraryused = libraryused key
+  call emit opcode dest || ',§' || symbol || '()' || operands
+  do index = 1 to words(links)
+    call emit 'unlink' word(links,index)
+  end
+  if typ = 'S' then call textframe result
+  if typ = 'F' | typ = 'D' then return sdkreal(result)
+  return result
+
 /* NCC S.56.0, External Procedure Library. X bindings have block scope.
    Only explicitly supported entries are imported by the copy card. */
 librarydecl: procedure = .string expose names slots tok
@@ -846,6 +1145,7 @@ librarydecl: procedure = .string expose names slots tok
     call need 'OSSIMULA'
   end
   else do
+    if tok = 'CREXX' then return crexxdecl(localnames)
     call need 'ASSEMBLY'
     if tok = 'SHORT' then do
       call scan
@@ -3619,6 +3919,7 @@ classstorage: procedure = .string expose globals
 
 classdecl: procedure expose names slots tok kind current idx ln
   arg base = .string
+  if foreignclass(base) then call fail 'Cannot prefix with a cREXX class'
   if kind <> 'ID' then call fail 'Expected class name'
   cname = tok
   call scan
@@ -3979,15 +4280,12 @@ classlinks: procedure = .string expose context
   end
   return links
 
-newobject: procedure = .string expose tok system names gcclasses transfers
-  if tok = 'NEW' then call scan
-  cls = lookup()
-  call checktype cls,'K'
+allocateinstance: procedure = .string expose system names gcclasses transfers
+  arg cls = .string
   desc = translate(substr(cls,2),' ',':')
   tag = substr(word(desc,1),2)
   item = fresh('R') || ':' || cls
   counter = reg(item)
-  arity = word(desc,2)+0
   if wordpos(cls,gcclasses) = 0 then gcclasses = gcclasses cls
   if filetype(cls) > 0 then do
     /* File handles have separate lifetimes and retain dedicated slots. */
@@ -4061,6 +4359,17 @@ newobject: procedure = .string expose tok system names gcclasses transfers
     if left(attribute,1) = 'A' then call emit 'minattrs' reg(substr(attribute,2)) || ',' || counter
     else call emit 'minattrs' reg(attribute) || ',' || counter
   end
+  return item
+
+newobject: procedure = .string expose tok names
+  if tok = 'NEW' then call scan
+  cls = lookup()
+  call checktype cls,'K'
+  if foreignclass(cls) then return sdkcall(cls,'','§factory',0)
+  item = allocateinstance(cls)
+  counter = reg(item)
+  desc = translate(substr(cls,2),' ',':')
+  arity = word(desc,2)+0
   if arity > 0 then call need '('
   do i = 1 to words(desc)-2
     field = word(desc,i+2)
@@ -5509,6 +5818,7 @@ refattribute: procedure = .string expose system
   cls = refclass(obj)
   call checkremote cls
   call emit 'ichkrng' r || ',1,g4'
+  if foreignclass(cls) then return sdkcall(cls,r,attr,0)
   if filetype(cls) > 0 then return filevalue(r,filetype(cls),attr)
   if system <> '' & wordpos(attr,'FIRST LAST SUC PRED EMPTY CARDINAL') > 0 then do
     if subtype(cls,'Kg23:0') | subtype(cls,'Kg22:0') then return setquery(obj,attr)
@@ -5544,6 +5854,10 @@ objectstmt: procedure expose tok system
     call checkremote cls
     owner = reg(obj)
     call emit 'ichkrng' owner || ',1,g4'
+    if foreignclass(cls) then do
+      ignored = sdkcall(cls,owner,attr,1)
+      return
+    end
     if filetype(cls) > 0 then do
       call filestatement owner,filetype(cls),attr,''
       return

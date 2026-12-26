@@ -1,0 +1,111 @@
+/* Compare fresh RXVM processes. The launcher owns the temporary directory. */
+options levelg
+import rxfnsb
+import _rxsysb
+
+arg argv = .string[]
+if argv[0] = 0 then call usage
+work = argv[1]
+if left(work,14) <> 'build/treemap.' | verify(substr(work,15),'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') <> 0 then call fail 'Use the benchmark launcher'
+count = 10000
+runs = 5
+do i = 2 to argv[0] by 2
+  if i = argv[0] then call usage
+  number = argv[i+1]
+  if length(number) = 0 | length(number) > 8 | verify(number,'0123456789') <> 0 then call usage
+  if number+0 < 1 then call usage
+  if argv[i] = '--count' then count = number+0
+  else if argv[i] = '--runs' then runs = number+0
+  else call usage
+end
+
+call must 'uname -s >' work || '/system'
+platform = word(loadtext(work || '/system',' ','return'),1)
+timer = '/usr/bin/time -l'
+divisor = 1048576
+if platform = 'Linux' then do
+  timer = '/usr/bin/time -f "%M maximum resident set size"'
+  divisor = 1024
+end
+else if platform <> 'Darwin' then call fail 'Expected macOS or Linux'
+
+source = loadtext('tests/treemap-bench.sim','0a'x,'return')
+split = pos('0a'x,source)
+if split = 0 then call fail 'Cannot read benchmark workload'
+sdk = 'external crexx class data.StringTreeMap;' || substr(source,split)
+call writebinary work || '/sdk.sim',sdk as .binary
+inputdata = count || '0a'x
+call writebinary work || '/input',inputdata as .binary
+call must './simc --module examples/stringtreemap.sim' work || '/treemap.smi'
+call must './simc --lib' work '--rxbin tests/treemap-bench.sim' work || '/simula.rxbin'
+call must './simc --rxbin' work || '/sdk.sim' work || '/crexx.rxbin'
+
+j = .int
+elapsed = .int[]
+peaks = .int[]
+/* Round zero warms both programs. Interleave samples, reversing order. */
+do round = 0 to runs
+  do j = 1 to 2
+    which = j
+    if round > 0 & round%2 = 0 then which = 3-j
+    name = word('simula crexx',which)
+    command = 'exec' timer 'rxvm' work || '/' || name || '.rxbin <' || work || '/input >' || work || '/output 2>' || work || '/stats'
+    start = time('us')
+    status = shell(command)
+    duration = time('us')-start
+    if duration < 0 then duration = duration+86400000000
+    if status <> 0 then call fail name 'measurement failed' loadtext(work || '/stats',' ','return')
+    actual = loadtext(work || '/output',' ','return')
+    if words(actual) <> 2 | word(actual,1) <> count | word(actual,2) <> (count <idiv> 2) then call fail name 'incorrect result' actual
+    stats = loadtext(work || '/stats',' ','return')
+    k = wordpos('maximum resident set size',stats)
+    if k < 2 then call fail 'Cannot measure peak RSS:' stats
+    if round > 0 then do
+      slot = (which-1)*runs+round
+      elapsed[slot] = duration
+      peaks[slot] = word(stats,k-1)
+    end
+  end
+end
+say count 'keys, median of' runs 'runs after one warmup'
+do j = 1 to 2
+  offset = (j-1)*runs
+  seconds = median(elapsed,offset,runs)/1000000.0
+  mib = median(peaks,offset,runs)/divisor
+  say left(word('simula crexx',j),8) floatformat(seconds,,4) 's ' floatformat(mib,,2) 'MiB peak RSS'
+end
+exit 0
+
+median: procedure = .float
+  arg samples = .int[], offset = .int, n = .int
+  sorted = .int[]
+  do i = 1 to n
+    value = samples[offset+i]
+    j = i
+    do while j > 1
+      if sorted[j-1] <= value then leave
+      sorted[j] = sorted[j-1]
+      j = j-1
+    end
+    sorted[j] = value
+  end
+  return (sorted[(n+1) <idiv> 2]+sorted[(n <idiv> 2)+1])/2.0
+
+shell: procedure = .int
+  arg command = .string
+  redirect = .addressredirect
+  return _rxsysb.._address('SYSTEM',command,redirect,redirect,redirect)
+
+must: procedure
+  arg command = .string
+  status = shell(command)
+  if status <> 0 then call fail 'Exit' status command
+  return
+
+usage: procedure
+  call fail 'Usage: tests/treemap-bench [--count N] [--runs N]'
+
+fail: procedure
+  arg message = .string
+  say message
+  exit 1

@@ -23,6 +23,7 @@ BUILD_STEMS := simc simula check $(TEST_STEMS) $(basename $(notdir $(wildcard ex
 
 .PHONY: clean
 clean:
+	@$(RM) build/treemap.smi
 	@$(RM) build/hashkeys/listval.smi build/hashkeys/hashkey.sim build/hashkeys/hashkey.smi
 	@rmdir build/hashkeys 2>/dev/null || true
 	@$(RM) simc simc.exe build/compiler/simc.rxas build/compiler/simc.rxbin build/compiler/simula.rxas build/compiler/simula.rxbin
@@ -113,3 +114,8 @@ build/hashkeys/listval.smi: examples/listval.sim $(SIMC)
 build/hashkeys/hashkey.smi: tests/compat/sources/abstract-type-1.simula build/hashkeys/listval.smi
 	{ echo 'EXTERNAL CLASS LISTVAL;'; cat $<; } > build/hashkeys/hashkey.sim
 	./$(SIMC) --cim --lib build/hashkeys --module build/hashkeys/hashkey.sim $@
+
+build/treemap-bench.rxbin: tests/treemap-bench.crexx
+	mkdir -p build
+	rxc -o build/treemap-bench tests/treemap-bench
+	rxas build/treemap-bench

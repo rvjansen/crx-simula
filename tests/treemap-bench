@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+make -s simc build/treemap-bench.rxbin
+work=$(mktemp -d build/treemap.XXXXXXXX)
+trap 'rm -rf "$work"' EXIT
+rxvm build/treemap-bench.rxbin -a "$work" "$@"

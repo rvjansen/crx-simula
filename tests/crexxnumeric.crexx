@@ -1,0 +1,23 @@
+/* Private classlib fixture for testing the Simula numeric boundary. */
+options levelb
+namespace math expose NumericProbe
+
+NumericProbe: class
+  offset = .decimal
+
+  *: factory
+    arg initial = .decimal
+    offset = initial
+    return
+
+  scale: method = .float
+    arg x = .float, factor = .float
+    return x * factor
+
+  shift: method = .decimal
+    arg x = .decimal
+    return x + offset
+
+  echoDecimal: method = .decimal
+    arg x = .decimal
+    return x

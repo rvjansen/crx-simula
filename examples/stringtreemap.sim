@@ -1,0 +1,216 @@
+! Ordered TEXT map. Each subtree operation returns its new AVL root ;
+class MapAVLNode(k,v); text k,v;
+begin
+    ref(MapAVLNode) lo,hi;
+    integer height;
+    height := 1
+end;
+
+! A snapshot keeps keys alive even when their nodes are removed ;
+class MapKeys(limit); integer limit;
+begin
+    text array keys(0:limit);
+    integer cursor;
+    integer procedure hasNext;
+        if cursor < limit then hasNext := 1 else hasNext := 0;
+    text procedure next;
+    begin
+        if cursor >= limit then next :- notext
+        else begin
+            cursor := cursor+1;
+            next :- copy(keys(cursor))
+        end
+    end;
+    integer procedure close;
+    begin cursor := limit; close := 0 end;
+end;
+
+class StringTreeMap;
+begin
+    ref(MapAVLNode) root;
+    integer count, status;
+
+    integer procedure depth(n); ref(MapAVLNode) n;
+        if n == none then depth := 0 else depth := n.height;
+
+    procedure refresh(n); ref(MapAVLNode) n;
+    begin
+        integer a,b;
+        a := depth(n.lo);
+        b := depth(n.hi);
+        if a > b then n.height := a+1 else n.height := b+1
+    end;
+
+    ref(MapAVLNode) procedure turnLeft(n); ref(MapAVLNode) n;
+    begin
+        ref(MapAVLNode) pivot;
+        pivot :- n.hi;
+        n.hi :- pivot.lo;
+        pivot.lo :- n;
+        refresh(n);
+        refresh(pivot);
+        turnLeft :- pivot
+    end;
+
+    ref(MapAVLNode) procedure turnRight(n); ref(MapAVLNode) n;
+    begin
+        ref(MapAVLNode) pivot;
+        pivot :- n.lo;
+        n.lo :- pivot.hi;
+        pivot.hi :- n;
+        refresh(n);
+        refresh(pivot);
+        turnRight :- pivot
+    end;
+
+    ref(MapAVLNode) procedure balance(n); ref(MapAVLNode) n;
+    begin
+        integer delta;
+        delta := depth(n.lo)-depth(n.hi);
+        if delta > 1 then begin
+            if depth(n.lo.hi) > depth(n.lo.lo) then n.lo :- turnLeft(n.lo);
+            balance :- turnRight(n)
+        end else if delta < -1 then begin
+            if depth(n.hi.lo) > depth(n.hi.hi) then n.hi :- turnRight(n.hi);
+            balance :- turnLeft(n)
+        end else begin
+            refresh(n);
+            balance :- n
+        end
+    end;
+
+    ref(MapAVLNode) procedure locate(key); text key;
+    begin
+        ref(MapAVLNode) n;
+        n :- root;
+        while n =/= none and then key <> n.k do
+            if key < n.k then n :- n.lo else n :- n.hi;
+        locate :- n
+    end;
+
+    ref(MapAVLNode) procedure store(n,key,item); ref(MapAVLNode) n; text key,item;
+    begin
+        if n == none then begin
+            count := count+1;
+            store :- new MapAVLNode(copy(key),copy(item))
+        end else if key = n.k then begin
+            if item = n.v then status := 4 else n.v :- copy(item);
+            store :- n
+        end else begin
+            if key < n.k then n.lo :- store(n.lo,key,item)
+                         else n.hi :- store(n.hi,key,item);
+            store :- balance(n)
+        end
+    end;
+
+    ref(MapAVLNode) procedure least(n); ref(MapAVLNode) n;
+    begin
+        while n.lo =/= none do n :- n.lo;
+        least :- n
+    end;
+
+    ref(MapAVLNode) procedure erase(n,key); ref(MapAVLNode) n; text key;
+    begin
+        ref(MapAVLNode) successor;
+        if n == none then erase :- none
+        else if key = n.k then begin
+            status := 0;
+            if n.lo == none then erase :- n.hi
+            else if n.hi == none then erase :- n.lo
+            else begin
+                successor :- least(n.hi);
+                n.k :- successor.k;
+                n.v :- successor.v;
+                n.hi :- erase(n.hi,n.k);
+                erase :- balance(n)
+            end
+        end else begin
+            if key < n.k then n.lo :- erase(n.lo,key)
+                         else n.hi :- erase(n.hi,key);
+            erase :- balance(n)
+        end
+    end;
+
+    integer procedure put(key,item); text key,item;
+    begin
+        status := 0;
+        root :- store(root,key,item);
+        put := status
+    end;
+
+    integer procedure remove(key); text key;
+    begin
+        status := 4;
+        root :- erase(root,key);
+        if status = 0 then count := count-1;
+        remove := status
+    end;
+
+    integer procedure free;
+    begin
+        root :- none;
+        count := 0;
+        free := 0
+    end;
+
+    integer procedure size; size := count;
+
+    integer procedure containsKey(key); text key;
+        if locate(key) == none then containsKey := 0 else containsKey := 1;
+
+    text procedure get(key); text key;
+    begin
+        ref(MapAVLNode) n;
+        n :- locate(key);
+        if n == none then get :- notext else get :- copy(n.v)
+    end;
+
+    text procedure firstKey;
+    begin
+        ref(MapAVLNode) n;
+        if root == none then firstKey :- notext
+        else begin n :- least(root); firstKey :- copy(n.k) end
+    end;
+
+    text procedure lastKey;
+    begin
+        ref(MapAVLNode) n;
+        n :- root;
+        if n == none then lastKey :- notext
+        else begin
+            while n.hi =/= none do n :- n.hi;
+            lastKey :- copy(n.k)
+        end
+    end;
+
+    procedure snapshot(n,it); ref(MapAVLNode) n; ref(MapKeys) it;
+    begin
+        if n.lo =/= none then snapshot(n.lo,it);
+        it.cursor := it.cursor+1;
+        it.keys(it.cursor) :- n.k;
+        if n.hi =/= none then snapshot(n.hi,it)
+    end;
+
+    ref(MapKeys) procedure iterator;
+    begin
+        ref(MapKeys) it;
+        it :- new MapKeys(count);
+        if root =/= none then snapshot(root,it);
+        it.cursor := 0;
+        iterator :- it
+    end;
+
+    text procedure entries(n); ref(MapAVLNode) n;
+    begin
+        text s;
+        s :- n.k & "=" & n.v;
+        if n.lo =/= none then s :- entries(n.lo) & ", " & s;
+        if n.hi =/= none then s :- s & ", " & entries(n.hi);
+        entries :- s
+    end;
+
+    text procedure toString;
+        if root == none then toString :- copy("{}")
+        else toString :- "{" & entries(root) & "}";
+    count := 0
+end StringTreeMap;

@@ -1,0 +1,16 @@
+begin
+    external crexx class math.NumericProbe as Probe;
+    ref(Probe) p;
+    long real x;
+    real y;
+    p :- new Probe(0.25);
+    x := p.scale(1.25, 2);
+    y := p.shift(x);
+    if x = 2.5 and y = 2.75 then outtext("values ");
+    if p.scale(p.shift(-1), 2.0) = -1.5 then outtext("nested ");
+    if p.echoDecimal(3) = 3 then outtext("integer ");
+    if x = 2.5 then outtext("unchanged");
+    if p.scale(1.00000001, 1) > 1 then outtext(" long");
+    if p.echoDecimal(1.000000000000000000000001) > 1 then outtext(" precise");
+    outimage
+end
