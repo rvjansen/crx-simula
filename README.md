@@ -18,8 +18,9 @@ For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 
 - [Programming Guide](doc/simula_programming_guide/README.md) — Run your first program, develop a print-shop simulation, convert card input and diagnose problems.
 - [Language Reference](doc/simula_language_reference/README.md) — Look up syntax, execution rules, system facilities, IBM options and implementation limits.
+- [IBM System 360/370 Programmer’s Guide](doc/programming_guide_360/README.md) — Consult the restored January 1983 Norsk Regnesentral manual.
 
-[Build both PDF editions](doc/BUILDING.md) with TextTools and XeLaTeX.
+[Build all three PDF editions](doc/BUILDING.md) with TextTools and XeLaTeX.
 
 ## Run the native compiler
 

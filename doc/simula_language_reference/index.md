@@ -30,6 +30,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | COS, COSH | [Arithmetic](facilities.md#arithmetic) |
 | cREXX binding | [Modules](modules.md), [type conversions](../crexx-classes.md) |
 | CURRENT | [Simulation](simulation.md#simulation) |
+| Dahl and Nygaard | [History](history.md#the-simulation-problem) |
 | DELAY, DETACH | [Sequencing](simulation.md) |
 | DIGIT | [Character values](text.md#character-values) |
 | DIRECTBYTEFILE, DIRECTFILE | [File objects](io.md#file-objects) |
@@ -47,6 +48,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | GETCHAR, GETINT, GETREAL | [Text](text.md), [numeric fields](io.md#numeric-fields) |
 | GOTO, GO TO | [Transfers](statements.md#labels-and-switches) |
 | HEAD | [SIMSET](simulation.md#simset) |
+| Hoare and record classes | [History](history.md#record-handling) |
 | HOLD, IDLE | [Simulation](simulation.md#simulation) |
 | Identifiers | [Source conventions](source.md#identifiers) |
 | IF | [Conditional expression](expressions.md#conditional-expressions), [statement](statements.md) |
@@ -70,6 +72,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | NEXTEV | [Simulation](simulation.md#simulation) |
 | NOT, OR, OR ELSE | [Expressions](expressions.md) |
 | NOTEXT | [Text](text.md) |
+| object orientation | [History](history.md#from-process-to-object) |
 | OUT | [Set membership](simulation.md#simset) |
 | OUTFILE, OUTIMAGE, OUTINT, OUTREAL, OUTTEXT | [Output](io.md) |
 | PARM, PUT | [Optional assembly library](facilities.md#optional-assembly-library) |

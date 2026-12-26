@@ -4,6 +4,10 @@
 
 This book is for a programmer preparing, running and maintaining Simula 67 programs with **crx-simula**. You need to know how to save a text file and issue a command. You can learn the Simula notation from the examples. No prior knowledge of cREXX assembly or job control language is assumed.
 
+## Reading alongside the examples
+
+When you reach the printer queue, compare the way an order waits for service with the processes described by [Dahl and Nygaard (1966)](bibliography.md#dahl1966). If you are converting a card deck, use the guide by [Norsk Regnesentral (1983)](bibliography.md#nr1983) to identify which statements controlled the original job. The migration examples here show how to supply the same data to crx-simula.
+
 ## How to use this book
 
 For a first reading, work through Parts One and Two in order. A print shop has three orders and one printer. You will first total the work, then find out how long the customers wait. The distinction matters. Two shops can print the same number of pages and give very different service.

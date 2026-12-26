@@ -4,7 +4,7 @@
 
 First edition · Working draft
 
-[About this book](about.md) · [Index](index.md) · [Companion volume — Language Reference](../simula_language_reference/README.md)
+[About this book](about.md) · [Bibliography](bibliography.md) · [Index](index.md) · [Companion volume — Language Reference](../simula_language_reference/README.md)
 
 ## Contents
 
@@ -35,9 +35,12 @@ First edition · Working draft
 
 - [Appendix A. Answers to Exercises](answers.md)
 - [Appendix B. Compiler Command Summary](commands.md)
+- [Bibliography](bibliography.md)
 - [Index](index.md)
 
 ## Associated publications
+
+- [SIMULA 67 Programmer’s Guide, IBM System 360/370](../programming_guide_360/README.md)
 
 - [Simula Common Base Language](../91ni00345.pdf) (PDF)
 - [External Procedure Library](../External_Procedure_Library.pdf) (PDF)

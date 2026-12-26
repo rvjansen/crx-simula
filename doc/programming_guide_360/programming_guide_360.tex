@@ -1,0 +1,13 @@
+\input{../boilerplate/preamble}
+% The original template restarts Arabic page numbers after the contents.
+\hypersetup{pageanchor=false}
+\AddToHook{cmd/mainmatter/after}{\hypersetup{pageanchor=true}}
+\begin{document}
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{4}
+%% \renewcommand{\contentsname}{Inhoud}
+%% \renewcommand{\partname}{Deel}
+\newcommand{\edition}{2027}
+\renewcommand{\isbn}{978-94-037685-7-1}
+\input{../boilerplate/template}
+

@@ -3,4 +3,29 @@ set -eu
 cd "$(dirname "$0")"
 tools=${TEXTTOOLS:-"$HOME/apps/TextTools"}
 export PATH="$tools:$PATH"
-exec "${OOREXX:-$HOME/apps/oorexx_release/bin/rexx}" buildbooks.rexx "$@"
+copy=0
+for arg do
+    shift
+    case "$arg" in
+        -copy) copy=1 ;;
+        *) set -- "$@" "$arg" ;;
+    esac
+done
+if [ "$copy" = 1 ]; then
+    [ "${CHAPTERS_ONLY:-0}" != 1 ] || { echo '-copy requires a PDF build' >&2; exit 2; }
+    # TextTools configurations sometimes escape spaces in CLOUDDRIVE.
+    dest=$(printf '%s' "${CLOUDDRIVE:?Set CLOUDDRIVE for -copy}" | sed 's/\\ / /g')
+    [ -d "$dest" ] || { echo "Missing directory $dest" >&2; exit 1; }
+    if [ "$#" = 0 ]; then
+        set -- simula_language_reference simula_programming_guide programming_guide_360
+    fi
+fi
+"${OOREXX:-$HOME/apps/oorexx_release/bin/rexx}" buildbooks.rexx "$@"
+if [ "$copy" = 1 ]; then
+    for book do
+        pdf="$book/tex/book/$book.pdf"
+        cp "$pdf" "$dest/"
+        cmp "$pdf" "$dest/$book.pdf"
+        echo "Verified $dest/$book.pdf"
+    done
+fi

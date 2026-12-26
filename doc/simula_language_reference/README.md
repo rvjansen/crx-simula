@@ -4,13 +4,14 @@
 
 First edition · Working draft
 
-[About this book](about.md) · [Index](index.md) · [Companion volume — Programming Guide](../simula_programming_guide/README.md)
+[About this book](about.md) · [Bibliography](bibliography.md) · [Index](index.md) · [Companion volume — Programming Guide](../simula_programming_guide/README.md)
 
 ## Contents
 
 ### Part One. Objectives and overview
 
 - [About This Book](about.md)
+- [Chapter 0. The invention of object orientation](history.md)
 - [Chapter 1. Source Programs and Program Structure](source.md)
 
 ### Part Two. Language elements
@@ -33,9 +34,12 @@ First edition · Working draft
 
 - [Appendix A. Implementation Characteristics](limits.md)
 - [Appendix B. Glossary](glossary.md)
+- [Bibliography](bibliography.md)
 - [Index](index.md)
 
 ## Associated publications
+
+- [SIMULA 67 Programmer’s Guide, IBM System 360/370](../programming_guide_360/README.md)
 
 - [Simula Common Base Language](../91ni00345.pdf) (PDF)
 - [External Procedure Library](../External_Procedure_Library.pdf) (PDF)

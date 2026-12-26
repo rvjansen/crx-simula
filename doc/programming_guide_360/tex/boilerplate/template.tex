@@ -1,0 +1,61 @@
+\setcounter{tocdepth}{4}
+\newgeometry{left=1in, top=1in, bottom=1in, right=1in}
+\title{\fontspec{Doulos SIL}SIMULA 67 \\ Programmer's Guide \\IBM System 360/370}
+\author{Norsk Regnesentral}
+%% \date{\null\hfill \splice{nrc -noverbose -exec ../boilerplate/normaldate}}
+\date{   January 1983 - \edition{} edition}
+\maketitle
+\restoregeometry
+
+%% \pagenumbering{Roman}
+%% \pagestyle{plain}
+%% \frontmatter
+%% \pagenumbering{Roman}
+%% \pagestyle{plain}
+\input{hyphenation}
+\input{../boilerplate/bookmeta}
+%% \input{../boilerplate/about}
+\tableofcontents
+\newpage
+\clearpage
+\large
+\pagenumbering{arabic}
+\frontmatter
+\mainmatter
+\include{structure}
+\appendix
+\backmatter
+\part*{\fontspec{Avenir Light}Appendices}
+\renewcommand{\chaptermark}[1]{\markboth{Appendix #1}{Appendix #1}}
+\input{appendices}
+\part*{\fontspec{Avenir Light}Simula today}
+
+\renewcommand{\chaptername}{Chapter} % Ensure "Chapter" appears if needed
+\setcounter{chapter}{9} % Adjust as necessary
+\renewcommand{\thechapter}{\arabic{chapter}} % Ensure normal numbering
+
+
+\renewcommand{\chaptermark}[1]{\markboth{Chapter \thechapter. #1}{}}
+\input{simula_today}
+\cleardoublepage
+%% \input{glossary}
+%\input{../boilerplate/acknowledgements}
+\listoftables
+%% \listoffigures
+%% \lstlistoflistings
+%\input{index/indexentries}
+\printbibliography
+\printindex
+\onecolumn
+\cleardoublepage
+%% \chapter{Trademarks}
+%% \input{trademarks}
+%% \chapter{Colophon}
+%% \input{../boilerplate/colophon}
+\cleardoublepage
+\thispagestyle{empty}
+\psset{unit=1in}
+\begin{pspicture}(3.5,1in)
+  \psbarcode{\isbn}{includetext guardwhitespace}{isbn}
+\end{pspicture}
+\end{document}

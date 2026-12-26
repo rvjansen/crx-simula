@@ -1,0 +1,41 @@
+% Extend Algol to create Simula
+\lstdefinelanguage{Simula}{
+    language=Algol, % Base language is Algol
+    alsoletter={;}, % Treat ';' as part of comment parsing
+    morekeywords={class, COMMENT}, % Add Simula-specific keywords
+    comment=[n]{COMMENT}{;}, % Define COMMENT to end at ;
+    morecomment=[s]{(*}{*)}, % Support traditional multi-line comments
+    morestring=[b]", % Strings enclosed in double quotes
+    morestring=[b]', % Strings enclosed in single quotes
+    keywordstyle=\code,
+    commentstyle=\itshape,
+    stringstyle=\code,
+    identifierstyle=\code,
+    basicstyle=\ttfamily\small,
+    tabsize=4,
+    showspaces=false,
+    showstringspaces=false,
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    breaklines=true,
+    breakatwhitespace=true,
+}
+\lstset{language=Simula,
+  captionpos=none,
+  tabsize=3,
+  alsolanguage=rexx,
+  keywordstyle=\code,
+  commentstyle=\code,
+  stringstyle=\code,
+  numbers=left,
+  numberstyle=\tiny,
+  numbersep=5pt,
+  numberbychapter=false,
+  breaklines=true,
+  showstringspaces=false,
+  %% index=[1][keywords],
+  columns=fixed,
+  literate={*}{{\raisebox{0.2ex}{*}}}1,
+  basicstyle=\fontsize{11}{11}\fontspec{1403 Vintage Mono Pro},emph={label}
+}

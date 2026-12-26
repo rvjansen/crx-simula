@@ -4,3 +4,5 @@
 /examples/*.rxbin
 /examples/*.rxas
 /doc/simula_*/tex/book/
+/doc/programming_guide_360/tex/book/
+/doc/simula_*/tex/boilerplate/

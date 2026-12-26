@@ -1,17 +1,9 @@
-\input{../../../boilerplate/preamble}
+\input{../boilerplate/preamble}
 \usepackage{needspace}
+\providecommand{\crexx}{\textsc{crexx}}
 \setlength{\emergencystretch}{3em}
-\setlength{\headheight}{15pt}
-\addtolength{\topmargin}{-5pt}
-% The original style measures the chapter footer before geometry runs.
-\makeatletter
-\setlength{\psp@width}{\textwidth}
-\makeatother
-\hypersetup{pdftitle={Simula 67 \volumetitle},pdfauthor={crx-simula}}
-\renewcommand{\publisher}{\begin{flushright}\normalsize\bfseries
-\begin{tabular}{@{}l@{}}
-CRX-SIMULA\\Simula 67 Programming Series\\First edition, working draft
-\end{tabular}\end{flushright}}
+\ifdefempty{\volumeisbn}{\renewcommand{\isbn}{to be assigned}}{\renewcommand{\isbn}{\volumeisbn}}
+\lstdefinelanguage{text}{}
 \lstdefinelanguage{simula}{
   sensitive=false,
   morekeywords={activate,after,and,array,at,begin,boolean,call,character,class,detach,do,else,end,external,false,for,go,goto,if,in,inner,inspect,integer,is,link,long,name,new,none,not,notext,or,otherwise,prior,procedure,process,qua,reactivate,real,ref,resume,short,simset,simulation,step,switch,text,then,this,to,true,until,value,virtual,when,while},
@@ -20,27 +12,27 @@ CRX-SIMULA\\Simula 67 Programming Series\\First edition, working draft
 \lstset{index={},keepspaces=true}
 \providecommand{\passthrough}[1]{#1}
 \providecommand{\pandocbounded}[1]{#1}
-\setcounter{tocdepth}{1}
+\setcounter{tocdepth}{4}
 \begin{document}
-\title{\fontspec{TeX Gyre Pagella}\textsc{simula 67}\protect\fontspec{Bodoni URW Light}\\\volumetitle}
-\author{The crx-simula project}
-\date{\null\hfill \today}
 \frontmatter
+\newgeometry{left=1in, top=1in, bottom=1in, right=1in}
+\title{\fontspec{Doulos SIL}SIMULA 67 \\ \volumetitle \\ crx-simula}
+\author{The crx-simula project}
+\date{First edition, working draft}
 \maketitle
-\pagestyle{fancy}
+\restoregeometry
+\input{hyphenation}
 \input{../../../boilerplate/simula-publication}
 \tableofcontents
-\cleardoublepage
+\clearpage
 \large
-\input{../../../boilerplate/hyphenation}
-\input{../../../boilerplate/simula-series}
-\setcounter{secnumdepth}{0}
 \input{about}
-\setcounter{secnumdepth}{2}
 \mainmatter
+\pagestyle{fancy}
+\setcounter{chapter}{0}
 \input{structure}
 \backmatter
-\cleardoublepage
 \phantomsection
+\printbibliography[heading=bibintoc]
 \printindex
 \end{document}

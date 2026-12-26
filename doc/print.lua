@@ -61,6 +61,8 @@ function Pandoc(doc)
   doc.blocks = body
   return doc:walk({
     Link = function(link)
+      local cite = link.target:match('^bibliography%.md#(%w+)$')
+      if cite then return pandoc.RawInline('latex','\\textcite{'..cite..'}') end
       local file, fragment = link.target:match('^([%w_]+)%.md(.*)$')
       if file and file ~= 'README' and file ~= 'index' then
         local title = pandoc.write(pandoc.Pandoc{pandoc.Plain(link.content)}, 'latex')

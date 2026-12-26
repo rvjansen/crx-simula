@@ -53,7 +53,7 @@ A qualification changes which attributes can be named. It does not construct an 
 
 A prefix may specify a virtual procedure. A matching declaration at a more specific level supplies the operation for the actual object, including calls made in the prefix. For instance, `virtual: procedure score is integer procedure score;;` specifies an integer-valued operation.
 
-For a nonvirtual procedure hidden by another declaration, `this Child qua Base.display` can select the Base declaration. When `display` is virtual the applicable virtual match still runs. See the [worked dispatch example](../simula_programming_guide/objects.md).
+If a declaration hides a nonvirtual procedure, `this Child qua Base.display` can select the Base declaration. When `display` is virtual the applicable virtual match still runs. See the [worked dispatch example](../simula_programming_guide/objects.md).
 
 **Restrictions.** Virtual dispatch considers the classes visible in the declaration block. `--ibm-scope` restricts prefixing across block levels and remote access to classes with local classes. The compiler supports procedure-local classes with captured variables. For implementation details see [Inheritance on cREXX](../inheritance.md).
 
