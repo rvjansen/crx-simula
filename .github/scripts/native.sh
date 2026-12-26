@@ -9,8 +9,14 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/package/bin" "$work/addon/forge"
 cp .github/scripts/native.crexx simc.crexx simula.crexx examples/recursive.sim examples/stringtreemap.sim tests/crexxmap.sim "$sdk/bin/library.rxbin" "$work"
 cp LICENSE "$work/package"
-cp "$sdk/LICENSE" "$work/package/CREXX-LICENSE"
-cp "$sdk/LICENSE" "$work/addon/forge/CREXX-LICENSE"
+license="$sdk/LICENSE"
+# A local CMake build keeps the license in the source directory.
+if [[ ! -f $license && -f $sdk/CMakeCache.txt ]]; then
+    source_dir=$(sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$sdk/CMakeCache.txt")
+    license="${source_dir:?Missing cREXX source directory}/LICENSE"
+fi
+cp "$license" "$work/package/CREXX-LICENSE"
+cp "$license" "$work/addon/forge/CREXX-LICENSE"
 cp .github/licenses/LLVM.txt "$work/addon/forge/"
 if [[ $platform == windows-x64 ]]; then
     ext=.exe

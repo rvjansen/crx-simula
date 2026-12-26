@@ -83,3 +83,80 @@ jobs:
           name: crx-simula-forge-${{ matrix.platform }}
           path: build/dist/crx-simula-forge-${{ matrix.platform }}.*
           if-no-files-found: error
+
+  macos-sign:
+    name: Sign and notarize macOS ${{ matrix.arch }}
+    needs: native
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && vars.MACOS_SIGN_RELEASES == 'true'
+    environment: macos-signing
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x86_64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: crx-simula-macos-${{ matrix.arch }}
+          path: build/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: crx-simula-forge-macos-${{ matrix.arch }}
+          path: build/dist
+      - name: Sign and notarize the compiler and Forge tools
+        env:
+          MAC_ARCH: ${{ matrix.arch }}
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash .github/scripts/sign-macos.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crx-simula-macos-${{ matrix.arch }}-signed
+          path: build/dist/crx-simula-macos-${{ matrix.arch }}-signed.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: crx-simula-forge-macos-${{ matrix.arch }}-signed
+          path: build/dist/crx-simula-forge-macos-${{ matrix.arch }}-signed.tar.gz
+          if-no-files-found: error
+
+  macos-signed-test:
+    name: Test signed macOS ${{ matrix.arch }} packages
+    needs: macos-sign
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+          - arch: x86_64
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: crx-simula-*macos-${{ matrix.arch }}-signed
+          merge-multiple: true
+          path: build/dist
+      - name: Run bytecode and link a native program
+        env:
+          MAC_ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir build/kit
+          tar -xzf "build/dist/crx-simula-macos-$MAC_ARCH-signed.tar.gz" -C build/kit
+          tar -xzf "build/dist/crx-simula-forge-macos-$MAC_ARCH-signed.tar.gz" -C build/kit
+          printf '5040/7\n' > build/expected
+          build/kit/simc --run examples/recursive.sim build/test.rxbin | cmp build/expected -
+          build/kit/simc --native examples/recursive.sim build/test-native
+          ./build/test-native | cmp build/expected -

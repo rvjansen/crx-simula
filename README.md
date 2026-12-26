@@ -46,9 +46,24 @@ Unzip the download and extract the enclosed `.tar.gz` (macOS and Linux)
 or `.zip` (Windows) into a new folder. Keep `simc` or `simc.exe` and its
 `bin` directory together. Keep the executable's original name because the
 driver runs its compiler stage from the same executable. Use
-`simc --help` for the available options. The builds are unsigned and
-macOS builds are unnotarized. The Linux compiler requires glibc 2.38
+`simc --help` for the available options. For macOS, prefer a successful version tag run
+with `-signed` appended to both artifact names. These packages use Developer ID
+signing and Apple notarization. See [macOS release signing](.github/MACOS-SIGNING.md).
+Ordinary builds do not go through release signing. The Linux compiler requires glibc 2.38
 or newer and the OpenSSL 3 runtime.
+
+### Local macOS releases
+
+Run `make sign` to build and sign with Developer ID, then `make notarize` to
+submit the signed packages to Apple. Use `make release` for both steps in one
+command. The packages are in `build/dist/`. See [local Keychain setup](.github/MACOS-SIGNING.md#local-releases-on-a-mac).
+
+On Apple silicon with Rosetta, `make release-intel` builds an Intel kit and
+`make release-universal` builds one kit for both Mac architectures. Run
+`make publish-preview VERSION=0.1.0` to check the universal archives locally.
+`make publish VERSION=0.1.0` pushes the version tag and uploads a draft
+GitHub release. See [publishing instructions](.github/MACOS-SIGNING.md#prepare-a-draft-github-release)
+for version selection and architecture options.
 
 ### Compile and run bytecode
 

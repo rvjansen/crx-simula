@@ -119,3 +119,18 @@ build/treemap-bench.rxbin: tests/treemap-bench.crexx
 	mkdir -p build
 	rxc -o build/treemap-bench tests/treemap-bench
 	rxas build/treemap-bench
+
+# Local macOS releases use the current user's Keychain.
+.PHONY: sign notarize release
+sign notarize release:
+	SDK_BIN="$(SDK_BIN)" bash .github/scripts/sign-macos.sh $@
+
+.PHONY: sign-intel notarize-intel release-intel sign-universal notarize-universal release-universal
+sign-intel notarize-intel release-intel:
+	bash .github/scripts/sign-macos.sh $(firstword $(subst -, ,$@)) x86_64
+sign-universal notarize-universal release-universal:
+	bash .github/scripts/sign-macos.sh $(firstword $(subst -, ,$@)) universal
+
+.PHONY: publish publish-preview
+publish publish-preview:
+	bash .github/scripts/publish.sh $@

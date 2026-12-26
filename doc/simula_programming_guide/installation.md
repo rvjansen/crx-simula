@@ -7,7 +7,7 @@
 The [crx-simula repository](https://github.com/rvjansen/crx-simula) contains the compiler sources, sample programs and tests. For the exercises in this book, download the **base package**. It contains the compiler driver, assembler, bytecode runner and libraries. You can run the examples without installing a separate cREXX system or C compiler.
 
 1. Sign in to GitHub with an account that can read the repository. Open **Actions** and select [Native compiler](https://github.com/rvjansen/crx-simula/actions/workflows/native.yml).
-2. Choose a successful run on the main branch. Record the commit identifier so that you can retrieve the matching sources.
+2. Choose a successful version tag run or a main branch build. Record the commit identifier so that you can retrieve the matching sources.
 3. In **Artifacts**, select the package for your operating system and processor. If the artifact has expired, choose a newer successful run or build from source.
 
 | System | Base package |
@@ -17,7 +17,7 @@ The [crx-simula repository](https://github.com/rvjansen/crx-simula) contains the
 | Windows x64 | `crx-simula-windows-x64` |
 | Linux x64 | `crx-simula-linux-x64` |
 
-On a Mac, check **About This Mac**. On Linux, check that `uname -m` reports `x86_64`. The Linux package requires glibc 2.38 or later and the OpenSSL 3 runtime. The packages are unsigned and the Mac builds are unnotarized. Check the source of the download before running it.
+On a Mac, check **About This Mac**. On Linux, check that `uname -m` reports `x86_64`. The Linux package requires glibc 2.38 or later and the OpenSSL 3 runtime. For macOS, prefer the Developer ID signed and notarized packages from a successful version tag run. Look for the suffix `-signed` on both the base package and the optional Forge add-on. Ordinary builds omit release signing. Check the source of the download before running it.
 
 ## Unpack the base package
 
