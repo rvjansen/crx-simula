@@ -15,6 +15,10 @@ A class image supplies checked declarations. Importing it brings the member's de
 
 A procedure object contains a checked interface and a compiled body. A compatible replacement may be linked into saved RXAS by `--relink`. Changes to the interface, arithmetic mode or incompatible dependencies require recompilation. Current procedure objects use P2 for collection across module boundaries. See [Member formats and dependencies](../modules.md).
 
+## Export to cREXX
+
+The `--crexx` extension converts native-arithmetic class images and P2 procedure objects to cREXX libraries. A class exposes a factory and methods. A standalone procedure exposes a namespace function. Scalar arguments and results cross the boundary by value. Exported instances retain their Simula identity and remain live for the lifetime of the loaded library. See [Call Simula from cREXX](../simula_programming_guide/integration.md#call-simula-from-crexx) for the interface restrictions.
+
 ## External assembly procedures
 
 `EXTERNAL ASSEMBLY INTEGER PROCEDURE MAX;` names an implemented library operation. `%COPY OSSIMULA` installs the supported group in the current block. These declarations select compiler-supplied operations. The [external procedure catalogue](../external-procedures.md) gives argument restrictions, environment settings and return codes.

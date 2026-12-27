@@ -1,0 +1,7 @@
+options levelb
+import meter
+
+m = .Meter(4)
+say m.next()
+call m.advance(10)
+say m.next()

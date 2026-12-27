@@ -147,6 +147,70 @@ build/guide/front
 
 The driver detects the classlib autoload records and supplies both classlib.rxbin and library.rxbin to rxforge during linking. The executable contains the linked code. A later replacement of the SDK library files will not update that executable. A change to the SDK used by a bytecode installation can affect the next run. Keep the SDK revision and compiler revision with the issue records.
 
+## Call Simula from cREXX
+
+Use `--module` to compile the Simula declarations and `--crexx` to export the resulting member as a cREXX library. The output basename supplies the namespace. For example, `meter.rxbin` corresponds to `import meter`. Use a lowercase name beginning with a letter, followed by letters, digits or underscores. The default output replaces the source member's `.smi` suffix with `.rxbin`.
+
+**Listing 15.4 — [readmeter.crexx](../../examples/crexx/readmeter.crexx)**
+
+```rexx
+options levelb
+import meter
+
+m = .Meter(4)
+say m.next()
+call m.advance(10)
+say m.next()
+```
+
+The [Simula class](../../examples/crexx/meter.sim) stores the integer supplied at construction. NEXT returns one more than the stored value. ADVANCE changes that value. Use the full cREXX SDK to build and run the caller.
+
+```sh
+mkdir -p build/bridge
+./simc --module examples/crexx/meter.sim build/bridge/meter.smi
+./simc --crexx build/bridge/meter.smi
+rxc -i build/bridge -o build/bridge/readmeter examples/crexx/readmeter
+rxas build/bridge/readmeter
+rxvm build/bridge/readmeter.rxbin build/bridge/meter.rxbin
+```
+
+The two lines are `5` and `15`. The client uses the generated factory and methods. Simula fields stay private to the module. Each factory call creates a distinct Simula object. The library keeps those objects alive for its entire lifetime, even after the caller drops its last reference. Reuse objects in long-running jobs.
+
+### Export a procedure
+
+A standalone Simula procedure becomes a namespace function. The [ROT13 procedure](../../examples/crexx/rot13.sim) accepts and returns TEXT. Its [cREXX caller](../../examples/crexx/rotate.crexx) uses ordinary strings. In the same directory as before, issue
+
+```sh
+./simc --module examples/crexx/rot13.sim build/bridge/rot13.smi
+./simc --crexx build/bridge/rot13.smi
+rxc -i build/bridge -o build/bridge/rotate examples/crexx/rotate
+rxas build/bridge/rotate
+rxvm build/bridge/rotate.rxbin build/bridge/rot13.rxbin
+```
+
+The caller prints `Uryyb, Jbeyq!` followed by `Hello, World!`. For a native caller, supply the exported library at link time.
+
+```sh
+rxforge --lean --no-stdlib -o build/bridge/rotate \
+    build/bridge/rotate.rxbin build/bridge/rot13.rxbin
+./build/bridge/rotate
+```
+
+### Check the interface
+
+Use native arithmetic and a standalone class image or a P2 procedure object. Supply any procedure dependencies with the usual `--lib` options when exporting. The generated library contains the Simula runtime routines it needs. Keep the original member for Simula clients and for regenerating the library.
+
+| Simula interface | cREXX interface |
+| --- | --- |
+| INTEGER | `.int` |
+| REAL or LONG REAL | `.float` |
+| BOOLEAN | `.boolean` |
+| TEXT | `.string` copied at the boundary |
+| CHARACTER | `.string` containing exactly one character |
+| Untyped procedure | `.void` |
+
+The export covers constructors, methods and standalone procedures with supported scalar interfaces. NAME parameters, arrays, references, procedural parameters, labels and switches cannot cross the boundary. Prefix blocks, suspended execution and program argument enquiries are unsupported. For a more complex interface, write a Simula procedure that accepts scalar values and performs the operation inside Simula.
+
 ## Diagnose an installation failure
 
 Begin with the first failing step. Repeating a native link cannot repair a member that failed to compile.

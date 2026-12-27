@@ -20,6 +20,7 @@ For the order of operations, output handling and completion status, see [Chapter
 | `--run` | Assemble and execute. Append `--` after the filenames to [pass program arguments](running.md#pass-program-arguments). |
 | `--native` | Host executable, with `.exe` on Windows |
 | `--module` | Class or procedure member with suffix `.smi` |
+| `--crexx` | [Export a Simula member](integration.md#call-simula-from-crexx) as a cREXX library with suffix `.rxbin` |
 | `--relink` | Updated assembly from saved RXAS, normally `.linked.rxas` |
 | `--help` | Installed driver's usage information |
 

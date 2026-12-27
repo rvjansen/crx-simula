@@ -1,0 +1,16 @@
+text procedure rot13(inp); text inp;
+begin
+    character procedure rot13char(c); character c;
+        rot13char := char(rank(c) +
+            (if c >= 'A' and c <= 'M' then 13 else
+             if c >= 'a' and c <= 'm' then 13 else
+             if c >= 'N' and c <= 'Z' then -13 else
+             if c >= 'n' and c <= 'z' then -13 else 0));
+
+    text outp;
+    outp :- blanks(inp.length);
+    inp.setpos(1);
+    while inp.more do outp.putchar(rot13char(inp.getchar));
+    outp.setpos(1);
+    rot13 :- outp
+end rot13;

@@ -547,6 +547,12 @@ on macOS and Linux, semicolon-separated on Windows). The first matching
 file wins, including for dependencies and relinking.
 See [Search several libraries](doc/simula_programming_guide/members.md#search-several-libraries).
 
+To [call Simula from cREXX](doc/simula_programming_guide/integration.md#call-simula-from-crexx),
+export the class image above with `./simc --crexx build/lib/library.smi build/lib/meter.rxbin`.
+A cREXX caller can then use `import meter`, construct `m = .Meter(4)` and
+call `m.next()`. The [examples](examples/crexx) also show how to export a
+Simula TEXT procedure.
+
 Run `make hashkeys` to build `listval.smi` and `hashkey.smi` in
 `build/hashkeys/`. Compile clients with `--cim --lib build/hashkeys` and
 declare `EXTERNAL CLASS HASHKEY;` before the program block. The module

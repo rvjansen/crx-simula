@@ -76,6 +76,7 @@ For input `src/job.sim` and no output operand the following names apply. On Wind
 | `--run` | Publish `src/job.rxbin`, then execute it with the lean runner. |
 | `--native` | Assemble and link `src/job`. Run it in a separate step. |
 | `--module` | Translate a library member to `src/job.smi`. The source must describe a member. |
+| `--crexx` | Export `src/job.smi` as `src/job.rxbin` for cREXX import. The output basename supplies the namespace. |
 | `--relink` | For input `src/job.rxas`, replace linked procedure bodies and write `src/job.linked.rxas`. |
 
 The default stem is obtained by removing the final extension of the input filename. Thus `today.v2.sim` gives `today.v2.rxbin` with `--rxbin`. If the default native output would have the same name as the source, the driver adds `.out`. An explicit output operand supplies the complete filename. Its suffix has no effect on the action. Create the parent directory first.

@@ -40,7 +40,7 @@ drive: procedure = .int
     end
     if left(flag,1) <> '-' then leave
     if left(flag,2) <> '--' then flag = '-' || flag
-    if wordpos(flag,'--rxas --rxbin --run --native --module --relink') > 0 then do
+    if wordpos(flag,'--rxas --rxbin --run --native --module --relink --crexx') > 0 then do
       if mode <> '' then return help(2)
       mode = flag
     end
@@ -75,6 +75,8 @@ drive: procedure = .int
     n = n+1
     args[n] = mode
   end
+  exporting = mode = '--crexx'
+  if exporting then mode = '--rxbin'
   runafter = mode = '--run'
   if runafter then mode = '--rxbin'
   source = parameters[i]
@@ -95,6 +97,7 @@ drive: procedure = .int
     forge = 'rxforge' || suffix
   end
   else if mode = '--native' & rxfs..isfile(forge) <> 1 then return problem('Install the matching rxforge add-on beside simc')
+  slash = .int
   if i < lastfile then output = parameters[i+1]
   else do
     slash = lastpos('/',source)
@@ -113,6 +116,16 @@ drive: procedure = .int
   end
   if output = '' then return help(2)
   if rxfs..isdir(output) = 1 then return problem('Output is a directory:' output)
+  if exporting then do
+    if cards | ibmdeck then return help(2)
+    slash = lastpos('/',output)
+    if windows then slash = max(slash,lastpos('\',output))
+    libname = lower(substr(output,slash+1))
+    if length(libname) <= 6 | right(libname,6) <> '.rxbin' then return problem('Expected namespace.rxbin output')
+    args[n+1] = '--crexx'
+    args[n+2] = left(libname,length(libname)-6)
+    n = n+2
+  end
   destination = canonical(output)
   if rxfs..locatorequal(canonical(source),destination) then return problem('Output would overwrite source')
   executable = home || 'simc' || suffix
@@ -412,6 +425,7 @@ say '  -run           Assemble and run the program, keeping the .rxbin file.'
 say '                 Append -- followed by program arguments after the files.'
 say '  -native        Build an executable with rxforge and a C toolchain.'
 say '  -module        Compile an external class or procedure to .smi.'
+say '  -crexx         Export a Simula .smi as an importable namespace.rxbin.'
 say '  -relink        Relink an existing .rxas file to .linked.rxas.'
 say ''
 say 'Compilation options'

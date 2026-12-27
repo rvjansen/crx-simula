@@ -1,0 +1,6 @@
+options levelb
+import rot13
+
+encoded = rot13("Hello, World!")
+say encoded
+say rot13(encoded)

@@ -30,6 +30,7 @@ rxvm build/crexxmap.rxbin >build/crexxmap.actual
 grep -Fx 'maps agree' build/crexxmap.actual
 echo 'PASS Simula and cREXX StringTreeMap'
 sh tests/crexxapp.sh
+sh tests/crexxexport.sh
 check tests/crexxplugins.sim 'plugins OK'
 grep -Fq '".autoload" "classlib_native"' build/crexxplugins.rxas
 grep -Fq '".autoload" "classlib"' build/crexxplugins.rxas

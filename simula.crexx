@@ -12,6 +12,7 @@ main: procedure
 compiler: procedure
 arg argv = .string[]
 sourcefile = ''
+exportns = ''
 moduleflag = 0
 cimflag = 0
 scopeflag = 0
@@ -36,6 +37,12 @@ do while i <= argv[0]
       if pos(substr(sizearg,digit,1),'0123456789') = 0 then call usage
     end
     diagnostics = diagnostics option
+  end
+  else if option = '--crexx' then do
+    i = i+1
+    if i > argv[0] then call usage
+    exportns = argv[i]
+    if verify(exportns,'abcdefghijklmnopqrstuvwxyz0123456789_') <> 0 | pos(left(exportns,1),'abcdefghijklmnopqrstuvwxyz') = 0 then call usage
   end
   else if option = '--module' then moduleflag = 1
   else if option = '--sysin-cards' then inputflag = 1
@@ -75,20 +82,22 @@ if charset = '' then do
   charset = 'unicode'
   if arithmetic = 'ibm370' & cimflag = 0 then charset = 'ebcdic'
 end
+if exportns <> '' & (moduleflag | relinkflag | diagnostics <> '' | arithmetic <> 'native') then call usage
 call appendenv librarypath
 if diagnostics <> '' & (moduleflag | relinkflag) then call usage
 if relinkflag then do
   if moduleflag then call usage
   call relink sourcefile,librarypath
 end
-else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag,charset,diagnostics
+else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag,charset,diagnostics,exportns
 return
 usage: procedure
-say 'usage: simc [--trace[=N]] [--symbdump] [--profile] [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory]... [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc --crexx module.smi [namespace.rxbin]'
+say '       simc [--trace[=N]] [--symbdump] [--profile] [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory]... [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose sdkimages applibs ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln debug dbsites dbvars dbclasses dbopts dbsymbols
-  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string[], scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string, dbargs = .string
+compile: procedure expose bridge sdkimages applibs ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln debug dbsites dbvars dbclasses dbopts dbsymbols
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string[], scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string, dbargs = .string, ns = .string
   ebcdicchars = charsetname = 'ebcdic'
   cimstyle = cimarg
   syscards = cardsarg
@@ -147,7 +156,9 @@ compile: procedure expose sdkimages applibs ebcdicchars cimstyle bitsrequest bit
   methodstates = ''
   /* g25 is the executing coroutine, g26 its procedure depth and g27
      the requested transfer. g20 propagates suspension up the VM stack. */
-  if unit | pos('EXTERNAL',upper(src)) > 0 then call prepareunits
+  bridge = ns
+  if bridge <> '' then call readexport
+  else if unit | pos('EXTERNAL',upper(src)) > 0 then call prepareunits
   sourcecase = upper(src)
   controls = pos('ASSEMBLY',sourcecase) > 0 | pos('OSSIMULA',sourcecase) > 0
   controls = controls & (pos('TRACE',sourcecase) > 0 | pos('SYMBDUMP',sourcecase) > 0)
@@ -304,6 +315,15 @@ compile: procedure expose sdkimages applibs ebcdicchars cimstyle bitsrequest bit
     cardimage = 1
     textused = 1
   end
+  roots = ''
+  if bridge <> '' then do
+    if resumable | timed | debug | wordpos('#ARGV',libraryused) > 0 then call fail 'Unsupported runtime service in cREXX export'
+    roots = classstorage('R')
+    gcroots = gcroots 'A' || roots
+    call exportbindings reg(roots)
+    call emit 'setattrs' reg(roots) || ',1'
+    call emit 'attrseti' reg(roots) || ',1,0'
+  end
   statements = code
   code = startup
   if wordpos('#FILES',libraryused) > 0 then do
@@ -347,15 +367,31 @@ compile: procedure expose sdkimages applibs ebcdicchars cimstyle bitsrequest bit
     end
   end
   code = code || statements
-  call emit 'call finishout()'
-  call emit 'brf gcfinish,g98'
-  call emit 'call gcstats()'
-  call emit 'gcfinish:'
-  call emit 'exit g70'
+  if bridge <> '' then call emit 'ret'
+  else do
+    call emit 'call finishout()'
+    call emit 'brf gcfinish,g98'
+    call emit 'call gcstats()'
+    call emit 'gcfinish:'
+    call emit 'exit g70'
+  end
   if transfers then call jumpdispatch
   if wordpos('#ARGV',libraryused) > 0 then globals = max(globals,151)
   if globals > 0 then say '.globals=' || globals
-  say 'main() .locals=' || (count+1)
+  if bridge = '' then say 'main() .locals=' || (count+1)
+  else do
+    say 'siminit() .locals=' || (count+1)
+    say ' getattrs r1,' || reg(roots)
+    say ' brf simstart,r1'
+    /* No wrapper arguments have been converted yet. Only module roots
+       can refer to Simula storage at this boundary. */
+    say ' igte r1,g90,g91'
+    say ' brf simready,r1'
+    say ' call collect()'
+    say 'simready:'
+    say ' ret'
+    say 'simstart:'
+  end
   if wordpos('#ARGV',libraryused) > 0 then say ' copy g150,a1'
   if debug then call dbinit
   if backend <> 'native' then say ' setnumdgts' workingdigits
@@ -603,6 +639,187 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
   end
   call need ';'
   return result
+
+/* Compile the same token image or linked procedure used by EXTERNAL, but
+   leave the outer declarations in scope to generate public RXBIN entries. */
+readexport: procedure expose src idx ln tok taped exports backend
+  tok = ''
+  split = pos('0a'x,src)
+  if split < 2 | split >= length(src) then call fail 'Expected Simula module image'
+  header = strip(left(src,split-1))
+  body = substr(src,split+1)
+  format = word(header,1)
+  if wordpos(format,'SIMULA67-1 SIMULA67-P2') = 0 then call fail 'Expected Simula class or P2 procedure image'
+  if word(header,2) <> backend then call fail 'cREXX export requires native arithmetic'
+  exports = subword(header,3)
+  if format = 'SIMULA67-P2' then do
+    exports = word(header,3)
+    if left(exports,2) = 'PR' then call fail 'Cannot export a reference result'
+    key = substr(exports,4)
+    spec = word(header,4)
+    if left(spec,2) <> left(exports,2) | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'Invalid procedure interface'
+    call linkmember key,header,body
+    body = '1:OBJ:' || key || ' ' || spec || ' ' || subword(header,5) || '0a'x
+  end
+  if exports = '' | left(exports,2) = 'B:' then call fail 'Expected standalone classes or procedures'
+  src = '1:ID:BEGIN' || '0a'x || body || '1:ID:END' || '0a'x
+  taped = 1
+  idx = 1
+  return
+
+exporttype: procedure = .string
+  arg t = .string
+  n = pos(t,'IFBSCV')
+  if n = 0 then call fail 'Unsupported cREXX export type' t
+  return word('.int .float .boolean .string .string .void',n)
+
+exportbindings: procedure expose bridge exports names slots
+  arg handles = .string
+  do j = 1 to words(exports)
+    symbol = word(exports,j)
+    key = substr(symbol,pos(':',symbol)+1)
+    spec = metadata(key)
+    publicname = bridge || '.' || lower(key)
+    if left(spec,1) = 'P' then call exportentry publicname,spec,'',handles
+    else do
+      if left(spec,1) <> 'K' | foreignclass(spec) then call fail 'Unsupported class export' key
+      call exportentry publicname,spec,key,handles
+      node = spec
+      seen = ''
+      do while node <> ''
+        n = wordpos('#methods' || classkey(node),names)
+        if n > 0 then do
+          methods = translate(word(slots,n),' ','/')
+          do k = 1 to words(methods)
+            record = word(methods,k)
+            methodname = left(record,pos(':',record)-1)
+            if wordpos(methodname,seen) > 0 then iterate
+            seen = seen methodname
+            call exportentry publicname || '.' || lower(methodname),resolved(node,methodname),key,handles
+          end
+        end
+        node = parentclass(node)
+      end
+    end
+  end
+  return
+
+/* Exported objects carry an integer handle to the module's Simula heap.
+   The root vector keeps these objects alive across calls from the VM. */
+exportentry: procedure expose bridge code count funcs thunkexit
+  arg publicname = .string, spec = .string, owner = .string, handles = .string
+  savedcode = code
+  savedcount = count
+  code = ''
+  count = 1
+  nl = '0a'x
+  meta = ''
+  signature = ''
+  resulttype = ''
+  isfactory = left(spec,1) = 'K'
+  offset = 0
+  argslist = ''
+  call emit 'call siminit()'
+  if isfactory then do
+    fields = translate(spec,' ',':')
+    do idxarg = 1 to word(fields,2)
+      signature = signature || left(word(fields,idxarg+2),1)
+    end
+    meta = '.meta "' || publicname || '"="b" ".unknown" .class' || nl
+    resulttype = '.' || bridge || '..' || lower(owner)
+    publicname = publicname || '.§factory'
+  end
+  else do
+    resulttype = exporttype(substr(spec,2,1))
+    signature = substr(spec,3,pos(':',spec)-3)
+    if pos('N',namemodes(entryof(spec))) > 0 then call fail 'Cannot export NAME parameters'
+    if owner <> '' then do
+      offset = 1
+      call emit 'checkinit a1'
+      receiver = reg(fresh('I'))
+      call emit 'attrgeti' receiver || ',1,a1'
+      call emit 'ichkrng' receiver || ',1,g4'
+      argslist = receiver
+    end
+  end
+  actuals = ''
+  formals = ''
+  do i = 1 to length(signature)
+    t = substr(signature,i,1)
+    if i > 1 then formals = formals || ','
+    formals = formals || 'arg' || i || '=' || exporttype(t)
+    item = fresh(t)
+    r = reg(item)
+    call emit 'copy' r || ',a' || (i+offset)
+    if t = 'S' then call textframe item
+    if t = 'C' then do
+      size = reg(fresh('I'))
+      call emit 'strlen' size || ',' || r
+      call emit 'ichkrng' size || ',1,1'
+    end
+    actuals = actuals item
+    argslist = argslist r
+  end
+  if isfactory then do
+    thunkexit = fresh('L')
+    instance = construct(spec,owner,1,actuals)
+    slot = reg(fresh('I'))
+    call emit 'getattrs' slot || ',' || handles
+    call emit 'iadd' slot || ',' || slot || ',1'
+    call emit 'minattrs' handles || ',' || slot
+    call emit 'attrseti' handles || ',' || slot || ',' || reg(instance)
+    call emit 'null r1'
+    call emit 'setattrs r1,2'
+    call emit 'objtype r1,"' || bridge || '.' || lower(owner) || '"'
+    call emit 'attrseti r1,1,' || reg(instance)
+    call emit 'ret r1'
+    call emit thunkexit || ':'
+    call emit 'exit 1'
+    thunkexit = ''
+  end
+  else do
+    suffix = ''
+    op = calloperands(argslist,suffix)
+    result = fresh(substr(spec,2,1))
+    call emit op reg(result) || ',' || entryof(spec) || suffix
+    if left(result,1) = 'S' then do
+      call textrefresh result
+      call emit 'concat r1,' || reg(result) || ',""'
+      call emit 'ret r1'
+    end
+    else if left(result,1) = 'V' then call emit 'ret'
+    else call emit 'ret' reg(result)
+  end
+  label = '§' || publicname || '()'
+  meta = meta || label || ' .locals=' || (count+1) || ' .expose=' || publicname || nl
+  meta = meta || ' .meta "' || publicname || '"="b" "' || resulttype || '"' label '"' || formals || '"' || nl
+  funcs = funcs || meta || code
+  count = savedcount
+  code = savedcode
+  return
+
+calloperands: procedure = .string
+  arg arguments = .string, expose suffix = .string
+  j = .int
+  nargs = words(arguments)
+  suffix = ''
+  op = 'call'
+  if nargs > 0 & nargs <= 4 then do
+    op = op || nargs
+    do j = 1 to nargs
+      suffix = suffix || ',' || word(arguments,j)
+    end
+  end
+  else if nargs > 4 then do
+    packet = reg(fresh('I'))
+    call emit 'load' packet || ',' || nargs
+    do j = 1 to nargs
+      argreg = reg(fresh('I'))
+      call emit 'link' argreg || ',' || word(arguments,j)
+    end
+    suffix = ',' || packet
+  end
+  return op
 
 prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provided unitbody exports
   provided = ''
@@ -1902,7 +2119,7 @@ librarystmt: procedure expose tok
   call emit 'exit 8'
   return
 
-block: procedure expose bitarrays current timed timerdepth localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates dbvars dbsymbols
+block: procedure expose bridge bitarrays current timed timerdepth localroots names slots tok kind idx ln tokenstart unit exports objectname objects ibmscope objectoptions templates dbvars dbsymbols
   arg mainblock = .int
   declaredblock = mainblock
   outerarrays = bitarrays
@@ -2227,8 +2444,10 @@ block: procedure expose bitarrays current timed timerdepth localroots names slot
   do while kind <> 'EOF' & wordpos(tok,'; END ELSE WHEN OTHERWISE') = 0
     call scan
   end
-  names = outer
-  slots = saved
+  if mainblock = 0 | bridge = '' then do
+    names = outer
+    slots = saved
+  end
   bitarrays = outerarrays
   localroots = savedroots
   return
@@ -3966,24 +4185,8 @@ invoke: procedure = .string expose localroots pollreg canescape retained current
   end
   guarded = begincall()
   code = code || descriptors
-  nargs = words(arguments)
   suffix = ''
-  op = 'call'
-  if nargs > 0 & nargs <= 4 then do
-    op = op || nargs
-    do j = 1 to nargs
-      suffix = suffix || ',' || word(arguments,j)
-    end
-  end
-  else if nargs > 4 then do
-    packet = reg(fresh('I'))
-    call emit 'load' packet || ',' || nargs
-    do j = 1 to nargs
-      argreg = reg(fresh('I'))
-      call emit 'link' argreg || ',' || word(arguments,j)
-    end
-    suffix = ',' || packet
-  end
+  op = calloperands(arguments,suffix)
   prefix = op reg(dest) || ','
   typed = substr(spec,2,1) <> 'V'
   handoff = gcentry(entry) & (safechain | (typed & gcpoint()))
@@ -4538,19 +4741,26 @@ newobject: procedure = .string expose tok names ln
   cls = lookup()
   call checktype cls,'K'
   if foreignclass(cls) then return sdkcall(cls,'','§factory',0)
+  return construct(cls,dbname,dbline,'')
+
+construct: procedure = .string expose names
+  arg cls = .string, dbname = .string, dbline = .int, actuals = .string
   item = allocateinstance(cls)
   counter = reg(item)
   desc = translate(substr(cls,2),' ',':')
   arity = word(desc,2)+0
-  if arity > 0 then call need '('
+  if arity > 0 & actuals = '' then call need '('
   do i = 1 to words(desc)-2
     field = word(desc,i+2)
     if i > arity & realtype(left(field,1)) then do
       call emit 'attrsetf' reg(field) || ',' || counter || ',0.0'
     end
     if i <= arity then do
-      if i > 1 then call need ','
-      value = expression(1)
+      if actuals <> '' then value = word(actuals,i)
+      else do
+        if i > 1 then call need ','
+        value = expression(1)
+      end
       if realtype(left(field,1)) then value = asreal(value,left(field,1))
       call checktype value,left(field,1)
       if left(field,1) = 'R' then call qualify value,refclass(field)
@@ -4569,7 +4779,7 @@ newobject: procedure = .string expose tok names ln
       else call emit 'attrset' || component(field) reg(field) || ',' || counter || ',' || reg(value)
     end
   end
-  if arity > 0 then call need ')'
+  if arity > 0 & actuals = '' then call need ')'
   call dbevent dbline,2,'GENERATING' dbname,item
   if wordpos('#rule' || classkey(cls),names) > 0 & subtype(cls,'Kg24:0') = 0 then do
     call emit 'call1' reg(fresh('I')) || ',drive(),' || counter

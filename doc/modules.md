@@ -1,7 +1,7 @@
 # Separate compilation
 
 A library is a directory of trusted `.smi` members. The native
-compiler accepts `--module`, `--lib` and `--relink`. It replaces the
+compiler accepts `--module`, `--lib`, `--crexx` and `--relink`. It replaces the
 output file only after a successful translation.
 
 ## Compile a class and a procedure
@@ -38,6 +38,15 @@ in order, then each directory in `SIMULA_PATH`. The [first match](simula_program
 basename differs from the member name. All examples here use the
 default arithmetic mode. When selecting `--mode decimal` or
 `--mode ibm370`, compile the library and client in the same mode.
+
+## Export to cREXX
+
+Use `./simc --crexx build/lib/library.smi build/lib/meter.rxbin` to export
+the class above. A cREXX client can then use `import meter` and
+`m = .Meter(4)`. Export the recursive function with
+`./simc --crexx build/lib/fact.smi build/lib/maths.rxbin` and call
+`maths..fact(5)` after `import maths`. See [Call Simula from cREXX](simula_programming_guide/integration.md#call-simula-from-crexx)
+for supported signatures, object lifetime and complete builds.
 
 ## Class images
 

@@ -1,0 +1,27 @@
+options levelb
+import counters
+import maths
+import meter
+
+first = .Counter(3)
+second = .Counter(8)
+say first.total()
+say second.total()
+say first.greet("Ada")
+say first.scale(1.5)
+say second.big()
+say first.echo("Z")
+say first.sum(1,2,3,4)
+say maths..fact(5)
+
+m = .Meter(4)
+other = .Meter(10)
+call m.advance(2)
+say other.next()
+say m.next()
+do i = 1 to 600
+    temporary = .Counter(i)
+    greeting = temporary.greet("world")
+end
+say first.total()
+say second.total()

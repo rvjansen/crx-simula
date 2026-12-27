@@ -1,0 +1,6 @@
+class Meter(n); integer n;
+begin
+    integer procedure next; next := n + 1;
+    procedure advance(stepSize); integer stepSize;
+        n := n + stepSize;
+end Meter;
