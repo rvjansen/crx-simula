@@ -9,7 +9,7 @@ EXTERNAL CLASS identifier [ = member ] ;
 EXTERNAL [ result-type ] PROCEDURE identifier [ = member ] ;
 ```
 
-The identifier is the declared external name. The optional member selects the library file. Omitting it uses the identifier. The compiler folds the member name to lower case and appends `.smi` in the directory named by `--lib`. The default directory is the current one.
+The identifier is the declared external name. The optional member selects the library file. Omitting it uses the identifier. The compiler folds the member name to lower case and appends `.smi` to form the filename. The first matching file in the working directory, successive `--lib` directories and finally `SIMULA_PATH` determines the member.
 
 A class image supplies checked declarations. Importing it brings the member's declarations into the compilation. Client compilation assigns class tags and binds prefix and virtual relations. Recompile clients after changing a class. A declaration-only prefix containing nested classes can supply the declarations of a prefixed program.
 
@@ -35,7 +35,7 @@ Only the local name enters the Simula scope. Without AS it derives from the clas
 | Concrete class | REF to the imported type |
 | `.void` | Procedure statement only |
 
-The compiler reads `classlib.rxbin` metadata through `rxdas`. Trailing optional arguments may be omitted. Methods returning arrays and parameters passed by reference or EXPOSE are unsupported. An imported class cannot be used directly as a Simula prefix. An ordinary Simula prefix can have a field referencing an imported instance. Declare the import in the surrounding block.
+The compiler looks for a public factory in `classlib.rxbin` first and then in `classlib_native.rxbin`. If neither exports the class, the compiler searches the Simula member directories for the lowercase namespace followed by `.rxbin`. For example, `accounting.Invoice` selects `accounting.rxbin`. Only the first matching file is examined. The same signature checks apply to all three sources. Trailing optional arguments may be omitted. Methods returning arrays and parameters passed by reference or EXPOSE are unsupported. An imported class cannot be used directly as a Simula prefix. An ordinary Simula prefix can have a field referencing an imported instance. Declare the import in the surrounding block.
 
 See [Calling cREXX classes](../crexx-classes.md) for numeric conversions, object identity, library loading and signature restrictions.
 

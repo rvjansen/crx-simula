@@ -20,6 +20,25 @@ In `external class Tariff=prices;` the name to the left of the equals sign must 
 
 The member operand is an identifier. Omit the directory, quotes and suffix. The compiler folds the member name to lower case and appends `.smi`. If the member operand is omitted, the class identifier supplies it. Thus `external class Tariff;` selects `tariff.smi`. A default output from a file called `Tariff.sim` may retain the capital T. Give the output explicitly to avoid depending on a case-insensitive file system.
 
+## Search several libraries
+
+For each external class or procedure, the compiler searches for the lowercase `.smi` filename in this order.
+
+1. The working directory from which you invoked `simc`.
+2. Each `--lib` directory, from left to right.
+3. Each directory in `SIMULA_PATH`, from left to right.
+
+For example, to look for project members before shared ones, use the following shell commands on macOS or Linux.
+
+```sh
+export SIMULA_PATH="$HOME/simula/lib:/usr/local/lib/simula"
+./simc --lib build/guide/lib --lib "shared members" --run examples/guide/quote.sim build/guide/quote.rxbin
+```
+
+On Windows use a semicolon between directories, for example `set "SIMULA_PATH=C:\Simula\lib;D:\shared"` in Command Prompt. Empty entries are ignored. Quote each command-line path containing spaces.
+
+The first matching file wins. An invalid or incompatible member there causes an error. Check for stale files in the working directory if a new library appears to be ignored. The same rules apply when building a module, resolving its dependencies and relinking a program. The same paths locate [application cREXX classes](sdk.md#use-a-newly-exported-numeric-class) after the SDK libraries have been checked.
+
 ## Compile the base class
 
 **Listing 13.1 — [tariff.sim](../../examples/guide/tariff.sim)**
@@ -180,7 +199,7 @@ A class image supplies declarations and bodies that have already been bound into
 
 | Message or symptom | What to check |
 | --- | --- |
-| Missing external member | Read the path in the message. Check the current directory, the one selected library directory, lowercase member name and suffix. |
+| Missing external member | Check the lowercase filename and suffix in each [search directory](#search-several-libraries). |
 | External declaration mismatch | Compare the name before the equals sign with the member's exports. Check the declaration kind as well as the spelling. |
 | Arithmetic mode mismatch | Rebuild the member and client with the same mode. A decimal directory and a native directory prevent accidental substitution. |
 | Invalid external image | Look for a zero-length, truncated or unrelated file. Regenerate the member with the installed compiler. |

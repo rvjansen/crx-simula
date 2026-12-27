@@ -116,18 +116,26 @@ of operations inside the method. For an all-decimal calculation, use
 
 ## SDK and runtime
 
-On the first import in a compilation, the compiler runs `rxdas` once
-and reads the exported factories and method signatures from the
-disassembly of `classlib.rxbin`. It keeps that information for the
-compilation and emits autoload declarations for the symbols used.
-Programs without cREXX imports skip this step.
+The compiler runs `rxdas` on `classlib.rxbin` at the first import. If a
+factory is missing, it also inspects `classlib_native.rxbin`. Each library
+is inspected at most once per compilation. Calls carry an autoload entry
+for the library that exports the class. If both SDK libraries lack the
+factory, the compiler checks the lowercase namespace file, for example
+`accounting.rxbin` for `accounting.Invoice`. It searches the working
+directory, repeated `--lib` directories and `SIMULA_PATH` in order.
+See the [application example](simula_programming_guide/sdk.md#use-a-newly-exported-numeric-class).
 
-For a source build, put the matching SDK tools on PATH. The packaged
-compiler looks for `bin/rxdas` and the two libraries `classlib.rxbin`
-and `library.rxbin` in the package root (with `.exe` on Windows for
-the tool). Use matching SDK versions when moving bytecode between
-systems. The VM loads the libraries at run time. With `--native`,
-the driver passes both libraries to rxforge during linking.
+A source build uses the matching SDK on PATH. The base package includes
+`bin/rxdas`, both class libraries, `library.rxbin`, and the dynamic providers
+`rxid`, `rxfs`, `rxplatform` and `rx_keyaccess` under `providers/`.
+For calls into `classlib_native` or application libraries, `simc --run` selects `rxvm`. Other
+programs continue to use `rxlean`. Run saved plugin-dependent bytecode
+with `rxvm` and the matching libraries and providers.
+
+With `--native`, the compiler passes the referenced libraries to `rxforge`.
+The linker resolves provider metadata using the base package and links
+static archives from `forge/providers/`. The resulting executable can
+run without the SDK or plugin files. See the [UUID example](simula_programming_guide/sdk.md#use-a-class-with-native-plugins).
 
 The collector clears each imported object's VM storage when it
 reclaims the Simula instance. Ordinary Simula reference assignment
@@ -137,9 +145,9 @@ two separate calls returned the same underlying SDK object.
 
 ## Limits
 
-Only concrete classes exported by `classlib` with a public factory
+Only concrete classes exported by a class library with a public factory
 are importable. Imports do not support inheritance from an SDK class,
-interface dispatch, arbitrary external libraries, arrays, binary values,
+interface dispatch, arrays, binary values,
 or parameters passed by reference or EXPOSE. Importing a class does
 not require every method to be supported. The compiler checks the
 signature when you use a method or constructor.

@@ -32,7 +32,7 @@ cd simula
 
 On macOS substitute the appropriate Mac archive name. On Windows use **Extract All** for both archives and open PowerShell in the folder containing `simc.exe`.
 
-Keep the directory intact. The driver invokes itself for one stage of compilation, so keep its original name. Look for `simc`, `rxlean`, `library.rxbin`, `classlib.rxbin` and the `bin` and `examples` subdirectories. Executable names on Windows end in `.exe`. The assembler and disassembler belong in `bin`. If you move the installation, move the whole directory.
+Keep the directory intact. The driver invokes itself for one stage of compilation, so keep its original name. Look for `simc`, `rxlean`, `rxvm`, `library.rxbin`, `classlib.rxbin`, `classlib_native.rxbin` and the `bin`, `providers` and `examples` subdirectories. Executable names on Windows end in `.exe`. The assembler and disassembler belong in `bin`. If you move the installation, move the whole directory.
 
 ## Check the installation
 
@@ -62,7 +62,7 @@ The first command lists options. The next command compiles, assembles and runs t
 
 ## Add native linking
 
-To produce a standalone executable, download the matching forge artifact from the same run. For example, pair the Linux ARM64 package with `crx-simula-forge-linux-arm64`. Extract it so that `forge` and `bin` are neighbours. The add-on includes its own copies of `examples`, `classlib.rxbin` and `library.rxbin` under `forge`. Keep the original libraries beside `simc` for both bytecode and native builds. Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
+To produce a standalone executable, download the matching forge artifact from the same run. For example, pair the Linux ARM64 package with `crx-simula-forge-linux-arm64`. Extract it so that `forge` and `bin` are neighbours. The add-on includes its own copies of `examples`, both class libraries and `library.rxbin` under `forge`. Its static provider archives are in `forge/providers`. Keep the original libraries beside `simc` for both bytecode and native builds. Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
 
 ## Build from source
 

@@ -187,3 +187,6 @@ jobs:
           build/kit/simc --run build/kit/examples/recursive.sim build/test.rxbin | cmp build/expected -
           build/kit/simc --native build/kit/forge/examples/recursive.sim build/test-native
           ./build/test-native | cmp build/expected -
+          build/kit/simc --run tests/crexxplugins.sim build/plugins.rxbin | grep -Fx 'plugins OK'
+          build/kit/simc --native tests/crexxplugins.sim build/plugins
+          ./build/plugins | grep -Fx 'plugins OK'

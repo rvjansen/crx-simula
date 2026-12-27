@@ -27,7 +27,7 @@ For the order of operations, output handling and completion status, see [Chapter
 
 | Option | Use |
 | --- | --- |
-| `--lib directory` | Search for Simula members. Default is the current directory. |
+| `--lib directory` | Repeat for Simula members and application cREXX libraries. Search the working directory first, then these directories in order, then `SIMULA_PATH`. See [library search](members.md#search-several-libraries). |
 | `--mode native` | Binary64 arithmetic, the default |
 | `--mode decimal --digits n` | Decimal arithmetic with 1 to 1000 digits, default 34 |
 | `--mode ibm370` | Experimental IBM hexadecimal arithmetic |

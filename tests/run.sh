@@ -29,6 +29,10 @@ sh tests/ibm/instream.sh
 rxvm build/crexxmap.rxbin >build/crexxmap.actual
 grep -Fx 'maps agree' build/crexxmap.actual
 echo 'PASS Simula and cREXX StringTreeMap'
+sh tests/crexxapp.sh
+check tests/crexxplugins.sim 'plugins OK'
+grep -Fq '".autoload" "classlib_native"' build/crexxplugins.rxas
+grep -Fq '".autoload" "classlib"' build/crexxplugins.rxas
 check tests/crexxclasses.sim 'last 1 0ab'
 check tests/crexxvalues.sim '0001-01-02 0aZbc ok'
 # Use a private classlib so the SDK installation stays untouched.

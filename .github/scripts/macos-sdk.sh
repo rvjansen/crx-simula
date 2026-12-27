@@ -1,6 +1,7 @@
 #!/bin/bash
 # Build the same architecture-specific kits as CI, using its pinned SDKs.
 set -euo pipefail
+source .github/scripts/providers.sh
 target=$1
 work=$2
 case "$target" in
@@ -51,10 +52,10 @@ for cpu in "${slices[@]}"; do
 done
 arm="$work/arm64"
 intel="$work/x86_64"
-for file in LICENSE CREXX-LICENSE classlib.rxbin library.rxbin forge/{CREXX-LICENSE,LLVM.txt}; do
+for file in LICENSE CREXX-LICENSE classlib.rxbin classlib_native.rxbin library.rxbin forge/{CREXX-LICENSE,LLVM.txt,classlib.rxbin,classlib_native.rxbin,library.rxbin}; do
     cmp "$arm/$file" "$intel/$file"
 done
-for file in simc rxlean bin/{rxas-boot,rxdas} forge/{rxforge,librxvm_jit_orc.so,librxlean_forge.a}; do
+for file in simc rxlean rxvm "${plugins[@]}" "${archives[@]}" bin/{rxas-boot,rxdas} forge/{rxforge,librxvm_jit_orc.so,librxlean_forge.a}; do
     lipo -create "$arm/$file" "$intel/$file" -output "$work/merged"
     mv "$work/merged" "$arm/$file"
 done

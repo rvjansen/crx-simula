@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+unset SIMULA_PATH
 lib=$(mktemp -d build/modules.XXXXXXXX)
 trap 'rm -rf "$lib"' EXIT
 ./simc --module tests/modules/meter.sim "$lib/library.smi"
@@ -8,12 +9,41 @@ trap 'rm -rf "$lib"' EXIT
 rxas "$lib/client"
 test "$(rxvm "$lib/client")" = 120
 
+# Split the class and procedure between directories, including a space.
+mkdir "$lib/classes" "$lib/first choice" "$lib/work"
+cp "$lib/library.smi" "$lib/classes/"
+cp "$lib/fact.smi" "$lib/first choice/"
 # Replace a procedure using only the compiled main and the new object.
 echo 'integer procedure fact(n); integer n; fact := n+100;' >"$lib/new.sim"
 ./simc --module "$lib/new.sim" "$lib/fact.smi"
 ./simc --relink --lib "$lib" "$lib/client.rxas" "$lib/relinked.rxas"
 rxas "$lib/relinked"
 test "$(rxvm "$lib/relinked")" = 105
+
+(
+    root=$PWD
+    cd "$lib/work"
+    case $(uname -s) in
+        MINGW*|MSYS*|CYGWIN*) sep=';' ;;
+        *) sep=: ;;
+    esac
+    SIMULA_PATH="../classes${sep}../first choice${sep}.."
+    export SIMULA_PATH
+    driver="$root/simc"
+    client="$root/tests/modules/client.sim"
+    test "$("$driver" --run "$client" env.rxbin)" = 120
+    test "$("$driver" --run --lib .. "$client" override.rxbin)" = 105
+    test "$("$driver" --run --lib "../first choice" --lib .. "$client" ordered.rxbin)" = 120
+    "$driver" --relink --lib ../classes --lib .. ../client.rxas updated.rxas
+    rxas updated
+    test "$(rxvm updated)" = 105
+    cp "../first choice/fact.smi" .
+    test "$("$driver" --run --lib .. "$client" local.rxbin)" = 120
+    echo invalid >fact.smi
+    if "$driver" --lib .. "$client" bad.rxas 2>error; then exit 1; fi
+    grep -F 'Invalid external image ./fact.smi' error
+)
+echo 'PASS ordered module search and relinking'
 
 rejectmodule() {
     diagnostic=$1
@@ -55,6 +85,14 @@ echo 'PASS bounded prime decomposition'
 for member in fact bump change apply usebump choose leaveit twice via pause gcwork gcvia; do
     ./simc --module --lib "$lib" "tests/modules/$member.sim" "$lib/$member.smi"
 done
+# VIA needs TWICE and BUMP, and TWICE in turn needs FACT.
+mkdir "$lib/deps"
+cp "$lib/twice.smi" "$lib/bump.smi" "$lib/deps/"
+SIMULA_PATH="$lib/first choice" ./simc --module --lib "$lib/deps" tests/modules/via.sim "$lib/classes/via.smi"
+result=$(SIMULA_PATH="$lib/first choice" ./simc --run --lib "$lib/classes" --lib "$lib/deps" tests/modules/chain.sim "$lib/split.rxbin")
+test "$result" = 486
+echo 'PASS split procedure dependencies'
+
 for client in parameters chain suspend gcclient; do
     ./simc --lib "$lib" "tests/modules/$client.sim" "$lib/$client.rxas"
     rxas "$lib/$client"

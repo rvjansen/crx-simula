@@ -1,0 +1,16 @@
+begin
+    external crexx class id_id.ID as Generator;
+    external crexx class data.StringTreeMap as Map;
+    external crexx class system.OS as Host;
+    ref(Generator) g;
+    ref(Map) m;
+    ref(Host) h;
+    text value;
+    g :- new Generator;
+    h :- new Host;
+    m :- new Map;
+    m.put("uuid",g.uuid);
+    value :- m.get("uuid");
+    if value.length = 36 and h.isdir(".") = 1 then outtext("plugins OK");
+    outimage
+end;

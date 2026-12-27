@@ -20,6 +20,9 @@ exit drive(argv)
 
 drive: procedure = .int
   arg parameters = .string[]
+  dirs = .string[]
+  dirs[1] = '.'
+  libraries = .string[]
   args = .string[]
   args[1] = '--compiler'
   n = 1
@@ -52,6 +55,7 @@ drive: procedure = .int
         if i > parameters[0] then return help(2)
         n = n+1
         args[n] = parameters[i]
+        if flag == '--lib' then dirs[dirs[0]+1] = parameters[i]
         if flag == '--mode' then ibmdeck = lower(parameters[i]) = 'ibm370'
       end
     end
@@ -82,8 +86,10 @@ drive: procedure = .int
   asmtool = home || 'bin/rxas-boot' || suffix
   forge = home || 'forge/rxforge' || suffix
   runner = home || 'rxlean' || suffix
+  plugins = 0
   /* Source builds use the SDK on PATH. Packages carry their own tools. */
-  if rxfs..isfile(asmtool) <> 1 then do
+  bundled = rxfs..isfile(asmtool) = 1
+  if bundled = 0 then do
     asmtool = 'rxas-boot' || suffix
     runner = 'rxlean' || suffix
     forge = 'rxforge' || suffix
@@ -137,7 +143,7 @@ drive: procedure = .int
     end
     if deck >= 0 then do
       args[n+1] = source
-      result = build(executable,args,mode,asmtool,forge,windows,base,suffix,output)
+      result = build(executable,args,mode,asmtool,forge,windows,base,suffix,output,plugins,dirs,libraries)
     end
   on signal notready
     result = problem('Cannot read or write files for' output)
@@ -148,11 +154,18 @@ drive: procedure = .int
   call rxfs..delete base || suffix
   call rxfs..rmdir work
   if result = 0 & runafter then do
+    if plugins | libraries[0] > 0 then do
+      runner = 'rxvm' || suffix
+      if bundled then runner = home || runner
+    end
     program = .string[]
     program[1] = rxfs..abspath(output)
-    if lastfile+1 < parameters[0] then program[2] = '-a'
+    do moduleindex = 1 to libraries[0]
+      program[moduleindex+1] = libraries[moduleindex]
+    end
+    if lastfile+1 < parameters[0] then program[program[0]+1] = '-a'
     do k = lastfile+2 to parameters[0]
-      program[k-lastfile+1] = parameters[k]
+      program[program[0]+1] = parameters[k]
     end
     if deck = 2 then result = processrun(runner,program,.addressredirect.input_binary(input as .binary))
     else result = processrun(runner,program)
@@ -265,14 +278,44 @@ preparecards: procedure = .int
   call writebinary destination,text as .binary
   return result
 
+/* The assembly contains logical autoload names only. Pass each resolved
+   application image once, before the runner's -a argument separator. */
+resolveapps: procedure = .int
+  arg assembly = .string, dirs = .string[], expose libraries = .string[], output = .string
+  marker = '"=".autoload" "'
+  cursor = 1
+  seen = 'classlib classlib_native'
+  do forever
+    start = pos(marker,assembly,cursor)
+    if start = 0 then leave
+    start = start+length(marker)
+    cursor = pos('"',assembly,start)
+    if cursor = 0 then return problem('Malformed library name')
+    lib = substr(assembly,start,cursor-start)
+    if wordpos(lib,seen) > 0 then iterate
+    if lib = '' | verify(lib,'abcdefghijklmnopqrstuvwxyz0123456789_') <> 0 then return problem('Invalid library name' lib)
+    seen = seen lib
+    file = simula..locate(dirs,lib || '.rxbin')
+    if file = '' then return problem('Missing cREXX library' lib)
+    if rxfs..locatorequal(canonical(file),canonical(output)) then return problem('Output would overwrite library' file)
+    libraries[libraries[0]+1] = rxfs..abspath(file)
+  end
+  return 0
+
 build: procedure = .int
-  arg tool = .string, args = .string[], mode = .string, asmtool = .string, forge = .string, windows = .int, base = .string, suffix = .string, output = .string
+  arg tool = .string, args = .string[], mode = .string, asmtool = .string, forge = .string, windows = .int, base = .string, suffix = .string, output = .string, expose plugins = .int, dirs = .string[], expose libraries = .string[]
   captured = .string
   sink = .addressredirect.output_string(reference captured)
   status = 1
   do
     status = processrun(tool,args,,sink)
     if status <> 0 then return problem(strip(captured,'T','0a'x))
+    plugins = pos('".autoload" "classlib_native"',captured) > 0
+    if mode = '--rxbin' | mode = '--native' then do
+      call simula..appendenv dirs
+      status = resolveapps(captured,dirs,libraries,output)
+      if status <> 0 then return status
+    end
     product = base || '.rxas'
     call writebinary product,captured as .binary
     if mode = '--rxbin' | mode = '--native' then do
@@ -300,13 +343,24 @@ build: procedure = .int
       link[5] = cc
       link[6] = '-o'
       link[7] = base || suffix
-      link[8] = product
+      /* Forge resolves the provider metadata with the base kit's plugins
+         and links the corresponding archives from forge/providers. */
+      if (plugins | libraries[0] > 0) & rxfs..isdir(rxfs..loadpath() || '/providers') = 1 then do
+        link[8] = '--provider-path'
+        link[9] = rxfs..loadpath() || '/providers'
+      end
+      link[link[0]+1] = product
       /* Native executables cannot defer classlib loading to the VM. */
-      if pos('".autoload" "classlib"',captured) > 0 then do
+      regular = pos('".autoload" "classlib"',captured) > 0
+      do libindex = 1 to libraries[0]
+        link[link[0]+1] = libraries[libindex]
+      end
+      if regular | plugins | libraries[0] > 0 then do
         directory = ''
         if rxfs..isfile(rxfs..loadpath() || '/classlib.rxbin') = 1 then directory = rxfs..loadpath() || '/'
-        link[9] = directory || 'classlib.rxbin'
-        link[10] = directory || 'library.rxbin'
+        if regular then link[link[0]+1] = directory || 'classlib.rxbin'
+        if plugins then link[link[0]+1] = directory || 'classlib_native.rxbin'
+        link[link[0]+1] = directory || 'library.rxbin'
       end
       status = processrun(tool,link)
       if status <> 0 then return problem('Native linking failed. Check that' cc 'is on PATH and configured.')
@@ -362,7 +416,8 @@ say '  -relink        Relink an existing .rxas file to .linked.rxas.'
 say ''
 say 'Compilation options'
 say '  -cim           Keep long names, allow empty programs and $ in comments.'
-say '  -lib DIR       Find external modules in DIR (default: current directory).'
+say '  -lib DIR       Search DIR for .smi and cREXX .rxbin files (repeatable).'
+say '                 Current directory first, SIMULA_PATH last (: Unix, ; Windows).'
 say '  -trace[=N]     Trace live or keep the last N events for errors.'
 say '  -symbdump      Show Simula variables and objects at exit.'
 say '  -profile       Count executed statements and events by source line.'

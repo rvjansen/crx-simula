@@ -33,8 +33,8 @@ end
 
 The optional member name after `=` selects the library file. Without
 it, the declared identifier determines the member. Lookup uses a
-lowercase filename plus `.smi` under `--lib`, which defaults to the
-working directory. Use an explicit output filename when the source
+lowercase filename plus `.smi` in the working directory, then each `--lib` directory
+in order, then each directory in `SIMULA_PATH`. The [first match](simula_programming_guide/members.md#search-several-libraries) wins. Use an explicit output filename when the source
 basename differs from the member name. All examples here use the
 default arithmetic mode. When selecting `--mode decimal` or
 `--mode ibm370`, compile the library and client in the same mode.

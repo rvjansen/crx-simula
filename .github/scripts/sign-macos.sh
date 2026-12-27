@@ -1,6 +1,7 @@
 #!/bin/bash
 # CI imports an ephemeral identity. Local targets use the login Keychain.
 set -euo pipefail
+source .github/scripts/providers.sh
 [[ $(uname -s) == Darwin ]] || { echo "macOS is required" >&2; exit 1; }
 action=${1:-ci}
 input=
@@ -100,14 +101,15 @@ unpack() {
         test -s "$stage/$file"
     done
 }
-mkdir "$stage/bin" "$stage/forge"
-unpack "$base" ./LICENSE ./CREXX-LICENSE ./classlib.rxbin ./library.rxbin \
-    ./simc ./rxlean ./bin/rxas-boot ./bin/rxdas
-unpack "$addon" forge/{CREXX-LICENSE,LLVM.txt,librxlean_forge.a,rxforge,librxvm_jit_orc.so}
+mkdir -p "$stage/bin" "$stage/providers" "$stage/forge/providers"
+unpack "$base" ./LICENSE ./CREXX-LICENSE ./classlib.rxbin ./classlib_native.rxbin ./library.rxbin \
+    ./simc ./rxlean ./rxvm ./bin/rxas-boot ./bin/rxdas
+for plugin in "${plugins[@]}"; do unpack "$base" "./$plugin"; done
+unpack "$addon" "${archives[@]}" forge/{CREXX-LICENSE,LLVM.txt,librxlean_forge.a,rxforge,librxvm_jit_orc.so}
 # Recreate shared data from trusted sources instead of extracting archive trees.
 bash .github/scripts/stage-examples.sh "$stage" "$stage/forge"
-cp "$stage/"{classlib,library}.rxbin "$stage/forge/"
-tools=(simc rxlean bin/rxas-boot bin/rxdas forge/rxforge forge/librxvm_jit_orc.so)
+cp "$stage/"{classlib,classlib_native,library}.rxbin "$stage/forge/"
+tools=(simc rxlean rxvm "${plugins[@]}" bin/rxas-boot bin/rxdas forge/rxforge forge/librxvm_jit_orc.so)
 find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
 for tool in "${tools[@]}"; do
@@ -115,7 +117,9 @@ for tool in "${tools[@]}"; do
     chmod 755 "$stage/$tool"
 done
 
-for cpu in "${slices[@]}"; do lipo "$stage/forge/librxlean_forge.a" -verify_arch "$cpu"; done
+for archive in forge/librxlean_forge.a "${archives[@]}"; do
+    for cpu in "${slices[@]}"; do lipo "$stage/$archive" -verify_arch "$cpu"; done
+done
 binaries=()
 for tool in "${tools[@]}"; do binaries+=("$stage/$tool"); done
 for binary in "${binaries[@]}"; do

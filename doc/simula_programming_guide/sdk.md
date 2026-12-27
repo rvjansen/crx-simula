@@ -6,7 +6,7 @@ The clerk files instructions by job code. Orders arrive in the sequence B, A. Th
 
 ## Determine what is installed
 
-Start with the compiler installation used for the job. The base package includes a disassembler called `rxdas` in `bin` and the files `classlib.rxbin` and `library.rxbin` beside the driver. On Windows the tool name is `rxdas.exe`. A source build normally finds rxdas through the SDK on PATH. The SDK used for discovery must agree with the libraries available when the program runs.
+Start with the compiler installation used for the job. The base package includes a disassembler called `rxdas` in `bin` and the files `classlib.rxbin`, `classlib_native.rxbin` and `library.rxbin` beside the driver. On Windows the tool name is `rxdas.exe`. A source build normally finds rxdas through the SDK on PATH. The SDK used for discovery must agree with the libraries available when the program runs.
 
 With the package, inspect the installed library as follows. The output can be large.
 
@@ -19,6 +19,31 @@ grep -i 'data.stringtreemap.put' build/guide/exports.txt
 With the full SDK use `rxdas classlib >build/guide/exports.txt`. In Command Prompt use `bin\rxdas.exe classlib.rxbin` and search the saved listing with `findstr /i`. Look for an exported implementation, its factory and its method signatures. A reference to a symbol elsewhere in the listing does not establish that this library implements it.
 
 The Simula compiler does this inspection on the first cREXX import of a compilation and holds the result for later imports in that compilation. A program with no such imports skips the inspection. The compiler knows how to read the signatures. There is no separate list of map or stack methods to maintain in the Simula source translator.
+
+## Use a class with native plugins
+
+Save this program as `uuid.sim`. Each run prints a newly generated UUID.
+
+```simula
+begin
+    external crexx class id_id.ID as Generator;
+    ref(Generator) g;
+    g :- new Generator;
+    outtext(g.uuid);
+    outimage
+end;
+```
+
+```sh
+./simc --run uuid.sim
+./rxvm uuid.rxbin
+```
+
+The compiler looks for the class in `classlib.rxbin` first, then in `classlib_native.rxbin`. To inspect the latter, run `./bin/rxdas classlib_native.rxbin`. You can use classes from both libraries in one program. The usual parameter and result restrictions apply.
+
+When a call requires the native class library, `--run` selects RXVM, which can load the plugins in `providers/`. Use RXVM for subsequent runs of that bytecode. Application libraries also use RXVM. Programs using only the ordinary SDK class library continue to use RXLEAN.
+
+With the matching Forge add-on installed, run `./simc --native uuid.sim` and then `./uuid`. Forge links the providers into the executable. You can move the executable to another compatible machine without copying any plugins.
 
 ## Choose local names
 
@@ -104,22 +129,25 @@ When the collector reclaims an imported instance it clears the storage holding t
 
 ## Use a newly exported numeric class
 
-Suppose an SDK maintainer adds a public class with a decimal offset and a floating-point multiplication method. Can a Simula program use it without a compiler change? Inspect each signature. For a concrete class exported from classlib with a public factory and supported argument and result types, the existing importer can bind the calls.
+An application can supply its own cREXX classes. For example, `external crexx class accounting.Invoice;` asks for the public factory of `accounting.Invoice`. If neither SDK class library exports it, the compiler looks for `accounting.rxbin`. Put all the classes exported under that namespace in the same file.
 
-The repository supplies [NumericProbe](../../tests/crexxnumeric.crexx) and a [Simula caller](../../tests/crexxnumeric.sim). NumericProbe is a test class. Build it under a private directory with the full SDK and a source-built simc. Start at the repository root. The parentheses confine the directory change to the following commands.
+The filename is the lowercase namespace plus `.rxbin`. The [library search order](members.md#search-several-libraries) is the same as for Simula members. The working directory comes first, followed by each `--lib` directory and then `SIMULA_PATH`. The first file with the requested name must export the class. A local alias has no effect on the filename. Use `--cim` for names longer than twelve characters.
+
+Try the repository's [NumericProbe](../../tests/crexxnumeric.crexx) and [Simula caller](../../tests/crexxnumeric.sim). Build the application library with the full cREXX SDK. Start at the repository root.
 
 ```sh
 mkdir -p build/guide/probe
-(
-    cd build/guide/probe
-    rxc -o classlib ../../../tests/crexxnumeric
-    rxas classlib
-    ../../../simc --mode decimal --run \
-        ../../../tests/crexxnumeric.sim probe.rxbin
-)
+rxc -o build/guide/probe/math tests/crexxnumeric
+rxas build/guide/probe/math
+./simc --lib build/guide/probe --mode decimal --run \
+    tests/crexxnumeric.sim build/guide/probe.rxbin
 ```
 
-This creates a private classlib for the experiment. Keep it separate from the installed library. The packaged driver selects the library beside the executable when its bundled disassembler is present. Pointing `--lib` at this directory will not switch cREXX libraries.
+The driver passes the resolved application libraries to RXVM for `--run` and to Forge for `--native`. The executable includes the linked code. Bytecode records logical library names, so you can move it with its libraries. To run saved bytecode, pass the files before any `-a` program arguments.
+
+```sh
+rxvm build/guide/probe.rxbin build/guide/probe/math.rxbin
+```
 
 The statements of interest in the caller are
 
@@ -147,14 +175,14 @@ The decimal run prints `values nested integer unchanged long precise`. Repeat th
 | --- | --- |
 | Cannot launch rxdas | Check the packaged tool or the SDK on PATH. |
 | Cannot read classlib.rxbin | Run the disassembler independently against the intended library. |
-| Unknown cREXX class | Check the full name and the exported factory. |
+| Unknown cREXX class | Check the full name, the first matching namespace file and the exported factory. |
 | Duplicate declaration | Compare local aliases after case folding and identifier truncation. |
 | Unknown or ambiguous method | Check the receiver class, spelling and full method name in CIM mode. |
 | Unsupported type or missing import | Import the concrete argument or result class. Inspect the actual signature if the problem persists. |
 | Missing cREXX argument | Count required arguments beginning with the first explicit formal parameter. |
 | Expected numeric cREXX argument | Supply a numeric expression. A TEXT containing digits still has type TEXT. |
 
-A successful import does not certify every method. Each used signature is checked at the call. The bridge does not supply interface dispatch, arbitrary external library selection, array and binary parameters, or reference and EXPOSE parameter modes. A method may also depend on a service absent from the lean runtime. For example, use the full RXVM for clock-dependent operations when the lean installation lacks a clock service.
+A successful import does not certify every method. Each used signature is checked at the call. The bridge does not supply interface dispatch, array and binary parameters, or reference and EXPOSE parameter modes. A method may also depend on a service absent from the lean runtime. For example, use the full RXVM for clock-dependent operations when the lean installation lacks a clock service.
 
 For a Simula subclass that uses an SDK object, give a Simula prefix a field holding that object. The [next chapter](integration.md) develops this arrangement and its installation procedure.
 

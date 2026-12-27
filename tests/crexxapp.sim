@@ -1,0 +1,22 @@
+begin
+    external crexx class math.NumericProbe as First;
+    external crexx class data.StringTreeMap as Map;
+    external crexx class other.NumericProbe as Second;
+    external crexx class math.NumericProbe as Alias;
+    external crexx class id_id.ID as Generator;
+    ref(First) a;
+    ref(Alias) b;
+    ref(Second) c;
+    ref(Map) m;
+    ref(Generator) g;
+    text id;
+    a :- new First(1);
+    b :- a;
+    c :- new Second(2);
+    m :- new Map;
+    g :- new Generator;
+    m.put("uuid",g.uuid);
+    id :- m.get("uuid");
+    if id.length = 36 and c.shift(b.shift(3)) = 6 then outtext(argument(1));
+    outimage
+end;

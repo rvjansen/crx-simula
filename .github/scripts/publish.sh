@@ -1,6 +1,7 @@
 #!/bin/bash
 # Publish only the selected notarized pair. Never replace a tag or publish a draft.
 set -euo pipefail
+source .github/scripts/providers.sh
 version=${VERSION:-}
 if [[ ! $version =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9][A-Za-z0-9.-]*)?$ ]]; then
     echo "Specify a release version, for example VERSION=0.1.0" >&2
@@ -28,13 +29,15 @@ for file in "${files[@]}"; do
     cp "build/dist/$file" "$work/"
     tar -xzf "$work/$file" -C "$work/kit"
 done
-for tool in simc rxlean bin/rxas-boot bin/rxdas forge/rxforge forge/librxvm_jit_orc.so; do
+for tool in simc rxlean rxvm "${plugins[@]}" bin/rxas-boot bin/rxdas forge/rxforge forge/librxvm_jit_orc.so; do
     binary="$work/kit/$tool"
     for slice in "${slices[@]}"; do lipo "$binary" -verify_arch "$slice"; done
     codesign --verify --strict ${online[@]+"${online[@]}"} \
         -R='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$binary"
 done
-for slice in "${slices[@]}"; do lipo "$work/kit/forge/librxlean_forge.a" -verify_arch "$slice"; done
+for archive in forge/librxlean_forge.a "${archives[@]}"; do
+    for slice in "${slices[@]}"; do lipo "$work/kit/$archive" -verify_arch "$slice"; done
+done
 echo "Draft crx-Simula $tag for $commit on $(git remote get-url origin | sed 's|.*@||')"
 (cd "$work" && shasum -a 256 "${files[@]}" | tee SHA256SUMS)
 if [[ $1 == publish-preview ]]; then exit 0; fi

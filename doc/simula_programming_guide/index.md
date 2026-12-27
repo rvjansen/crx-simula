@@ -25,6 +25,7 @@ Entries refer to the operating procedure or example in this volume. For language
 | Coroutines | [Passing control](coroutines.md) |
 | cREXX aliases and namespaces | [Local names](sdk.md#choose-local-names) |
 | cREXX factories and methods | [Call signatures](sdk.md#match-a-call-to-its-signature) |
+| cREXX application libraries | [Namespace files and --lib](sdk.md#use-a-newly-exported-numeric-class) |
 | cREXX numeric conversion | [Numeric class](sdk.md#use-a-newly-exported-numeric-class) |
 | cREXX, importing a map | [Class selection](libraries.md#select-a-class-from-crexx) |
 | Data sets | [Transferring records](migration.md#transfer-a-data-file) |

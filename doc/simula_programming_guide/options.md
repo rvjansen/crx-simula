@@ -9,7 +9,7 @@ An old job prints the right page totals but sorts customer codes in the wrong or
 | When | Selection |
 | --- | --- |
 | Reading source | `--cards` and `--cim` affect what reaches the parser and the names it sees. |
-| Binding declarations | `--lib` supplies the directory for Simula members. `--ibm-scope` restricts certain declarations and accesses. |
+| Binding declarations | Each `--lib` adds a directory to the [member search path](members.md#search-several-libraries). `--ibm-scope` restricts certain declarations and accesses. |
 | Generating operations | `--mode`, `--digits`, `--charset` and `--ibm-labels` affect the generated program. |
 | Generating input support | `--sysin-cards` determines how SYSIN will present the data when the program runs. |
 | Starting the program | Supply the input streams, environment and current directory. These can change between runs of the same bytecode. |
@@ -117,7 +117,7 @@ The following settings are read by generated support routines. Set them in the p
 
 For a program using PARM, the shell assignment `SIMULA_PARM='A,B=5,C==3'` before the runner command supplies four successive fields, A, B, 5 and C=3. A doubled delimiter supplies one literal delimiter. Further calls yield NOTEXT. See [External procedures](../external-procedures.md) for the declaration and related operations. An extra word after the output filename on a simc command is an excess operand.
 
-When investigating a failed job, record the working directory as well as the library directory. The working directory determines relative host paths. The library selection `--lib` controls the [Simula members](members.md) read at translation or relink time. It does not redirect data files opened by the running application.
+When investigating a failed job, record the working directory as well as the library directory. The working directory determines relative host paths. The library selection `--lib` controls [Simula members](members.md) and [application cREXX classes](sdk.md#use-a-newly-exported-numeric-class). It does not redirect data files opened by the running application.
 
 ---
 

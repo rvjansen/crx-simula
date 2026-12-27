@@ -26,7 +26,7 @@ For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 
 Download the base package to compile and run Simula programs without
 installing cREXX or a C compiler. It contains the native compiler,
-the compact assembler `rxas-boot`, the `rxlean` bytecode runner and
+the compact assembler `rxas-boot`, the `rxlean` and `rxvm` bytecode runners,
 the `rxdas` tool and libraries for [cREXX imports](doc/crexx-classes.md).
 The `examples/` directory includes the [Programming Guide examples](examples/guide/README.md).
 Try `./simc --run examples/recursive.sim` from the extracted directory.
@@ -138,7 +138,7 @@ Use `--rxbin` to assemble without running.
 Extract the forge add-on from the same workflow run so that `forge/`
 sits beside `bin/`. It contains `rxforge`, the LLVM backend and the
 lean runtime archive. Both downloads include the examples, the cREXX class
-library (`classlib.rxbin`) and its companion `library.rxbin`. The add-on keeps
+libraries (`classlib.rxbin` and `classlib_native.rxbin`) and `library.rxbin`. The add-on keeps
 its copies under `forge/`. The compiler uses the libraries beside `simc`.
 The C toolchain is needed only at build time.
 
@@ -541,6 +541,12 @@ rxvm build/client
 # 120
 ```
 
+For each `.smi` file, the compiler checks the working directory first,
+then repeated `--lib` options in order, then `SIMULA_PATH` (colon-separated
+on macOS and Linux, semicolon-separated on Windows). The first matching
+file wins, including for dependencies and relinking.
+See [Search several libraries](doc/simula_programming_guide/members.md#search-several-libraries).
+
 Run `make hashkeys` to build `listval.smi` and `hashkey.smi` in
 `build/hashkeys/`. Compile clients with `--cim --lib build/hashkeys` and
 declare `EXTERNAL CLASS HASHKEY;` before the program block. The module
@@ -587,7 +593,17 @@ full external name case-insensitively. An import brings only one name
 into scope. A duplicate in the same block is an error.
 
 The compiler discovers classes and signatures from the SDK's
-`classlib.rxbin`. Import each class you use, including the concrete
+`classlib.rxbin` and then `classlib_native.rxbin`. For [plugin-backed
+classes](doc/simula_programming_guide/sdk.md#use-a-class-with-native-plugins)
+such as `id_id.ID` and `system.OS`, `--run` selects `rxvm` automatically
+and `--native` links the providers into the executable.
+For [application classes](doc/simula_programming_guide/sdk.md#use-a-newly-exported-numeric-class),
+`external crexx class accounting.Invoice;` selects `accounting.rxbin`
+when the SDK has no such class. Use the same `--lib` directories and
+`SIMULA_PATH` as for Simula members. The driver supplies the matching
+libraries to RXVM or Forge automatically.
+
+Import each class you use, including the concrete
 types of object results. No compiler changes are needed for new
 classes using supported signatures.
 

@@ -1,5 +1,5 @@
 options levelg
-namespace simula expose compiler
+namespace simula expose compiler appendenv locate
 import rxfnsb
 import _rxsysb
 import rxfs
@@ -19,7 +19,8 @@ inputflag = 0
 labelflag = 0
 relinkflag = 0
 diagnostics = ''
-librarypath = '.'
+librarypath = .string[]
+librarypath[1] = '.'
 arithmetic = 'native'
 charset = ''
 precision = ''
@@ -45,7 +46,10 @@ do while i <= argv[0]
   else if option = '--mode' | option = '--digits' | option = '--charset' | option = '--lib' then do
     i = i+1
     if i > argv[0] then call usage
-    if option = '--lib' then librarypath = argv[i]
+    if option = '--lib' then do
+      if argv[i] == '' then call usage
+      librarypath[librarypath[0]+1] = argv[i]
+    end
     else if option = '--mode' then arithmetic = lower(argv[i])
     else if option = '--charset' then do
       charset = lower(argv[i])
@@ -71,6 +75,7 @@ if charset = '' then do
   charset = 'unicode'
   if arithmetic = 'ibm370' & cimflag = 0 then charset = 'ebcdic'
 end
+call appendenv librarypath
 if diagnostics <> '' & (moduleflag | relinkflag) then call usage
 if relinkflag then do
   if moduleflag then call usage
@@ -79,17 +84,18 @@ end
 else call compile sourcefile,arithmetic,precision+0,moduleflag,librarypath,scopeflag,labelflag,inputflag,cimflag,charset,diagnostics
 return
 usage: procedure
-say 'usage: simc [--trace[=N]] [--symbdump] [--profile] [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory] [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
+say 'usage: simc [--trace[=N]] [--symbdump] [--profile] [--cim] [--charset unicode|ebcdic] [--sysin-cards] [--ibm-scope] [--ibm-labels] [--module|--relink] [--lib directory]... [--mode native|decimal|ibm370] [--digits 1..1000] source.sim'
 exit 2
 
-compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln debug dbsites dbvars dbclasses dbopts dbsymbols
-  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string, scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string, dbargs = .string
+compile: procedure expose sdkimages applibs ebcdicchars cimstyle bitsrequest bitarrays timed timerdepth gcobjects looplimit localroots pollreg syscards canescape needthunk ibmlabels ibmscope safepoints cardimage gcroots gcclasses retained objectname objects linked objectoptions unit libdir provided taped unitbody exports textused thunkexit callbacks bindings transfers jumpowner destinations backend workingdigits src idx ln tok kind code count names slots funcs current retval globals serial defined inputused templates thunks libraryused lastfield realused system bodies driveused context states methodstates resumable withinmethod normalused innerchain finishedidx finishedln debug dbsites dbvars dbclasses dbopts dbsymbols
+  arg path = .string, selected = .string, requested = .int, makeunit = .int, directory = .string[], scopearg = .int, labelarg = .int, cardsarg = .int, cimarg = .int, charsetname = .string, dbargs = .string
   ebcdicchars = charsetname = 'ebcdic'
   cimstyle = cimarg
   syscards = cardsarg
   ibmlabels = labelarg
   ibmscope = scopearg
-  sdkimage = ''
+  sdkimages = .string[]
+  applibs = ''
   gcobjects = ''
   objectname = ''
   linked = ''
@@ -418,8 +424,38 @@ objectblock: procedure = .string
   arg member = .string, header = .string, body = .string
   return '/* SIMULA-OBJECT' member strip(header) '*/' || '0a'x || body || '/* SIMULA-END */' || '0a'x
 
+appendenv: procedure
+  arg expose librarypath = .string[]
+  separator = ':'
+  if rxfs..windows() then separator = ';'
+  paths = getenv('SIMULA_PATH')
+  start = 1
+  do while start <= length(paths)
+    stop = pos(separator,paths,start)
+    if stop = 0 then stop = length(paths)+1
+    if stop > start then librarypath[librarypath[0]+1] = substr(paths,start,stop-start)
+    start = stop+1
+  end
+  return
+
+/* The driver uses the same lookup when supplying files to RXVM and Forge. */
+locate: procedure = .string
+  arg dirs = .string[], filename = .string
+  do j = 1 to dirs[0]
+    candidate = dirs[j] || '/' || filename
+    if rxfs..isfile(candidate) = 1 then return candidate
+  end
+  return ''
+
+memberpath: procedure = .string
+  arg dirs = .string[], member = .string
+  filename = lower(member) || '.smi'
+  path = locate(dirs,filename)
+  if path = '' then call fail 'Missing external member' filename
+  return path
+
 relink: procedure expose ln tok
-  arg path = .string, directory = .string
+  arg path = .string, directory = .string[]
   ln = 1
   tok = ''
   program = loadtext(path,'0a'x,'return')
@@ -440,7 +476,7 @@ relink: procedure expose ln tok
       if pos(substr(member,j,1),'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') = 0 then call fail 'Invalid member name'
     end
     tok = member
-    image = loadtext(directory || '/' || lower(member) || '.smi','0a'x,'return')
+    image = loadtext(memberpath(directory,member),'0a'x,'return')
     split = pos('0a'x,image)
     if split = 0 then call fail 'Missing procedure object'
     header = strip(left(image,split-1))
@@ -479,7 +515,7 @@ linkmember: procedure expose gcobjects objects objectoptions unit libdir linked 
       if sep <= 3 | sep > 15 then call fail 'Invalid dependency name'
       dependency = substr(item,3,sep-3)
       if verify(dependency,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') <> 0 then call fail 'Invalid dependency name'
-      path = libdir || '/' || lower(dependency) || '.smi'
+      path = memberpath(libdir,dependency)
       image = loadtext(path,'0a'x,'return')
       split = pos('0a'x,image)
       if split <= 1 | split = length(image) then call fail 'Missing procedure dependency' dependency
@@ -532,7 +568,7 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
     symbol = requested || ':' || key
     if resultclass <> '' then symbol = symbol || ':' || resultclass
     if wordpos(symbol,provided) = 0 then do
-      path = libdir || '/' || lower(member) || '.smi'
+      path = memberpath(libdir,member)
       image = loadtext(path,'0a'x,'return')
       if image = '-8 OPEN ERROR' | image = '' then call fail 'Missing external member' path
       split = pos('0a'x,image)
@@ -893,32 +929,32 @@ lookup: procedure = .string expose names slots tok
 
 /* Read the linked SDK's public signatures once, only for programs that
    import cREXX classes. Keep the disassembly out of generated programs. */
-loadclasslib: procedure expose sdkimage
-  if sdkimage <> '' then return
+loadclasslib: procedure = .string
+  arg lib = .string, localfile = .string
   optionslist = .string[]
   tool = 'rxdas'
   if rxfs..windows() then tool = tool || '.exe'
   home = rxfs..loadpath() || '/'
-  optionslist[1] = 'classlib'
+  optionslist[1] = lib
   if rxfs..isfile(home || 'bin/' || tool) = 1 then do
     tool = home || 'bin/' || tool
-    optionslist[1] = home || 'classlib.rxbin'
+    optionslist[1] = home || lib || '.rxbin'
   end
+  if localfile <> '' then optionslist[1] = rxfs..abspath(localfile)
   captured = .string
   sink = .addressredirect.output_string(reference captured)
   do
     status = processrun(tool,optionslist,,sink)
-    if status <> 0 then call fail 'Cannot read classlib.rxbin with rxdas'
+    if status <> 0 then call fail 'Cannot read' lib || '.rxbin with rxdas'
   on signal channel_error
     call fail 'Cannot launch rxdas from the cREXX SDK'
   end
-  sdkimage = captured
-  return
+  return '0a'x || captured
 
 /* Require the exported implementation, not just an imported prototype.
    Return result type and comma-separated formal parameters. */
-sdksignature: procedure = .string expose sdkimage
-  arg symbol = .string
+sdksignature: procedure = .string
+  arg sdkimage = .string, symbol = .string
   header = '§' || symbol || '() .locals='
   start = pos('0a'x || header,sdkimage)
   if start = 0 then return ''
@@ -936,7 +972,7 @@ sdksignature: procedure = .string expose sdkimage
   stop = pos('"',sdkimage,start)
   return resulttype substr(sdkimage,start,stop-start)
 
-crexxdecl: procedure = .string expose cimstyle names slots tok kind
+crexxdecl: procedure = .string expose sdkimages applibs libdir cimstyle names slots tok kind
   arg localnames = .string
   call need 'CREXX'
   call need 'CLASS'
@@ -948,8 +984,26 @@ crexxdecl: procedure = .string expose cimstyle names slots tok kind
   qualified = package || '.' || lower(tok)
   key = tok
   if cimstyle = 0 then key = left(key,12)
-  call loadclasslib
-  if sdksignature(qualified || '.§factory') = '' then call fail 'Unknown cREXX class' qualified
+  /* Cache disassemblies separately so a method can only be bound from
+     the same image as its class factory. Slots 1 and 2 are the SDK. */
+  factoryname = qualified || '.§factory'
+  imageid = 1
+  do while imageid <= 2
+    if sdkimages[0] < imageid then sdkimages[imageid] = loadclasslib(word('classlib classlib_native',imageid),'')
+    if sdksignature(sdkimages[imageid],factoryname) <> '' then leave
+    imageid = imageid+1
+  end
+  if imageid > 2 then do
+    imageid = wordpos(package,applibs)+2
+    if imageid = 2 then do
+      path = locate(libdir,package || '.rxbin')
+      if path = '' then call fail 'Unknown cREXX class' qualified
+      imageid = sdkimages[0]+1
+      sdkimages[imageid] = loadclasslib(package,path)
+      applibs = applibs package
+    end
+    if sdksignature(sdkimages[imageid],factoryname) = '' then call fail 'Unknown cREXX class' qualified
+  end
   call scan
   if tok = 'AS' then do
     call scan
@@ -965,8 +1019,8 @@ crexxdecl: procedure = .string expose cimstyle names slots tok kind
   n = wordpos('#sdk.' || qualified,names)
   if n = 0 then do
     cls = classstorage('K') || ':0:' || classstorage('J')
-    names = '#sdk.' || qualified '#type.' || classkey(cls) names
-    slots = cls qualified slots
+    names = '#sdk.' || qualified '#type.' || classkey(cls) '#lib.' || classkey(cls) names
+    slots = cls qualified imageid slots
   end
   else cls = word(slots,n)
   names = key names
@@ -980,10 +1034,13 @@ foreignclass: procedure = .boolean
 crexximports: procedure expose libraryused
   do j = 1 to words(libraryused)
     key = word(libraryused,j)
-    if left(key,5) <> '#sdk.' then iterate
+    if left(key,5) = '#sdk.' then lib = 'classlib'
+    else if left(key,5) = '#rxp.' then lib = 'classlib_native'
+    else if left(key,5) = '#app.' then lib = substr(key,6,pos('.',key,6)-6)
+    else iterate
     symbol = substr(key,6)
     say '§' || symbol || '() .expose=' || symbol
-    say '   .meta "' || symbol || '"=".autoload" "classlib"'
+    say '   .meta "' || symbol || '"=".autoload" "' || lib || '"'
   end
   return
 
@@ -1007,8 +1064,8 @@ sdktype: procedure = .string expose names slots
 
 /* In IBM mode a method token has only twelve significant characters.
    Resolve a unique exported prefix, rejecting ambiguous abbreviations. */
-sdkmethod: procedure = .string expose sdkimage cimstyle
-  arg qualified = .string, attr = .string
+sdkmethod: procedure = .string expose cimstyle
+  arg sdkimage = .string, qualified = .string, attr = .string
   symbol = qualified || '.' || lower(attr)
   if cimstyle | length(attr) <> 12 then return symbol
   prefix = '0a'x || '§' || symbol
@@ -1066,15 +1123,16 @@ sdkreal: procedure = .string expose backend
 
 /* Factories have no receiver. Methods take the VM object as argument
    one. Missing optional parameters occupy registers with flags zero. */
-sdkcall: procedure = .string expose tok libraryused
+sdkcall: procedure = .string expose tok libraryused sdkimages
   arg cls = .string, owner = .string, attr = .string, statement = .int
   tmp = .string
   result = .string
   dest = .string
   qualified = metadata('#type.' || classkey(cls))
   package = left(qualified,pos('.',qualified)-1)
-  symbol = sdkmethod(qualified,attr)
-  signature = sdksignature(symbol)
+  imageid = metadata('#lib.' || classkey(cls))+0
+  symbol = sdkmethod(sdkimages[imageid],qualified,attr)
+  signature = sdksignature(sdkimages[imageid],symbol)
   if signature = '' then call fail 'Unknown cREXX method' symbol
   typ = sdktype(word(signature,1),package)
   if typ = 'V' & statement = 0 then call fail 'Procedure has no result'
@@ -1153,6 +1211,8 @@ sdkcall: procedure = .string expose tok libraryused
   end
   else if arity > 0 then opcode = opcode || arity
   key = '#sdk.' || symbol
+  if imageid = 2 then key = '#rxp.' || symbol
+  if imageid > 2 then key = '#app.' || symbol
   if wordpos(key,libraryused) = 0 then libraryused = libraryused key
   call emit opcode dest || ',§' || symbol || '()' || operands
   do index = 1 to words(links)

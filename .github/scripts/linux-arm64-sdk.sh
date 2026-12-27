@@ -22,5 +22,5 @@ cmake -S "$src" -B "$sdk" -G Ninja \
     -DLLVM_DIR="$(llvm-config-18 --cmakedir)"
 cmake --build "$sdk" --parallel 3 --target rxc rxas rxas-boot rxdas rxvm \
     rxforge rxvm_jit_orc rxlean rxlean_forge_lib rxvml rxpashim \
-    fs_provider_package library classlib
+    fs_provider_package id_provider_package _platform_provider_package _keyaccess_provider_package library classlib classlib_native
 cp "$src/LICENSE" "$sdk/LICENSE"
