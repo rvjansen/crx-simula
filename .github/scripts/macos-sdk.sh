@@ -9,6 +9,10 @@ case "$target" in
     universal) slices=(x86_64 arm64) ;;
     *) exit 2 ;;
 esac
+# Rosetta may inherit an Intel process architecture even when the installed
+# Command Line Tools only ship an arm64 libxcrun. Run cc on the host CPU.
+host_cpu=$(uname -m)
+if arch -arm64 /usr/bin/true 2>/dev/null; then host_cpu=arm64; fi
 mkdir -p build/release-sdk
 for cpu in "${slices[@]}"; do
     if ! arch "-$cpu" /usr/bin/true; then
@@ -37,7 +41,7 @@ for cpu in "${slices[@]}"; do
     unzip -q "$zip" -d "$work"
     # Apple's cc can still default to arm64 when invoked under Rosetta.
     mkdir "$work/cc-$cpu"
-    printf '#!/bin/sh\nexec /usr/bin/cc -arch %s "$@"\n' "$cpu" > "$work/cc-$cpu/cc"
+    printf '#!/bin/sh\nexec /usr/bin/arch -%s /usr/bin/cc -arch %s "$@"\n' "$host_cpu" "$cpu" > "$work/cc-$cpu/cc"
     chmod +x "$work/cc-$cpu/cc"
     PATH="$work/cc-$cpu:$PATH" arch "-$cpu" /bin/bash .github/scripts/native.sh "$work/CREXX-sdk-$platform" "$platform"
 done

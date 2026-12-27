@@ -44,9 +44,10 @@ On Apple silicon with Rosetta installed, use these targets from the repository r
 
 The Intel and universal targets download the cREXX SDKs pinned in
 `.github/workflows/native.yml`. The ZIPs are cached under `build/release-sdk`
-and verified against SHA-256 on every build. The native tools run under
-their own architecture. The build selects the matching C compiler target
-explicitly, since a translated process can still invoke an ARM64 compiler.
+and verified against SHA-256 on every build. The SDK tools run under
+their own architecture. The build runs Apple's C compiler on the host CPU
+and selects the output architecture with `-arch`. This lets Rosetta builds
+use ARM-only Command Line Tools without changing `xcode-select`.
 
 For the universal kit, the build compares both sets of bytecode and licenses
 and combines the native programs, LLVM plug-in and static runtime library
