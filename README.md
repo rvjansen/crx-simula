@@ -28,6 +28,8 @@ Download the base package to compile and run Simula programs without
 installing cREXX or a C compiler. It contains the native compiler,
 the compact assembler `rxas-boot`, the `rxlean` bytecode runner and
 the `rxdas` tool and libraries for [cREXX imports](doc/crexx-classes.md).
+The `examples/` directory includes the [Programming Guide examples](examples/guide/README.md).
+Try `./simc --run examples/recursive.sim` from the extracted directory.
 Add the matching **forge** package to build standalone executables.
 
 ### Download for macOS, Windows or Linux
@@ -135,7 +137,10 @@ Use `--rxbin` to assemble without running.
 
 Extract the forge add-on from the same workflow run so that `forge/`
 sits beside `bin/`. It contains `rxforge`, the LLVM backend and the
-lean runtime archive. The C toolchain is needed only at build time.
+lean runtime archive. Both downloads include the examples, the cREXX class
+library (`classlib.rxbin`) and its companion `library.rxbin`. The add-on keeps
+its copies under `forge/`. The compiler uses the libraries beside `simc`.
+The C toolchain is needed only at build time.
 
 | Platform | Requirements for `--native` |
 | --- | --- |

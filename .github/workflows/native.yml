@@ -184,6 +184,6 @@ jobs:
           tar -xzf "build/dist/crx-simula-macos-$MAC_ARCH-signed.tar.gz" -C build/kit
           tar -xzf "build/dist/crx-simula-forge-macos-$MAC_ARCH-signed.tar.gz" -C build/kit
           printf '5040/7\n' > build/expected
-          build/kit/simc --run examples/recursive.sim build/test.rxbin | cmp build/expected -
-          build/kit/simc --native examples/recursive.sim build/test-native
+          build/kit/simc --run build/kit/examples/recursive.sim build/test.rxbin | cmp build/expected -
+          build/kit/simc --native build/kit/forge/examples/recursive.sim build/test-native
           ./build/test-native | cmp build/expected -

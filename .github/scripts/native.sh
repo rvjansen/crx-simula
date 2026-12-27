@@ -8,7 +8,7 @@ work=$(mktemp -d "$PWD/build/package.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/package/bin" "$work/addon/forge"
 bash .github/scripts/stamp-simc.sh > "$work/simc.crexx"
-cp .github/scripts/native.crexx simula.crexx examples/recursive.sim examples/stringtreemap.sim tests/crexxmap.sim "$sdk/bin/library.rxbin" "$work"
+cp .github/scripts/native.crexx simula.crexx tests/crexxmap.sim "$sdk/bin/library.rxbin" "$work"
 cp LICENSE "$work/package"
 license="$sdk/LICENSE"
 # A local CMake build keeps the license in the source directory.
@@ -32,6 +32,8 @@ else
 fi
 cp "$sdk/bin/rxdas$ext" "$work/package/bin/"
 cp "$sdk/bin/"{classlib,library}.rxbin "$work/package/"
+bash .github/scripts/stage-examples.sh "$work/package" "$work/addon/forge"
+cp "$work/package/"{classlib,library}.rxbin "$work/addon/forge/"
 cd "$work"
 (
     export PATH="$sdk/bin:$PATH"
@@ -53,13 +55,13 @@ else
 fi
 # Test without installing the add-on first, including paths with spaces.
 mv package "Simula kit"
-awk '{sub(/\r$/, ""); printf "%-72s00000001\r\n", $0}' recursive.sim > "card input.sim"
+awk '{sub(/\r$/, ""); printf "%-72s00000001\r\n", $0}' "Simula kit/examples/recursive.sim" > "card input.sim"
 echo 'BEGIN INTEGER ; END' > invalid.sim
 driver="Simula kit/simc$ext"
 echo "begin outint(inint+1,2); outimage end" > input.sim
 printf "41\n" | "$driver" --run input.sim "run result.rxbin" > run.txt
 test -s "run result.rxbin"
-"$driver" --module stringtreemap.sim treemap.smi
+"$driver" --module "Simula kit/examples/stringtreemap.sim" treemap.smi
 "$driver" --run crexxmap.sim map.rxbin > map.txt
 tr -d "\r" < map.txt | grep -Fx 'maps agree'
 tr -d "\r" < run.txt | grep -Fx 42
@@ -67,15 +69,17 @@ tr -d "\r" < run.txt | grep -Fx 42
 "Simula kit/rxlean$ext" "result & test.rxbin" > result.txt
 cp "result & test.rxbin" saved.rxbin
 if "$driver" --rxbin invalid.sim "result & test.rxbin"; then exit 1; fi
-if "$driver" --native recursive.sim "result & test.rxbin"; then exit 1; fi
+if "$driver" --native "Simula kit/examples/recursive.sim" "result & test.rxbin"; then exit 1; fi
 cmp saved.rxbin "result & test.rxbin"
 mv addon/forge "Simula kit/"
 if [[ -z $ext ]]; then
-    if CC=missing-compiler "$driver" --native recursive.sim "result & test.rxbin"; then exit 1; fi
+    if CC=missing-compiler "$driver" --native "Simula kit/examples/recursive.sim" "result & test.rxbin"; then exit 1; fi
     cmp saved.rxbin "result & test.rxbin"
 fi
-CREXX_HOME=missing-sdk "$driver" --native recursive.sim "result$ext"
+CREXX_HOME=missing-sdk "$driver" --native "Simula kit/forge/examples/recursive.sim" "result$ext"
 "./result$ext" > native.txt
+CREXX_HOME=missing-sdk "$driver" --native crexxmap.sim "map$ext"
+"./map$ext" | tr -d "\r" | grep -Fx 'maps agree'
 printf '5040/7\n' > expected.txt
 for output in result.txt native.txt; do tr -d '\r' < "$output" | cmp expected.txt -; done
 

@@ -7,8 +7,8 @@ shift 2
 printf '5040/7\n' > "$work/expected"
 for cpu in "$@"; do
     echo "Checking bytecode and native compilation for $cpu"
-    arch "-$cpu" "$stage/simc" --run examples/recursive.sim "$work/example-$cpu.rxbin" | cmp "$work/expected" -
-    CC="$work/cc-$cpu/cc" arch "-$cpu" "$stage/simc" --native examples/recursive.sim "$work/example-$cpu"
+    arch "-$cpu" "$stage/simc" --run "$stage/examples/recursive.sim" "$work/example-$cpu.rxbin" | cmp "$work/expected" -
+    CC="$work/cc-$cpu/cc" arch "-$cpu" "$stage/simc" --native "$stage/forge/examples/recursive.sim" "$work/example-$cpu"
     lipo "$work/example-$cpu" -verify_arch "$cpu"
     "$work/example-$cpu" | cmp "$work/expected" -
 done

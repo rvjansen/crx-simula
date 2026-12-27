@@ -104,8 +104,11 @@ mkdir "$stage/bin" "$stage/forge"
 unpack "$base" ./LICENSE ./CREXX-LICENSE ./classlib.rxbin ./library.rxbin \
     ./simc ./rxlean ./bin/rxas-boot ./bin/rxdas
 unpack "$addon" forge/{CREXX-LICENSE,LLVM.txt,librxlean_forge.a,rxforge,librxvm_jit_orc.so}
+# Recreate shared data from trusted sources instead of extracting archive trees.
+bash .github/scripts/stage-examples.sh "$stage" "$stage/forge"
+cp "$stage/"{classlib,library}.rxbin "$stage/forge/"
 tools=(simc rxlean bin/rxas-boot bin/rxdas forge/rxforge forge/librxvm_jit_orc.so)
-chmod 755 "$stage" "$stage/bin" "$stage/forge"
+find "$stage" -type d -exec chmod 755 {} +
 find "$stage" -type f -exec chmod 644 {} +
 for tool in "${tools[@]}"; do
     for cpu in "${slices[@]}"; do lipo "$stage/$tool" -verify_arch "$cpu"; done
