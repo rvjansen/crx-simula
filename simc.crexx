@@ -57,7 +57,15 @@ drive: procedure = .int
     end
     i = i+1
   end
-  if i > parameters[0] | i+1 < parameters[0] then return help(2)
+  if i > parameters[0] then return help(2)
+  lastfile = parameters[0]
+  if mode = '--run' then do sep = i+1 to min(i+2,parameters[0])
+    if parameters[sep] == '--' then do
+      lastfile = sep-1
+      leave
+    end
+  end
+  if i+1 < lastfile then return help(2)
   if cards & mode = '--relink' then return help(2)
   if mode = '--module' | mode = '--relink' then do
     n = n+1
@@ -81,7 +89,7 @@ drive: procedure = .int
     forge = 'rxforge' || suffix
   end
   else if mode = '--native' & rxfs..isfile(forge) <> 1 then return problem('Install the matching rxforge add-on beside simc')
-  if i < parameters[0] then output = parameters[i+1]
+  if i < lastfile then output = parameters[i+1]
   else do
     slash = lastpos('/',source)
     if windows then slash = max(slash,lastpos('\',source))
@@ -142,6 +150,10 @@ drive: procedure = .int
   if result = 0 & runafter then do
     program = .string[]
     program[1] = rxfs..abspath(output)
+    if lastfile+1 < parameters[0] then program[2] = '-a'
+    do k = lastfile+2 to parameters[0]
+      program[k-lastfile+1] = parameters[k]
+    end
     if deck = 2 then result = processrun(runner,program,.addressredirect.input_binary(input as .binary))
     else result = processrun(runner,program)
   on signal channel_error
@@ -343,6 +355,7 @@ say 'Choose one action'
 say '  -rxas          Generate RXAS assembly (.rxas, default).'
 say '  -rxbin         Assemble bytecode (.rxbin) without running it.'
 say '  -run           Assemble and run the program, keeping the .rxbin file.'
+say '                 Append -- followed by program arguments after the files.'
 say '  -native        Build an executable with rxforge and a C toolchain.'
 say '  -module        Compile an external class or procedure to .smi.'
 say '  -relink        Relink an existing .rxas file to .linked.rxas.'

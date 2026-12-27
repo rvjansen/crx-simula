@@ -4,6 +4,7 @@
 
 ```text
 simc [ options ] input-file [ output-file ]
+simc --run [ options ] input-file [ output-file ] -- [ argument ... ]
 ```
 
 Options precede the input. One or two leading hyphens are accepted. Use `--` before an input name beginning with a hyphen. With no output path, the driver normally uses the input directory and base name. Use explicit destinations in repeatable builds.
@@ -16,7 +17,7 @@ For the order of operations, output handling and completion status, see [Chapter
 | --- | --- |
 | `--rxas` or omitted | Assembly source with suffix `.rxas` |
 | `--rxbin` | Assembled program with suffix `.rxbin` |
-| `--run` | Assembled program, followed by execution |
+| `--run` | Assemble and execute. Append `--` after the filenames to [pass program arguments](running.md#pass-program-arguments). |
 | `--native` | Host executable, with `.exe` on Windows |
 | `--module` | Class or procedure member with suffix `.smi` |
 | `--relink` | Updated assembly from saved RXAS, normally `.linked.rxas` |

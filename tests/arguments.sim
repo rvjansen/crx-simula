@@ -1,0 +1,9 @@
+begin
+    integer i;
+    procedure show(n); integer n;
+    begin
+        outtext("["); outtext(argument(n)); outtext("]"); outimage
+    end;
+    outint(argcount,0); outimage;
+    for i := 1 step 1 until argcount do show(i)
+end;

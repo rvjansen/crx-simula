@@ -54,9 +54,12 @@ There are three spaces before the 7. OUTINT right-adjusts a single digit in a fi
 
 ```text
 simc [action] [options] [--] input-file [output-file]
+simc --run [options] [--] input-file [output-file] -- [argument ...]
 ```
 
 Read the brackets as optional items. Enter one action at most. Actions and options may be interspersed before the first filename. The driver accepts one or two hyphens, so `-run` and `--run` have the same effect. Use lower-case option names. A value occupies the next argument. Write `--lib build/guide/lib`, with a space, and quote a path containing blanks as one argument.
+
+With `--run`, a second use of `--` is available after the filenames. It introduces [program arguments](running.md#pass-program-arguments).
 
 The first ordinary operand ends option processing. For example, in `simc job.sim --run` the second operand names an output file. The driver can therefore write assembly to a file literally named `--run`. Put the action first. To translate a file named `-trial.sim`, issue `./simc --rxas -- -trial.sim trial.rxas`. The double hyphen by itself ends option processing.
 

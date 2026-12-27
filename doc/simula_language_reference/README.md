@@ -29,6 +29,7 @@ First edition · Working draft
 - [Chapter 9. Sequencing, SIMSET and SIMULATION](simulation.md)
 - [Chapter 10. Input, Output and External Files](io.md)
 - [Chapter 11. Standard Procedures and Enquiries](facilities.md)
+- [Chapter 12. Extensions](extensions.md)
 
 ### Appendixes and index
 

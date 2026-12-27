@@ -1,5 +1,13 @@
 #!/bin/sh
 set -eu
+./simc --run tests/arguments.sim build/arguments.rxbin -- "two words" "" -x >build/arguments.actual
+printf '%s\n' 3 '[two words]' '[]' '[-x]' >build/arguments.expected
+diff -u build/arguments.expected build/arguments.actual
+rxlean build/arguments.rxbin >build/arguments.actual
+printf '0\n' >build/arguments.expected
+diff -u build/arguments.expected build/arguments.actual
+echo "PASS command-line arguments"
+
 check() {
     stem=build/$(basename "$1" .sim)
     if [ "$#" -eq 3 ]; then

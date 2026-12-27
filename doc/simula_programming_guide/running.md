@@ -32,6 +32,61 @@ Pages  7
 
 The declaration gives `pages` a type. The assignment forms the total. The next two calls place characters in the same output image. `OUTIMAGE` sends the image. Change the field width from 3 to 5 and run again. The figure moves two positions to the right.
 
+## Read standard input
+
+Save this program as `sum.sim`. Each call of ININT reads the next integer from SYSIN.
+
+```simula
+begin
+    integer a, b;
+    a := inint;
+    b := inint;
+    outint(a + b, 0);
+    outimage
+end;
+```
+
+```sh
+echo "10 20" | ./simc --run sum.sim
+```
+
+The shell sends one line to the program, which prints `30`. You can also run `./simc --run sum.sim` and type the two numbers, or redirect a file with `< numbers.txt`.
+
+## Pass program arguments
+
+Use the crx-simula extensions ARGCOUNT and ARGUMENT when each value should keep its position on the command line. Save this example as `args.sim`.
+
+```simula
+begin
+    integer i;
+    for i := 1 step 1 until argcount do begin
+        outtext(argument(i));
+        outimage
+    end
+end;
+```
+
+```sh
+./simc --run args.sim -- "North Sea" 20
+```
+
+Place `--` after the source and optional output filename. The shell quotes keep `North Sea` together. ARGCOUNT is 2 and ARGUMENT(2) returns the text `20`. The program prints two lines.
+
+```text
+North Sea
+20
+```
+
+With no arguments the loop runs zero times. Keep indices between 1 and ARGCOUNT. These procedures leave SYSIN available for data.
+
+To run the saved bytecode, use the runner's `-a` separator. A native executable takes its arguments directly.
+
+```sh
+rxlean args.rxbin -a "North Sea" 20
+./simc --native args.sim build/args
+./build/args "North Sea" 20
+```
+
 ## Keep the right product
 
 | If you want to… | Issue this command |

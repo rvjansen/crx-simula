@@ -7,6 +7,7 @@ Entries refer to the operating procedure or example in this volume. For language
 | Subject | Where to turn |
 | --- | --- |
 | Activation and arrival times | [Trace the second job](simulation.md#trace-the-second-job) |
+| ARGCOUNT, ARGUMENT | [Pass program arguments](running.md#pass-program-arguments), [read standard input](running.md#read-standard-input) |
 | Arithmetic differences | [Pass counts](diagnosis.md#isolate-an-arithmetic-difference) |
 | Arithmetic modes and precision | [Numeric options](options.md#choose-arithmetic-and-precision) |
 | Arrays, bounds depending on input | [Reading orders](orders.md#why-the-inner-block-is-needed) |

@@ -12,6 +12,7 @@ Entries lead to definitions, formats and restrictions. For operating instruction
 | ABS, ARCCOS, ARCSIN, ARCTAN | [Arithmetic procedures](facilities.md#arithmetic) |
 | ACTIVATE, AFTER, AT | [Simulation](simulation.md#simulation) |
 | AND, AND THEN | [Boolean expressions](expressions.md#boolean-expressions) |
+| ARGCOUNT, ARGUMENT | [Command-line arguments](extensions.md#command-line-arguments) |
 | ARRAY | [Bounds and subscripts](data.md#arrays) |
 | AS, ASSEMBLY | [External declarations](modules.md) |
 | BEFORE | [Event order](simulation.md#simulation) |

@@ -347,8 +347,10 @@ compile: procedure expose sdkimage ebcdicchars cimstyle bitsrequest bitarrays ti
   call emit 'gcfinish:'
   call emit 'exit g70'
   if transfers then call jumpdispatch
+  if wordpos('#ARGV',libraryused) > 0 then globals = max(globals,151)
   if globals > 0 then say '.globals=' || globals
   say 'main() .locals=' || (count+1)
+  if wordpos('#ARGV',libraryused) > 0 then say ' copy g150,a1'
   if debug then call dbinit
   if backend <> 'native' then say ' setnumdgts' workingdigits
   if backend = 'ibm370' then do
@@ -2236,6 +2238,7 @@ expression: procedure = .string expose tok kind backend names
     call scan
     lhs = 'Rg52:Kg63:1:Sg40'
   end
+  else if (tok = 'ARGCOUNT' | tok = 'ARGUMENT') & wordpos(tok,names) = 0 then lhs = programarg()
   else if tok = 'SYSIN' then lhs = sysimage()
   else if tok = 'ENDFILE' & wordpos(tok,names) = 0 then do
     call scan
@@ -4003,6 +4006,7 @@ endcall: procedure expose context withinmethod methodstates states
    instance indexes a different element of every field vector. */
 classstorage: procedure = .string expose globals
   arg t = .string
+  if globals = 150 then globals = 151  /* g150 holds the program arguments. */
   globals = globals+1
   return t || 'g' || (globals-1)
 
@@ -4774,6 +4778,24 @@ textruntime: procedure expose cardimage
   say 'txsameend:'
   say ' ret r3'
   return
+
+/* Save main's argument vector once so nested procedures see it too. */
+programarg: procedure = .string expose tok libraryused
+  fn = tok
+  call scan
+  if wordpos('#ARGV',libraryused) = 0 then libraryused = libraryused '#ARGV'
+  n = fresh('I')
+  call emit 'getattrs' reg(n) || ',g150,0'
+  if fn = 'ARGCOUNT' then return n
+  call need '('
+  ix = expression(1)
+  call checktype ix,'I'
+  call need ')'
+  call emit 'ichkrng' reg(ix) || ',1,' || reg(n)
+  item = fresh('S')
+  call emit 'attrgets' reg(item) || ',' || reg(ix) || ',g150'
+  call textframe item
+  return item
 
 newtext: procedure = .string expose tok
   fn = tok
