@@ -1,0 +1,13 @@
+options levelb
+import tariffs
+
+standard = .Tariff(3)
+urgent = .Rush(3,10)
+say standard.twoOrders(4)
+say urgent.charge(4)
+say urgent.twoOrders(4)
+call urgent.setrate(5)
+say urgent.twoOrders(4)
+call urgent.waive()
+say urgent.twoOrders(4)
+say standard.twoOrders(4)

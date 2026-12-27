@@ -1,0 +1,17 @@
+class Tariff(rate); integer rate;
+virtual: procedure charge is integer procedure charge;;
+begin
+    integer procedure charge(pages); integer pages;
+        charge := rate * pages;
+    integer procedure twoOrders(pages); integer pages;
+        twoOrders := 2 * charge(pages);
+    procedure setrate(newRate); integer newRate;
+        rate := newRate;
+end Tariff;
+
+Tariff class Rush(fee); integer fee;
+begin
+    integer procedure charge(pages); integer pages;
+        charge := rate * pages + fee;
+    procedure waive; fee := 0;
+end Rush;

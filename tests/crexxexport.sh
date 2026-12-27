@@ -31,6 +31,21 @@ diff -u expected actual
 rxforge --lean --no-stdlib -o standalone client.rxbin counters.rxbin maths.rxbin meter.rxbin
 ./standalone >actual
 diff -u expected actual
+# Tariff.twoOrders must dispatch to Rush.charge on a Rush receiver.
+# The inherited setter changes its rate, waive removes its surcharge,
+# and the separate Tariff instance must keep its original rate.
+"$root/simc" --module "$root/tests/crexxinherit.sim" tariffs.smi
+"$root/simc" --crexx tariffs.smi
+rxc -i . -o orders "$root/tests/crexxinherit"
+rxas orders
+printf '%s\n' 24 22 44 60 40 24 >expected
+rxvm orders.rxbin tariffs.rxbin >actual
+diff -u expected actual
+rxforge --lean --no-stdlib -o orders orders.rxbin tariffs.rxbin
+./orders >actual
+diff -u expected actual
+echo 'PASS inherited Simula methods and virtual dispatch from cREXX'
+
 "$root/simc" --module "$root/tests/modules/bump.sim" bump.smi
 cp meter.rxbin saved
 if "$root/simc" --crexx bump.smi meter.rxbin 2>error; then exit 1; fi
