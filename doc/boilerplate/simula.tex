@@ -11,7 +11,8 @@
   morekeywords={activate,after,and,array,at,begin,boolean,call,character,class,detach,do,else,end,external,false,for,go,goto,if,in,inner,inspect,integer,is,link,long,name,new,none,not,notext,or,otherwise,prior,procedure,process,qua,reactivate,real,ref,resume,short,simset,simulation,step,switch,text,then,this,to,true,until,value,virtual,when,while},
   morestring=[d]", morestring=[d]', morecomment=[s]{!}{;}
 }
-\lstset{index={},keepspaces=true}
+% Use the listing font's literal asterisk at the same size as its neighbours.
+\lstset{index={},keepspaces=true,literate={*}{{\char"002A}}1}
 \providecommand{\passthrough}[1]{#1}
 \providecommand{\pandocbounded}[1]{#1}
 \setcounter{tocdepth}{4}

@@ -38,7 +38,10 @@ function Pandoc(doc)
       else
         block.identifier = label(chapter, '#' .. block.identifier)
       end
-      if block.level == 2 then
+      if chapter == 'simulation' and block.level == 3 then
+        -- Keep the example heading, introduction and program together.
+        body:insert(pandoc.RawBlock('latex', '\\Needspace{24\\baselineskip}'))
+      elseif block.level == 2 then
         body:insert(pandoc.RawBlock('latex', '\\Needspace{7\\baselineskip}'))
       end
       body:insert(block)
