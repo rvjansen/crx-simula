@@ -151,27 +151,43 @@ publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-
 # Some emsdk PATH entries contain a directory named cmake. Resolve the
 # executable through the shell before GNU Make launches the build.
 CMAKE ?= $(shell command -v cmake)
-CREXX_BUILD ?= $(abspath $(SDK_BIN)/..)
-CREXX_SOURCE ?= $(shell sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$(CREXX_BUILD)/CMakeCache.txt")
+# zsh can pass a literal ~/ in make command-line assignments.
+ifdef CREXX_BUILD
+override CREXX_BUILD := $(patsubst ~/%,$(HOME)/%,$(CREXX_BUILD))
+else
+CREXX_BUILD = $(abspath $(SDK_BIN)/..)
+endif
+ifdef CREXX_SOURCE
+override CREXX_SOURCE := $(patsubst ~/%,$(HOME)/%,$(CREXX_SOURCE))
+else
+CREXX_SOURCE = $(shell sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$(CREXX_BUILD)/CMakeCache.txt")
+endif
 
 .PHONY: wasi-compiler
 wasi-compiler: build/wasi/simc.wasm
 
-wasi: wasi-compiler
+.PHONY: wasi-configure
+wasi-configure:
 	@test -f "$(CREXX_SOURCE)/ports/single-threaded/CMakeLists.txt" || { echo "Set CREXX_SOURCE and CREXX_BUILD (see README.md)"; exit 1; }
 	emcmake "$(CMAKE)" -S wasi -B build/wasi/runner -G Ninja -DCMAKE_BUILD_TYPE=Release -DCREXX_SOURCE="$(abspath $(CREXX_SOURCE))" -DCREXX_GENERATED_DIR="$(CREXX_BUILD)/generated"
+
+WASM_RUNTIME ?= $(firstword $(wildcard $(SDK_BIN)/librxlean_forge_wasm.a) build/wasi/runner/vm/librxlean_forge_wasm.a)
+build/wasi/runner/vm/librxlean_forge_wasm.a: wasi-configure
+	"$(CMAKE)" --build build/wasi/runner --target rxlean_forge_lib
+
+wasi: wasi-compiler wasi-configure
 	xxd -i < "$(SDK_BIN)/library.rxbin" > build/wasi/runner/library.inc.tmp
 	@cmp -s build/wasi/runner/library.inc.tmp build/wasi/runner/library.inc || mv build/wasi/runner/library.inc.tmp build/wasi/runner/library.inc
 	"$(CMAKE)" --build build/wasi/runner --target simrun
 	cp build/wasi/runner/simrun.wasm build/wasi/
 	python3 wasi/package.py "$(CREXX_SOURCE)"
 
-build/wasi/simc.wasm: simula.crexx wasi/frontend.awk wasi/emcc.sh wasi/unsupported.c
+build/wasi/simc.wasm: simula.crexx wasi/frontend.awk wasi/emcc.sh wasi/unsupported.c $(WASM_RUNTIME)
 	mkdir -p build/wasi
 	awk -f wasi/frontend.awk simula.crexx > build/wasi/simula.crexx
 	rxc -o build/wasi/simula build/wasi/simula
 	rxas-boot build/wasi/simula
-	rxforge --target=wasi --cc "$(CURDIR)/wasi/emcc.sh" --no-stdlib -O1 -o $@ build/wasi/simula.rxbin "$(SDK_BIN)/library.rxbin"
+	rxforge --target=wasi --wasm-runtime "$(WASM_RUNTIME)" --cc "$(CURDIR)/wasi/emcc.sh" --no-stdlib -O1 -o $@ build/wasi/simula.rxbin "$(SDK_BIN)/library.rxbin"
 
 test-wasi: wasi $(SIMC)
 	./$(SIMC) examples/recursive.sim build/wasi/native.rxas

@@ -40,7 +40,7 @@ Both routes use the same compiler, assembler and rxlean VM. See the
 ### Build the WebAssembly package
 
 Use a Unix host with a cREXX source checkout and matching CMake build
-(including the Forge Wasm runtime and tools on PATH), Emscripten, CMake,
+(with cREXX tools on PATH), Emscripten, CMake,
 Ninja, xxd, awk and Python 3. Run `make wasi`. The build infers the source
 and build directories from rxc. To override them, run
 
@@ -48,8 +48,12 @@ and build directories from rxc. To override them, run
 make wasi CREXX_SOURCE=/path/to/CREXX CREXX_BUILD=/path/to/CREXX/build
 ```
 
-Use `make wasi-compiler` for just the standalone compiler with the binary
-SDK. Run `make test-wasi` with Wasmtime to compare RXAS against native simc
+The build uses `librxlean_forge_wasm.a` beside `rxc` when available.
+Otherwise it builds the archive locally from the cREXX checkout. Set
+`WASM_RUNTIME=/path/to/librxlean_forge_wasm.a` to use another copy.
+
+Use `make wasi-compiler` for just the standalone compiler. A binary SDK
+with the Wasm runtime is sufficient for this target. Run `make test-wasi` with Wasmtime to compare RXAS against native simc
 and check diagnostics, recursion and Unicode output.
 
 ## Run the native compiler
