@@ -2,6 +2,33 @@
 
 *Simula 67 Programming Guide* · [Contents](README.md) · [Index](index.md)
 
+## Run your first program in the browser
+
+Open [the browser edition](installation.md#start-in-a-browser). The print
+shop has three orders of four, two and one pages. Use the editor to total
+the pages and then change the size of one order.
+
+1. Choose **New**. Type `shop.sim` in the filename field and copy Listing 1.1
+   below into **Source**. If you already have the listing in a UTF-8 file,
+   choose **Open file** and select it instead.
+2. Select **Compile & run**. Check **Output** for `Pages  7`. If the compiler
+   reports an error, check the indicated line in **Source**, correct it
+   and run again.
+3. Change `4+2+1` to `4+2+3` and run again. The total should now be 9.
+4. Change the filename to `shop9.sim` and choose **Download**. You can also
+   press Command-S on a Mac or Ctrl-S on Windows or Linux. The browser
+   saves a UTF-8 copy of the source. It adds `.sim` if you omit the extension.
+5. Choose **New**, then **Open file**. Select the downloaded copy and run
+   it again to verify that the change was saved.
+
+**Open file** reads a copy into the editor. Editing leaves the original
+file untouched. Download your changes before closing or reloading the
+page. If you select another example with unsaved edits, cancel the
+prompt to keep your work and download it first.
+
+For the command-line exercises, put the original `shop.sim` in the
+working directory described below.
+
 ## Prepare the working directory
 
 The [installation check](installation.md#check-the-installation) leaves you in `shop`. If you start a new session, return to that directory. The examples throughout this book assume that `simc` is on `PATH` and that source files and compiler output share this directory.

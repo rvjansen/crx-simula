@@ -2,6 +2,23 @@
 
 *Simula 67 Programming Guide* · [Contents](README.md) · [Index](index.md)
 
+## Start in a browser
+
+You can try the first print-shop program with just `simula.html`. If you have
+`crx-simula-wasi.zip`, extract it and open `simula.html` in Safari or Chrome.
+[Appendix C](source.md#build-the-webassembly-edition) describes how to build
+the package. The page includes the editor, compiler, assembler and program
+runner. It works offline and keeps your source on your device.
+
+Select **Compile & run**. The initial example, `recursive.sim`, prints
+`5040/7` in **Output**. The first number is the factorial of 7. The second
+counts calls to the procedure. Select **Stop** to interrupt a long run.
+
+Continue with [the first listing](running.md#run-your-first-program-in-the-browser)
+if you want to work in the editor. Install the base package below for
+exercises that read input records, use external files or libraries, or
+pass arguments on the command line.
+
 ## Obtain the compiler
 
 The [crx-simula repository](https://github.com/rvjansen/crx-simula) contains the compiler sources, sample programs and tests. For the exercises in this book, download the **base package**. It contains the compiler driver, assembler, bytecode runner and libraries. You can run the examples without installing a separate cREXX system or C compiler.

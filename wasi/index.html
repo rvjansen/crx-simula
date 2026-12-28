@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simula 67 · cREXX</title>
+<style>
+*{box-sizing:border-box}body{margin:5vh auto;padding:0 4vw;max-width:1300px;background:#f6f5ee;color:#153932;font:16px system-ui}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:normal clamp(40px,6vw,72px) Georgia;margin:12px 0 24px}
+small,label{font:bold 12px monospace;letter-spacing:1.5px;text-transform:uppercase}
+main{display:grid;grid-template-columns:3fr 2fr;margin:18px 0;border:1px solid #153932}
+section{min-width:0;background:white;padding:18px}section+section{background:#123833;color:#d9f9ca}
+textarea,pre{display:block;width:100%;height:50vh;margin:16px 0 0;padding:8px 0;font:15px/1.6 monospace;overflow:auto;tab-size:2}
+textarea{border:none;resize:vertical;color:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere}
+button,select,input{padding:10px 16px;font:inherit;border:1px solid #153932;border-radius:4px;background:white;color:inherit}
+button{background:#145e50;color:white;cursor:pointer}.files{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.files button{background:white;color:#153932}
+#filename{min-width:0;width:10em;flex:1;font:15px monospace}
+summary{cursor:pointer}details pre{height:12em;font-size:12px}
+@media(max-width:750px){main{grid-template-columns:1fr}pre{height:20vh}}
+</style>
+<header><h1>Simula 67</h1><small>cREXX / WebAssembly</small></header>
+<nav><select id="example" aria-label="Load example"><option value="" disabled>Examples</option></select><span id="status" role="status">Ready</span><button id="run">▶ Compile &amp; run</button></nav>
+<main><section><label for="source">Source</label>
+<div class="files">
+<button id="new">New</button>
+<input hidden id="picker" type="file" accept=".sim,.txt,text/plain">
+<button id="open">↑ Open file</button>
+<input id="filename" aria-label="Download filename" spellcheck="false" autocapitalize="off">
+<button id="download" title="Save a copy (⌘S or Ctrl+S)">↓ Download</button>
+</div>
+<textarea id="source" spellcheck="false" autocapitalize="off"></textarea></section>
+<section><label for="output">Output</label><pre id="output"></pre></section></main>
+<p>Files stay on your device. Download saves a UTF-8 copy. Use ⌘S or Ctrl+S before closing the page.</p>
+<details><summary>Licenses</summary><pre id="licenses"></pre></details>
+<script>
+const assets = /*ASSETS*/
+const byId = id => document.getElementById(id)
+const source = byId('source'), output = byId('output'), run = byId('run'), example = byId('example')
+byId('licenses').textContent = assets.licenses
+for (const name of Object.keys(assets.examples)) example.add(new Option(name))
+const filename = byId('filename'), picker = byId('picker')
+let original, originalName, selected
+function replaceSource(text, name, choice = '') {
+  if (original !== undefined && (source.value !== original || filename.value !== originalName)
+      && !confirm('Discard edits to the current source?')) {
+    example.value = selected
+    return
+  }
+  if (worker) finish('Stopped')
+  source.value = text
+  source.scrollTop = 0
+  original = source.value
+  filename.value = originalName = name
+  example.value = selected = choice
+  output.textContent = ''
+  byId('status').textContent = 'Ready'
+}
+example.onchange = () => replaceSource(assets.examples[example.value], example.value + '.sim', example.value)
+byId('new').onclick = () => replaceSource('', 'untitled.sim')
+byId('open').onclick = () => picker.click()
+picker.onchange = async () => {
+  const file = picker.files[0]
+  if (!file) return
+  picker.value = ''
+  try {
+    if (file.size >= 16777216) throw Error('Source must be smaller than 16 MiB.')
+    const text = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer())
+    replaceSource(text, file.name)
+  } catch (error) {
+    alert('Cannot open ' + file.name + ' as UTF-8. ' + error.message)
+  }
+}
+function downloadSource() {
+  const name = filename.value.trim() || 'untitled.sim'
+  const link = document.createElement('a')
+  link.download = /\.sim$/i.test(name) ? name : name + '.sim'
+  link.href = URL.createObjectURL(new Blob([source.value], {type:'text/plain;charset=utf-8'}))
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000)
+  original = source.value
+  filename.value = originalName = link.download
+}
+byId('download').onclick = downloadSource
+document.addEventListener('keydown', event => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault()
+    downloadSource()
+  }
+})
+
+const url = URL.createObjectURL(new Blob([assets.worker], {type:'text/javascript'}))
+const decode = s => Uint8Array.from(atob(s), c => c.charCodeAt(0))
+let worker
+replaceSource(assets.examples.recursive, 'recursive.sim', 'recursive')
+function finish(message) {
+  worker.terminate()
+  worker = null
+  byId('status').textContent = message
+  run.textContent = '▶ Compile & run'
+}
+run.onclick = () => {
+  if (worker) return finish('Stopped')
+  output.textContent = ''
+  run.textContent = '■ Stop'
+  byId('status').textContent = 'Compiling'
+  worker = new Worker(url)
+  worker.onerror = e => { output.textContent = e.message; finish('Error') }
+  worker.onmessage = ({data}) => {
+    if (data.stage) { byId('status').textContent = data.stage; return }
+    output.textContent = data.error || data.output
+    finish(data.error ? 'Error' : 'Finished')
+  }
+  worker.postMessage({source:source.value, compiler:decode(assets.compiler), runner:decode(assets.runner)})
+}
+</script></html>

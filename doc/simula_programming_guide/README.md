@@ -6,6 +6,8 @@ First edition · Working draft
 
 [About this book](about.md) · [Bibliography](bibliography.md) · [Index](index.md) · [Companion volume — Language Reference](../simula_language_reference/README.md)
 
+[Start in a browser](installation.md#start-in-a-browser) · [Edit, run and download a program](running.md#run-your-first-program-in-the-browser)
+
 ## Contents
 
 ### About this volume

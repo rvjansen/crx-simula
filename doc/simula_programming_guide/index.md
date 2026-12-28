@@ -13,6 +13,7 @@ Entries refer to the operating procedure or example in this volume. For language
 | Arrays, bounds depending on input | [Reading orders](orders.md#why-the-inner-block-is-needed) |
 | Assembly and bytecode | [Compiler output files](running.md#compiler-output-files) |
 | Autoload and native linking | [Install the job](integration.md#install-the-job-for-execution) |
+| Browser editor, opening and downloading files | [First program](running.md#run-your-first-program-in-the-browser) |
 | Cards and SYSIN | [Separate the card readers](options.md#separate-the-two-card-readers) |
 | Cards, source and data | [Converting a card program](migration.md) |
 | Character order | [Rank experiment](options.md#select-a-character-order) |
@@ -61,6 +62,8 @@ Entries refer to the operating procedure or example in this volume. For language
 | Text fields | [Fixed fields](records.md) |
 | Tracing and profiling | [Execution counts](debugging.md#count-executions) |
 | Virtual matching | [Order class](objects.md) |
+| WASI commands | [Building the WebAssembly edition](source.md#build-the-webassembly-edition) |
+| WebAssembly, browser edition | [Starting in a browser](installation.md#start-in-a-browser) |
 
 ---
 

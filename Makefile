@@ -146,3 +146,38 @@ publish publish-preview:
 .PHONY: publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-x64-preview
 publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-x64-preview:
 	bash .github/scripts/publish-linux.sh $@
+
+.PHONY: wasi test-wasi
+CREXX_BUILD ?= $(abspath $(SDK_BIN)/..)
+CREXX_SOURCE ?= $(shell sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$(CREXX_BUILD)/CMakeCache.txt")
+
+.PHONY: wasi-compiler
+wasi-compiler: build/wasi/simc.wasm
+
+wasi: wasi-compiler
+	@test -f "$(CREXX_SOURCE)/ports/single-threaded/CMakeLists.txt" || { echo "Set CREXX_SOURCE and CREXX_BUILD (see README.md)"; exit 1; }
+	emcmake cmake -S wasi -B build/wasi/runner -G Ninja -DCMAKE_BUILD_TYPE=Release -DCREXX_SOURCE="$(abspath $(CREXX_SOURCE))" -DCREXX_GENERATED_DIR="$(CREXX_BUILD)/generated"
+	xxd -i < "$(SDK_BIN)/library.rxbin" > build/wasi/runner/library.inc.tmp
+	@cmp -s build/wasi/runner/library.inc.tmp build/wasi/runner/library.inc || mv build/wasi/runner/library.inc.tmp build/wasi/runner/library.inc
+	cmake --build build/wasi/runner --target simrun
+	cp build/wasi/runner/simrun.wasm build/wasi/
+	python3 wasi/package.py "$(CREXX_SOURCE)"
+
+build/wasi/simc.wasm: simula.crexx wasi/frontend.awk wasi/emcc.sh wasi/unsupported.c
+	mkdir -p build/wasi
+	awk -f wasi/frontend.awk simula.crexx > build/wasi/simula.crexx
+	rxc -o build/wasi/simula build/wasi/simula
+	rxas-boot build/wasi/simula
+	rxforge --target=wasi --cc "$(CURDIR)/wasi/emcc.sh" --no-stdlib -O1 -o $@ build/wasi/simula.rxbin "$(SDK_BIN)/library.rxbin"
+
+test-wasi: wasi $(SIMC)
+	./$(SIMC) examples/recursive.sim build/wasi/native.rxas
+	wasmtime build/wasi/simc.wasm < examples/recursive.sim > build/wasi/recursive.rxas
+	diff -u build/wasi/native.rxas build/wasi/recursive.rxas
+	! echo 'begin @ end' | wasmtime build/wasi/simc.wasm > build/wasi/error.log
+	grep 'SIM525 E' build/wasi/error.log
+	wasmtime build/wasi/simrun.wasm < build/wasi/recursive.rxas > build/wasi/recursive.actual
+	printf '5040/7\n' | diff -u - build/wasi/recursive.actual
+	wasmtime build/wasi/simc.wasm < examples/utf8.sim > build/wasi/utf8.rxas
+	wasmtime build/wasi/simrun.wasm < build/wasi/utf8.rxas > build/wasi/utf8.actual
+	grep -Fx 'é中😀' build/wasi/utf8.actual

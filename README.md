@@ -22,6 +22,33 @@ For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 
 [Build all three PDF editions](doc/BUILDING.md) with TextTools and XeLaTeX.
 
+## Run in a browser or with WASI
+
+Open `build/wasi/simula.html` offline, or extract `build/wasi/crx-simula-wasi.zip`
+and use Wasmtime in Windows Command Prompt or a POSIX shell.
+
+```sh
+wasmtime simc.wasm < examples/recursive.sim > program.rxas && wasmtime simrun.wasm < program.rxas
+```
+
+Both routes use the same compiler, assembler and rxlean VM. See the
+[WebAssembly guide](wasi/README.md) for limitations and examples.
+
+### Build the WebAssembly package
+
+Use a Unix host with a cREXX source checkout and matching CMake build
+(including the Forge Wasm runtime and tools on PATH), Emscripten, CMake,
+Ninja, xxd, awk and Python 3. Run `make wasi`. The build infers the source
+and build directories from rxc. To override them, run
+
+```sh
+make wasi CREXX_SOURCE=/path/to/CREXX CREXX_BUILD=/path/to/CREXX/build
+```
+
+Use `make wasi-compiler` for just the standalone compiler with the binary
+SDK. Run `make test-wasi` with Wasmtime to compare RXAS against native simc
+and check diagnostics, recursion and Unicode output.
+
 ## Run the native compiler
 
 Download the base package to compile and run Simula programs without
