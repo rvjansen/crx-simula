@@ -148,6 +148,9 @@ publish-linux-arm64 publish-linux-arm64-preview publish-linux-x64 publish-linux-
 	bash .github/scripts/publish-linux.sh $@
 
 .PHONY: wasi test-wasi
+# Some emsdk PATH entries contain a directory named cmake. Resolve the
+# executable through the shell before GNU Make launches the build.
+CMAKE ?= $(shell command -v cmake)
 CREXX_BUILD ?= $(abspath $(SDK_BIN)/..)
 CREXX_SOURCE ?= $(shell sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$(CREXX_BUILD)/CMakeCache.txt")
 
@@ -156,10 +159,10 @@ wasi-compiler: build/wasi/simc.wasm
 
 wasi: wasi-compiler
 	@test -f "$(CREXX_SOURCE)/ports/single-threaded/CMakeLists.txt" || { echo "Set CREXX_SOURCE and CREXX_BUILD (see README.md)"; exit 1; }
-	emcmake cmake -S wasi -B build/wasi/runner -G Ninja -DCMAKE_BUILD_TYPE=Release -DCREXX_SOURCE="$(abspath $(CREXX_SOURCE))" -DCREXX_GENERATED_DIR="$(CREXX_BUILD)/generated"
+	emcmake "$(CMAKE)" -S wasi -B build/wasi/runner -G Ninja -DCMAKE_BUILD_TYPE=Release -DCREXX_SOURCE="$(abspath $(CREXX_SOURCE))" -DCREXX_GENERATED_DIR="$(CREXX_BUILD)/generated"
 	xxd -i < "$(SDK_BIN)/library.rxbin" > build/wasi/runner/library.inc.tmp
 	@cmp -s build/wasi/runner/library.inc.tmp build/wasi/runner/library.inc || mv build/wasi/runner/library.inc.tmp build/wasi/runner/library.inc
-	cmake --build build/wasi/runner --target simrun
+	"$(CMAKE)" --build build/wasi/runner --target simrun
 	cp build/wasi/runner/simrun.wasm build/wasi/
 	python3 wasi/package.py "$(CREXX_SOURCE)"
 
