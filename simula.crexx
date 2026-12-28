@@ -120,7 +120,7 @@ compile: procedure expose bridge sdkimages applibs ebcdicchars cimstyle bitsrequ
   if backend = 'ibm370' then workingdigits = 200
   src = charin(path,16777216)
   if length(src) >= 16777216 then do
-    say 'Source too large'
+    say 'SIM9FF E Source too large'
     exit 1
   end
   idx = 1
@@ -275,12 +275,12 @@ compile: procedure expose bridge sdkimages applibs ebcdicchars cimstyle bitsrequ
   slots = 'Kg36:1:Sg40 Kg37:1:Sg40 Kg38:1:Sg40 Kg39:1:Sg40 Kg63:1:Sg40 Kg64:1:Sg40 Kg65:1:Sg40' slots
   call block 1
   if tok = ';' then call scan
-  if kind <> 'EOF' then call fail 'Unexpected trailing input'
+  if kind <> 'EOF' then call fail 'SIM991','Unexpected trailing input'
   if unit then do
-    if exports = '' then call fail 'No module exports'
+    if exports = '' then call fail 'SIM97D','No module exports'
     if objectname <> '' then do
-      if words(exports) <> 1 then call fail 'Compile one external procedure at a time'
-      if globals <> 114 | bodies <> '' then call fail 'Unsupported external procedure environment'
+      if words(exports) <> 1 then call fail 'SIM90B','Compile one external procedure at a time'
+      if globals <> 114 | bodies <> '' then call fail 'SIM9A5','Unsupported external procedure environment'
       do jmain = 1 to words(thunks)
         objectoptions = objectoptions 'T=' || word(thunks,jmain)
       end
@@ -306,7 +306,7 @@ compile: procedure expose bridge sdkimages applibs ebcdicchars cimstyle bitsrequ
       say left(funcs,length(funcs)-1)
       return
     end
-    if linked <> '' then call fail 'Procedure dependencies require a procedure object'
+    if linked <> '' then call fail 'SIM97E','Procedure dependencies require a procedure object'
     say 'SIMULA67-1' backend strip(exports)
     say left(unitbody,length(unitbody)-1)
     return
@@ -317,7 +317,7 @@ compile: procedure expose bridge sdkimages applibs ebcdicchars cimstyle bitsrequ
   end
   roots = ''
   if bridge <> '' then do
-    if resumable | timed | debug | wordpos('#ARGV',libraryused) > 0 then call fail 'Unsupported runtime service in cREXX export'
+    if resumable | timed | debug | wordpos('#ARGV',libraryused) > 0 then call fail 'SIM9A8','Unsupported runtime service in cREXX export'
     roots = classstorage('R')
     gcroots = gcroots 'A' || roots
     call exportbindings reg(roots)
@@ -450,8 +450,8 @@ compile: procedure expose bridge sdkimages applibs ebcdicchars cimstyle bitsrequ
   return
 
 fail: procedure expose ln tok
-  arg msg = .string
-  say 'Line' ln':' msg 'near [' || tok || ']'
+  arg diagnostic = .string, msg = .string
+  say diagnostic 'E LINE' ln':' msg 'near [' || tok || ']'
   exit 1
 
 /* These comment records delimit replaceable procedure bodies. Matching
@@ -487,7 +487,7 @@ memberpath: procedure = .string
   arg dirs = .string[], member = .string
   filename = lower(member) || '.smi'
   path = locate(dirs,filename)
-  if path = '' then call fail 'Missing external member' filename
+  if path = '' then call fail 'SIM976','Missing external member' filename
   return path
 
 relink: procedure expose ln tok
@@ -504,23 +504,23 @@ relink: procedure expose ln tok
     if start = 0 then leave
     stop = pos('0a'x,program,start+1)
     last = pos(finish,program,stop)
-    if last = 0 then call fail 'Unterminated procedure object'
+    if last = 0 then call fail 'SIM9AF','Unterminated procedure object'
     record = substr(program,start+1,stop-start-1)
     member = word(record,3)
-    if member = '' | length(member) > 12 then call fail 'Invalid member name'
+    if member = '' | length(member) > 12 then call fail 'SIM96D','Invalid member name'
     do j = 1 to length(member)
-      if pos(substr(member,j,1),'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') = 0 then call fail 'Invalid member name'
+      if pos(substr(member,j,1),'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') = 0 then call fail 'SIM96D','Invalid member name'
     end
     tok = member
     image = loadtext(memberpath(directory,member),'0a'x,'return')
     split = pos('0a'x,image)
-    if split = 0 then call fail 'Missing procedure object'
+    if split = 0 then call fail 'SIM97A','Missing procedure object'
     header = strip(left(image,split-1))
-    if header <> subword(record,4,words(record)-4) | wordpos(word(header,1),'SIMULA67-P1 SIMULA67-P2') = 0 then call fail 'Incompatible procedure object'
+    if header <> subword(record,4,words(record)-4) | wordpos(word(header,1),'SIMULA67-P1 SIMULA67-P2') = 0 then call fail 'SIM958','Incompatible procedure object'
     output = output || substr(program,cursor,start-cursor+1) || objectblock(member,header,substr(image,split+1))
     cursor = last+length(finish)
   end
-  if cursor = 1 then call fail 'No linked procedure objects'
+  if cursor = 1 then call fail 'SIM97C','No linked procedure objects'
   say strip(output || substr(program,cursor),'T','0a'x)
   return
 
@@ -537,7 +537,7 @@ linkmember: procedure expose gcobjects objects objectoptions unit libdir linked 
   arg member = .string, header = .string, body = .string
   key = substr(word(header,3),4)
   if wordpos(key,objects) > 0 then do
-    if pos('/* SIMULA-OBJECT' member strip(header) '*/',linked) = 0 then call fail 'Conflicting external procedure' key
+    if pos('/* SIMULA-OBJECT' member strip(header) '*/',linked) = 0 then call fail 'SIM90C','Conflicting external procedure' key
     return
   end
   objects = objects key
@@ -548,15 +548,15 @@ linkmember: procedure expose gcobjects objects objectoptions unit libdir linked 
     item = word(header,fieldno)
     if left(item,2) = 'D=' then do
       sep = pos('=',item,3)
-      if sep <= 3 | sep > 15 then call fail 'Invalid dependency name'
+      if sep <= 3 | sep > 15 then call fail 'SIM965','Invalid dependency name'
       dependency = substr(item,3,sep-3)
-      if verify(dependency,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') <> 0 then call fail 'Invalid dependency name'
+      if verify(dependency,'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_') <> 0 then call fail 'SIM965','Invalid dependency name'
       path = memberpath(libdir,dependency)
       image = loadtext(path,'0a'x,'return')
       split = pos('0a'x,image)
-      if split <= 1 | split = length(image) then call fail 'Missing procedure dependency' dependency
+      if split <= 1 | split = length(image) then call fail 'SIM979','Missing procedure dependency' dependency
       depheader = strip(left(image,split-1))
-      if wordpos(word(depheader,1),'SIMULA67-P1 SIMULA67-P2') = 0 | word(depheader,2) <> backend | translate(depheader,'|',' ') <> substr(item,sep+1) then call fail 'Incompatible procedure dependency' dependency
+      if wordpos(word(depheader,1),'SIMULA67-P1 SIMULA67-P2') = 0 | word(depheader,2) <> backend | translate(depheader,'|',' ') <> substr(item,sep+1) then call fail 'SIM957','Incompatible procedure dependency' dependency
       if unit = 0 then call linkmember dependency,depheader,substr(image,split+1)
     end
     else if unit = 0 then objectoptions = objectoptions item
@@ -572,7 +572,7 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
     if tok = 'REF' then do
       call scan
       call need '('
-      if kind <> 'ID' then call fail 'Expected external result qualification'
+      if kind <> 'ID' then call fail 'SIM929','Expected external result qualification'
       resultclass = tok
       call scan
       call need ')'
@@ -591,13 +591,13 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
   end
   result = ''
   do forever
-    if kind <> 'ID' then call fail 'Expected external identifier'
+    if kind <> 'ID' then call fail 'SIM927','Expected external identifier'
     key = tok
     member = key
     call scan
     if tok = '=' then do
       call scan
-      if kind <> 'ID' then call fail 'Expected library member'
+      if kind <> 'ID' then call fail 'SIM92F','Expected library member'
       member = tok
       call scan
     end
@@ -606,26 +606,26 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
     if wordpos(symbol,provided) = 0 then do
       path = memberpath(libdir,member)
       image = loadtext(path,'0a'x,'return')
-      if image = '-8 OPEN ERROR' | image = '' then call fail 'Missing external member' path
+      if image = '-8 OPEN ERROR' | image = '' then call fail 'SIM976','Missing external member' path
       split = pos('0a'x,image)
-      if split = 0 | length(image) >= 16777216 then call fail 'Invalid external image' path
+      if split = 0 | length(image) >= 16777216 then call fail 'SIM967','Invalid external image' path
       header = left(image,split-1)
       format = word(header,1)
-      if wordpos(format,'SIMULA67-1 SIMULA67-P1 SIMULA67-P2') = 0 then call fail 'Invalid external image' path
-      if word(header,2) <> backend then call fail 'Arithmetic mode mismatch in' path
+      if wordpos(format,'SIMULA67-1 SIMULA67-P1 SIMULA67-P2') = 0 then call fail 'SIM967','Invalid external image' path
+      if word(header,2) <> backend then call fail 'SIM901','Arithmetic mode mismatch in' path
       entries = subword(header,3)
       if requested = 'C' & wordpos('B:' || key,entries) > 0 then do
-        if tok <> ';' then call fail 'Expected single program prefix'
+        if tok <> ';' then call fail 'SIM949','Expected single program prefix'
         call scan
         call need key
         call need 'BEGIN'
         return result || '1:ID:BEGIN' || '0a'x || substr(image,split+1)
       end
-      if wordpos(symbol,entries) = 0 then call fail 'External declaration mismatch for' key
-      if split >= length(image) then call fail 'Empty external member' key
+      if wordpos(symbol,entries) = 0 then call fail 'SIM951','External declaration mismatch for' key
+      if split >= length(image) then call fail 'SIM914','Empty external member' key
       if format <> 'SIMULA67-1' then do
         spec = word(header,4)
-        if word(header,3) <> symbol | left(spec,2) <> requested | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'Invalid procedure interface' key
+        if word(header,3) <> symbol | left(spec,2) <> requested | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'SIM971','Invalid procedure interface' key
         call linkmember member,header,substr(image,split+1)
         result = result || '1:OBJ:' || key || ' ' || spec || ' ' || subword(header,5) || '0a'x
       end
@@ -645,23 +645,23 @@ importunit: procedure = .string expose linked objects objectoptions unit tok kin
 readexport: procedure expose src idx ln tok taped exports backend
   tok = ''
   split = pos('0a'x,src)
-  if split < 2 | split >= length(src) then call fail 'Expected Simula module image'
+  if split < 2 | split >= length(src) then call fail 'SIM91C','Expected Simula module image'
   header = strip(left(src,split-1))
   body = substr(src,split+1)
   format = word(header,1)
-  if wordpos(format,'SIMULA67-1 SIMULA67-P2') = 0 then call fail 'Expected Simula class or P2 procedure image'
-  if word(header,2) <> backend then call fail 'cREXX export requires native arithmetic'
+  if wordpos(format,'SIMULA67-1 SIMULA67-P2') = 0 then call fail 'SIM91B','Expected Simula class or P2 procedure image'
+  if word(header,2) <> backend then call fail 'SIM9B6','cREXX export requires native arithmetic'
   exports = subword(header,3)
   if format = 'SIMULA67-P2' then do
     exports = word(header,3)
-    if left(exports,2) = 'PR' then call fail 'Cannot export a reference result'
+    if left(exports,2) = 'PR' then call fail 'SIM907','Cannot export a reference result'
     key = substr(exports,4)
     spec = word(header,4)
-    if left(spec,2) <> left(exports,2) | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'Invalid procedure interface'
+    if left(spec,2) <> left(exports,2) | entryof(spec) <> 'ext_' || key || '_p1()' then call fail 'SIM970','Invalid procedure interface'
     call linkmember key,header,body
     body = '1:OBJ:' || key || ' ' || spec || ' ' || subword(header,5) || '0a'x
   end
-  if exports = '' | left(exports,2) = 'B:' then call fail 'Expected standalone classes or procedures'
+  if exports = '' | left(exports,2) = 'B:' then call fail 'SIM94A','Expected standalone classes or procedures'
   src = '1:ID:BEGIN' || '0a'x || body || '1:ID:END' || '0a'x
   taped = 1
   idx = 1
@@ -670,7 +670,7 @@ readexport: procedure expose src idx ln tok taped exports backend
 exporttype: procedure = .string
   arg t = .string
   n = pos(t,'IFBSCV')
-  if n = 0 then call fail 'Unsupported cREXX export type' t
+  if n = 0 then call fail 'SIM99D','Unsupported cREXX export type' t
   return word('.int .float .boolean .string .string .void',n)
 
 exportbindings: procedure expose bridge exports names slots
@@ -682,7 +682,7 @@ exportbindings: procedure expose bridge exports names slots
     publicname = bridge || '.' || lower(key)
     if left(spec,1) = 'P' then call exportentry publicname,spec,'',handles
     else do
-      if left(spec,1) <> 'K' | foreignclass(spec) then call fail 'Unsupported class export' key
+      if left(spec,1) <> 'K' | foreignclass(spec) then call fail 'SIM9A1','Unsupported class export' key
       call exportentry publicname,spec,key,handles
       node = spec
       seen = ''
@@ -732,7 +732,7 @@ exportentry: procedure expose bridge code count funcs thunkexit
   else do
     resulttype = exporttype(substr(spec,2,1))
     signature = substr(spec,3,pos(':',spec)-3)
-    if pos('N',namemodes(entryof(spec))) > 0 then call fail 'Cannot export NAME parameters'
+    if pos('N',namemodes(entryof(spec))) > 0 then call fail 'SIM906','Cannot export NAME parameters'
     if owner <> '' then do
       offset = 1
       call emit 'checkinit a1'
@@ -844,7 +844,7 @@ prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provide
       if number = 4 & tok = 'BEGIN' & blockname <> '' then startbody = length(program)+length(recordtoken())+1
       if tok = 'CLASS' & depth = 1 & stopbody = 0 then nested = 1
       if nested & startbody > 0 & stopbody > 0 then do
-        if ended then call fail 'Trailing declarations after prefix class'
+        if ended then call fail 'SIM98D','Trailing declarations after prefix class'
         if tok = ';' | tok = '.' then ended = 1
       end
       if tok = 'BEGIN' then depth = depth+1
@@ -861,7 +861,7 @@ prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provide
            Only the alias is a Simula identifier. */
         declaration = first
         do part = 1 to 5
-          if kind = 'EOF' | tok = ';' then call fail 'Incomplete cREXX import'
+          if kind = 'EOF' | tok = ';' then call fail 'SIM95C','Incomplete cREXX import'
           if (part = 3 | part = 5) & kind = 'ID' then tok = upper(substr(src,tokenstart,idx-tokenstart))
           declaration = declaration || recordtoken()
           call scan
@@ -869,11 +869,11 @@ prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provide
         if tok = 'AS' then do
           declaration = declaration || recordtoken()
           call scan
-          if kind <> 'ID' then call fail 'Expected local class name'
+          if kind <> 'ID' then call fail 'SIM931','Expected local class name'
           declaration = declaration || recordtoken()
           call scan
         end
-        if tok <> ';' then call fail 'Expected AS or ; after cREXX class'
+        if tok <> ';' then call fail 'SIM916','Expected AS or ; after cREXX class'
         declaration = declaration || recordtoken()
         if program = '' then prefix = prefix || declaration
         else program = program || declaration
@@ -892,7 +892,7 @@ prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provide
       if tok = 'SIMSET' | tok = 'SIMULATION' then do
         program = recordtoken()
         call scan
-        if tok <> 'BEGIN' then call fail 'Expected BEGIN after system prefix'
+        if tok <> 'BEGIN' then call fail 'SIM917','Expected BEGIN after system prefix'
       end
       if tok = 'BEGIN' then do
         /* Make declarations before BEGIN visible in the same scope as
@@ -913,10 +913,10 @@ prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provide
   endrec = ln || ':ID:END' || '0a'x
   if unit then do
     if startbody > 0 & nested then do
-      if left(blockname,3) = 'ZYG' then call fail 'Reserved external class name' blockname
+      if left(blockname,3) = 'ZYG' then call fail 'SIM985','Reserved external class name' blockname
       /* Declaration-only prefix libraries introduce their own classes
          into the prefixed program's declaration scope. */
-      if stopbody <= startbody then call fail 'Invalid class prefix'
+      if stopbody <= startbody then call fail 'SIM964','Invalid class prefix'
       exports = 'B:' || blockname
       unitbody = substr(program,startbody,stopbody-startbody)
     end
@@ -932,7 +932,7 @@ prepareunits: procedure expose tokenstart src idx ln kind tok taped unit provide
     src = beginrec || prefix || program || endrec
   end
   else src = program
-  if length(src) >= 16777216 then call fail 'Linked token stream too large'
+  if length(src) >= 16777216 then call fail 'SIM973','Linked token stream too large'
   idx = 1
   ln = 1
   taped = 1
@@ -946,17 +946,17 @@ readtoken: procedure expose src idx ln kind tok tokenstart
     return
   end
   stop = pos('0a'x,src,idx)
-  if stop = 0 then call fail 'Truncated external image'
+  if stop = 0 then call fail 'SIM98E','Truncated external image'
   line = substr(src,idx,stop-idx)
   idx = stop+1
   a = pos(':',line)
   b = pos(':',line,a+1)
-  if a < 2 | a > 9 | b <= a+1 | b >= length(line) then call fail 'Invalid external token'
+  if a < 2 | a > 9 | b <= a+1 | b >= length(line) then call fail 'SIM968','Invalid external token'
   do j = 1 to a-1
-    if pos(substr(line,j,1),'0123456789') = 0 then call fail 'Invalid image line number'
+    if pos(substr(line,j,1),'0123456789') = 0 then call fail 'SIM96C','Invalid image line number'
   end
   kind = substr(line,a+1,b-a-1)
-  if wordpos(kind,'ID OP I F Q S C OBJ') = 0 then call fail 'Invalid external token kind'
+  if wordpos(kind,'ID OP I F Q S C OBJ') = 0 then call fail 'SIM969','Invalid external token kind'
   ln = left(line,a-1)+0
   tok = substr(line,b+1)
   return
@@ -1008,7 +1008,7 @@ scan: procedure expose cimstyle src idx tok kind ln tokenstart taped
       terminators = ';$'
       if cimstyle then terminators = ';'
       do while pos(substr(src,idx,1),terminators) = 0
-        if idx > length(src) then call fail 'Unterminated comment'
+        if idx > length(src) then call fail 'SIM10E','Unterminated comment'
         if substr(src,idx,1) = '0a'x then ln = ln+1
         idx = idx+1
       end
@@ -1043,7 +1043,7 @@ scan: procedure expose cimstyle src idx tok kind ln tokenstart taped
         end
         expstart = idx
         if pos(substr(src,idx,1),'+-') > 0 then idx = idx+1
-        if pos(substr(src,idx,1),digits) = 0 then call fail 'Expected exponent'
+        if pos(substr(src,idx,1),digits) = 0 then call fail 'SIM10C','Expected exponent'
         do while pos(substr(src,idx,1),digits) > 0
           idx = idx+1
         end
@@ -1058,19 +1058,19 @@ scan: procedure expose cimstyle src idx tok kind ln tokenstart taped
       tok = '"'
       size = 0
       do forever
-        if idx > length(src) then call fail 'Unterminated literal'
+        if idx > length(src) then call fail word('SIM104 SIM105',1+(kind = 'C')),'Unterminated literal'
         c = substr(src,idx,1)
         idx = idx+1
         if c = ch then do
           if substr(src,idx,1) <> ch then leave
           idx = idx+1
         end
-        if c = '0a'x | c = '0d'x then call fail 'Newline in literal'
+        if c = '0a'x | c = '0d'x then call fail word('SIM104 SIM105',1+(kind = 'C')),'Newline in literal'
         if c = '"' | c = '\' then tok = tok || '\'
         tok = tok || c
         size = size+1
       end
-      if kind = 'C' & size <> 1 then call fail 'Expected one character'
+      if kind = 'C' & size <> 1 then call fail 'SIM93B','Expected one character'
       tok = tok || '"'
       return
     end
@@ -1087,7 +1087,10 @@ scan: procedure expose cimstyle src idx tok kind ln tokenstart taped
 
 need: procedure expose tok
   arg expected = .string
-  if tok <> expected then call fail 'Expected' expected
+  if tok <> expected then do
+    if expected = ';' then call fail 'SIM305','Expected' expected
+    call fail 'SIM915','Expected' expected
+  end
   call scan
   return
 
@@ -1134,12 +1137,12 @@ storage: procedure = .string expose current gcroots localroots
 
 checktype: procedure
   arg item = .string, typ = .string
-  if left(item,1) <> typ then call fail 'Type mismatch, expected' typ
+  if left(item,1) <> typ then call fail 'SIM98F','Type mismatch, expected' typ
   return
 
 lookup: procedure = .string expose names slots tok
   n = wordpos(tok,names)
-  if n = 0 then call fail 'Unknown identifier or unsupported construct'
+  if n = 0 then call fail 'SIM525','Unknown identifier or unsupported construct'
   item = word(slots,n)
   call scan
   return item
@@ -1162,9 +1165,9 @@ loadclasslib: procedure = .string
   sink = .addressredirect.output_string(reference captured)
   do
     status = processrun(tool,optionslist,,sink)
-    if status <> 0 then call fail 'Cannot read' lib || '.rxbin with rxdas'
+    if status <> 0 then call fail 'SIM90A','Cannot read' lib || '.rxbin with rxdas'
   on signal channel_error
-    call fail 'Cannot launch rxdas from the cREXX SDK'
+    call fail 'SIM908','Cannot launch rxdas from the cREXX SDK'
   end
   return '0a'x || captured
 
@@ -1193,11 +1196,11 @@ crexxdecl: procedure = .string expose sdkimages applibs libdir cimstyle names sl
   arg localnames = .string
   call need 'CREXX'
   call need 'CLASS'
-  if kind <> 'ID' then call fail 'Expected cREXX namespace'
+  if kind <> 'ID' then call fail 'SIM920','Expected cREXX namespace'
   package = lower(tok)
   call scan
   call need '.'
-  if kind <> 'ID' then call fail 'Expected cREXX class name'
+  if kind <> 'ID' then call fail 'SIM91F','Expected cREXX class name'
   qualified = package || '.' || lower(tok)
   key = tok
   if cimstyle = 0 then key = left(key,12)
@@ -1214,22 +1217,22 @@ crexxdecl: procedure = .string expose sdkimages applibs libdir cimstyle names sl
     imageid = wordpos(package,applibs)+2
     if imageid = 2 then do
       path = locate(libdir,package || '.rxbin')
-      if path = '' then call fail 'Unknown cREXX class' qualified
+      if path = '' then call fail 'SIM992','Unknown cREXX class' qualified
       imageid = sdkimages[0]+1
       sdkimages[imageid] = loadclasslib(package,path)
       applibs = applibs package
     end
-    if sdksignature(sdkimages[imageid],factoryname) = '' then call fail 'Unknown cREXX class' qualified
+    if sdksignature(sdkimages[imageid],factoryname) = '' then call fail 'SIM992','Unknown cREXX class' qualified
   end
   call scan
   if tok = 'AS' then do
     call scan
-    if kind <> 'ID' then call fail 'Expected local class name'
+    if kind <> 'ID' then call fail 'SIM931','Expected local class name'
     key = tok
     call scan
   end
   call need ';'
-  if wordpos(key,localnames) > 0 then call fail 'Duplicate declaration' key
+  if wordpos(key,localnames) > 0 then call fail 'SIM508','Duplicate declaration' key
   /* Aliases of the same SDK type share a tag and opaque object vector.
      gcfields clears J fields without tracing VM attributes as Simula refs. */
   cls = .string
@@ -1271,12 +1274,12 @@ sdktype: procedure = .string expose names slots
   arg spec = .string, package = .string
   k = wordpos(spec,'.string .int .boolean .void .float .decimal')
   if k > 0 then return substr('SIBVFD',k,1)
-  if left(spec,1) <> '.' | pos('[',spec) > 0 then call fail 'Unsupported cREXX type' spec
+  if left(spec,1) <> '.' | pos('[',spec) > 0 then call fail 'SIM9A0','Unsupported cREXX type' spec
   split = pos('..',spec)
   if split > 0 then target = substr(spec,2,split-2) || '.' || substr(spec,split+2)
   else target = package || spec
   n = wordpos('#sdk.' || target,names)
-  if n = 0 then call fail 'Unsupported type or missing cREXX import for' target
+  if n = 0 then call fail 'SIM9AA','Unsupported type or missing cREXX import for' target
   return word(slots,n)
 
 /* In IBM mode a method token has only twelve significant characters.
@@ -1297,7 +1300,7 @@ sdkmethod: procedure = .string expose cimstyle
     if pos('() .locals=',line) = 0 then iterate
     candidate = substr(line,2,pos('(',line)-2)
     if word(line,3) <> '.expose=' || candidate then iterate
-    if found <> '' & found <> candidate then call fail 'Ambiguous cREXX method, use --cim' attr
+    if found <> '' & found <> candidate then call fail 'SIM900','Ambiguous cREXX method, use --cim' attr
     found = candidate
   end
   if found <> '' then return found
@@ -1320,7 +1323,7 @@ sdknumber: procedure = .string expose backend
     end
     return tmp
   end
-  if realtype(left(value,1)) = 0 then call fail 'Expected numeric cREXX argument'
+  if realtype(left(value,1)) = 0 then call fail 'SIM936','Expected numeric cREXX argument'
   item = asreal(value,'Q')
   call emit 'copy' tmp || ',' || reg(item)
   if backend = 'native' & expected = 'D' then call emit 'ftod' tmp
@@ -1350,10 +1353,10 @@ sdkcall: procedure = .string expose tok libraryused sdkimages
   imageid = metadata('#lib.' || classkey(cls))+0
   symbol = sdkmethod(sdkimages[imageid],qualified,attr)
   signature = sdksignature(sdkimages[imageid],symbol)
-  if signature = '' then call fail 'Unknown cREXX method' symbol
+  if signature = '' then call fail 'SIM993','Unknown cREXX method' symbol
   typ = sdktype(word(signature,1),package)
-  if typ = 'V' & statement = 0 then call fail 'Procedure has no result'
-  if words(signature) > 2 then call fail 'Unsupported cREXX parameter mode' symbol
+  if typ = 'V' & statement = 0 then call fail 'SIM74E','Procedure has no result'
+  if words(signature) > 2 then call fail 'SIM99F','Unsupported cREXX parameter mode' symbol
   formals = translate(subword(signature,2),' ',',')
   operands = ''
   arity = 0
@@ -1368,10 +1371,10 @@ sdkcall: procedure = .string expose tok libraryused sdkimages
   do j = 1 to words(formals)
     formal = word(formals,j)
     eqpos = pos('=',formal)
-    if eqpos = 0 then call fail 'Unsupported cREXX parameter' formal
+    if eqpos = 0 then call fail 'SIM99E','Unsupported cREXX parameter' formal
     optional = pos('?',formal) > 0
     if parens = 0 | tok = ')' then do
-      if optional = 0 then call fail 'Missing cREXX argument' formal
+      if optional = 0 then call fail 'SIM975','Missing cREXX argument' formal
       tmp = reg(fresh('I'))
       call emit 'setflags' tmp || ',0'
     end
@@ -1385,7 +1388,7 @@ sdkcall: procedure = .string expose tok libraryused sdkimages
       end
       else if left(expected,1) = 'K' then do
         call checktype value,'R'
-        if refclass(value) <> expected then call fail 'Incompatible cREXX object argument'
+        if refclass(value) <> expected then call fail 'SIM955','Incompatible cREXX object argument'
         call emit 'ichkrng' reg(value) || ',1,g4'
         tmp = sdkoperand(expected,reg(value))
         call emit 'setflags' tmp || ',256'
@@ -1461,11 +1464,11 @@ librarydecl: procedure = .string expose names slots tok
     call need 'ASSEMBLY'
     if tok = 'SHORT' then do
       call scan
-      if tok <> 'INTEGER' then call fail 'Expected INTEGER'
+      if tok <> 'INTEGER' then call fail 'SIM109','Expected INTEGER'
     end
     if tok = 'LONG' then do
       call scan
-      if tok <> 'REAL' then call fail 'Expected REAL'
+      if tok <> 'REAL' then call fail 'SIM108','Expected REAL'
     end
     k = wordpos(tok,'INTEGER REAL TEXT')
     if k > 0 then do
@@ -1478,14 +1481,14 @@ librarydecl: procedure = .string expose names slots tok
     key = tok
     if implicit then key = word(entries,i)
     n = wordpos(key,entries)
-    if n = 0 then call fail 'Unsupported external assembly procedure'
+    if n = 0 then call fail 'SIM9A2','Unsupported external assembly procedure'
     result = substr(results,n,1)
     if result = 'A' & implicit = 0 then do
-      if t <> 'I' & realtype(t) = 0 then call fail 'Expected numeric external result'
+      if t <> 'I' & realtype(t) = 0 then call fail 'SIM937','Expected numeric external result'
       result = t
     end
-    if implicit = 0 & t <> result then call fail 'Incorrect external procedure type'
-    if wordpos(key,localnames) > 0 then call fail 'Duplicate declaration'
+    if implicit = 0 & t <> result then call fail 'SIM95D','Incorrect external procedure type'
+    if wordpos(key,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
     names = key names
     slots = 'X' || result slots
     localnames = key localnames
@@ -1507,7 +1510,7 @@ libraryentry: procedure = .boolean expose names slots
 libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused inputused
   fn = tok
   entry = lookup()
-  if entry = 'XV' then call fail 'Procedure has no result'
+  if entry = 'XV' then call fail 'SIM74E','Procedure has no result'
   if wordpos(fn,libraryused) = 0 then libraryused = libraryused fn
   result = fresh(substr(entry,2))
   r = reg(result)
@@ -1565,7 +1568,7 @@ libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused i
       end
       call need ')'
     end
-    else if fn <> 'LINECNT' then call fail 'Expected file argument'
+    else if fn <> 'LINECNT' then call fail 'SIM92A','Expected file argument'
     if fn = 'FILENAME' then do
       call emit 'attrgets' r || ',' || obj || ',g40'
       call textframe result
@@ -1599,7 +1602,7 @@ libraryvalue: procedure = .string expose bitsrequest bitarrays tok libraryused i
       cursor = reg(fresh('I'))
       if left(item,1) = 'R' then do
         idtype = filetype(refclass(item))
-        if idtype <> 1 & idtype <> 6 then call fail 'GETID requires an input file'
+        if idtype <> 1 & idtype <> 6 then call fail 'SIM952','GETID requires an input file'
         idfile = reg(item)
         call emit 'ichkrng' idfile || ',1,g4'
         handle = filehandle(idfile,0)
@@ -1650,11 +1653,11 @@ binarymap: procedure
 binaryio: procedure expose names slots tok kind libraryused
   arg writing = .boolean
   call need '('
-  if kind <> 'ID' then call fail 'Expected file variable'
+  if kind <> 'ID' then call fail 'SIM92B','Expected file variable'
   file = lookup()
   call checktype file,'R'
   ft = filetype(refclass(file))
-  if ft <> 6 & ft <> 1+writing then call fail 'Wrong binary file direction'
+  if ft <> 6 & ft <> 1+writing then call fail 'SIM9B5','Wrong binary file direction'
   obj = reg(file)
   call emit 'ichkrng' obj || ',1,g4'
   h = filehandle(obj,0)
@@ -1679,13 +1682,13 @@ binaryio: procedure expose names slots tok kind libraryused
   traversal = .string
   do forever
     call need ','
-    if words(items) >= 17 then call fail 'At most 17 binary data arguments'
-    if kind <> 'ID' then call fail 'Expected binary variable'
+    if words(items) >= 17 then call fail 'SIM902','At most 17 binary data arguments'
+    if kind <> 'ID' then call fail 'SIM91E','Expected binary variable'
     item = lookup()
     t = left(item,1)
     whole = t = 'A'
     if whole then t = substr(item,2,1)
-    if pos(t,'IBCSFQ') = 0 | (tok <> ',' & tok <> ')') then call fail 'Unsupported binary variable'
+    if pos(t,'IBCSFQ') = 0 | (tok <> ',' & tok <> ')') then call fail 'SIM99B','Unsupported binary variable'
     width = reg(fresh('I'))
     header = '-'
     if whole & t = 'S' then do
@@ -1848,7 +1851,7 @@ freeio: procedure expose names slots tok kind idx ln tokenstart libraryused
   newline = writing
   do forever
     n = n+1
-    if n > 18 then call fail 'At most 18 free-format arguments'
+    if n > 18 then call fail 'SIM904','At most 18 free-format arguments'
     simple = 0
     posn = 0
     if kind = 'ID' then posn = wordpos(tok,names)
@@ -1890,9 +1893,9 @@ freeio: procedure expose names slots tok kind idx ln tokenstart libraryused
         call checktype file,'R'
         ft = filetype(refclass(file))
         if writing then do
-          if ft <> 2 & ft <> 5 & ft <> 6 then call fail 'Expected output file'
+          if ft <> 2 & ft <> 5 & ft <> 6 then call fail 'SIM93D','Expected output file'
         end
-        else if ft <> 1 & ft <> 6 then call fail 'Expected input file'
+        else if ft <> 1 & ft <> 6 then call fail 'SIM92D','Expected input file'
         obj = reg(fresh('R'))
         call emit 'copy' obj || ',' || reg(file)
         call emit 'ichkrng' obj || ',1,g4'
@@ -1987,7 +1990,7 @@ endarrayloop: procedure
 freeitem: procedure expose inputused
   arg item = .string, obj = .string, writing = .boolean, size = .string
   t = left(item,1)
-  if pos(t,'IFQC') = 0 & (writing = 0 | t <> 'S') then call fail 'Invalid free-format argument'
+  if pos(t,'IFQC') = 0 & (writing = 0 | t <> 'S') then call fail 'SIM96B','Invalid free-format argument'
   r = reg(item)
   tmp = reg(fresh('I'))
   if writing then do
@@ -2067,7 +2070,7 @@ settimer: procedure expose tok current timerdepth timed
 librarystmt: procedure expose tok
   fn = tok
   entry = lookup()
-  if entry <> 'XV' then call fail 'Expected external procedure without result'
+  if entry <> 'XV' then call fail 'SIM928','Expected external procedure without result'
   if wordpos(fn,'TRACE NOTRACE TRACEON TRACEOFF SYMBDUMP TRACETXT') > 0 then do
     call dbcontrol fn
     return
@@ -2143,7 +2146,7 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
     declaredblock = 1
     if kind = 'OBJ' then do
       objkey = word(tok,1)
-      if wordpos(objkey,localnames) > 0 then call fail 'Duplicate declaration'
+      if wordpos(objkey,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
       localnames = objkey localnames
       imports = imports objkey
       names = objkey names
@@ -2179,9 +2182,9 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
         kind = 'ID'
         leave
       end
-      if ibmscope & wordpos(prefixname,classes) = 0 & (mainblock = 0 | wordpos(prefixname,'LINK HEAD PROCESS') = 0) & filetype(base) = 0 then call fail 'SIM505 Prefix declared at another block level'
+      if ibmscope & wordpos(prefixname,classes) = 0 & (mainblock = 0 | wordpos(prefixname,'LINK HEAD PROCESS') = 0) & filetype(base) = 0 then call fail 'SIM505','Prefix declared at another block level'
       call scan
-      if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
+      if wordpos(tok,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
       localnames = tok localnames
       classes = classes tok
       call classdecl base
@@ -2189,8 +2192,8 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
     end
     if tok = 'SWITCH' then do
       call scan
-      if kind <> 'ID' then call fail 'Expected switch identifier'
-      if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
+      if kind <> 'ID' then call fail 'SIM94C','Expected switch identifier'
+      if wordpos(tok,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
       localnames = tok localnames
       names = tok names
       call scan
@@ -2200,7 +2203,7 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
       /* Resolve entries after all declarations and labels are visible. */
       choices = choices || ':' || tokenstart || ':' || ln
       do while tok <> ';'
-        if kind = 'EOF' then call fail 'Unterminated switch declaration'
+        if kind = 'EOF' then call fail 'SIM31E','Unterminated switch declaration'
         call scan
       end
       switches = switches choices
@@ -2209,7 +2212,7 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
     end
     if tok = 'CLASS' then do
       call scan
-      if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
+      if wordpos(tok,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
       localnames = tok localnames
       classes = classes tok
       call classdecl ''
@@ -2230,7 +2233,7 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
       call need ')'
       if tok = 'PROCEDURE' then do
         call scan
-        if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
+        if wordpos(tok,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
         localnames = tok localnames
         pending = pending routine('R',0)
         names = '#result' || entryof(word(slots,1)) names
@@ -2244,7 +2247,7 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
         iterate
       end
       do forever
-        if kind <> 'ID' | wordpos(tok,localnames) > 0 then call fail 'Invalid reference declaration'
+        if kind <> 'ID' | wordpos(tok,localnames) > 0 then call fail 'SIM972','Invalid reference declaration'
         localnames = tok localnames
         names = tok names
         refvar = storage('R','')
@@ -2275,7 +2278,7 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
     end
     if tok = 'PROCEDURE' then do
       call scan
-      if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
+      if wordpos(tok,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
       localnames = tok localnames
       if topunit & exports = '' & words(localnames) = words(imports)+1 then objectname = tok
       pending = pending routine(typ,0)
@@ -2285,8 +2288,8 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
     isarray = (tok = 'ARRAY')
     if isarray then call scan
     do forever
-      if kind <> 'ID' then call fail 'Expected identifier'
-      if wordpos(tok,localnames) > 0 then call fail 'Duplicate declaration'
+      if kind <> 'ID' then call fail 'SIM92C','Expected identifier'
+      if wordpos(tok,localnames) > 0 then call fail 'SIM508','Duplicate declaration'
       localnames = tok localnames
       declared = tok
       if isarray then item = storage(typ,'A')
@@ -2344,7 +2347,7 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
         if typ = 'S' then call textframe item
       end
       if tok = '=' then do
-        if isarray then call fail 'Expected scalar constant'
+        if isarray then call fail 'SIM943','Expected scalar constant'
         call scan
         initial = expression(1)
         if realtype(typ) then initial = asreal(initial,typ)
@@ -2367,30 +2370,30 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
     deferred = word(slots,bindingindex)
     if left(deferred,1) <> '~' then iterate
     classname = substr(deferred,2)
-    if isclass(classname) = 0 then call fail 'Unknown reference class' classname
+    if isclass(classname) = 0 then call fail 'SIM50A','Unknown reference class' classname
     slots = subword(slots,1,bindingindex-1) metadata(classname) subword(slots,bindingindex+1)
   end
   do f = 1 to words(forwardrefs)
-    if isclass(word(forwardrefs,f)) = 0 then call fail 'Unknown reference class' word(forwardrefs,f)
+    if isclass(word(forwardrefs,f)) = 0 then call fail 'SIM50A','Unknown reference class' word(forwardrefs,f)
   end
   if topunit then do
-    if tok <> 'END' then call fail 'Expected module declarations only'
+    if tok <> 'END' then call fail 'SIM932','Expected module declarations only'
     if exports = '' then do u = 1 to words(localnames)
       exported = word(localnames,u)
       if wordpos(exported,imports) > 0 then iterate
       desc = metadata(exported)
       if left(desc,1) = 'K' then do
-        if left(exported,3) = 'ZYG' then call fail 'Reserved external class name' exported
+        if left(exported,3) = 'ZYG' then call fail 'SIM986','Reserved external class name' exported
         exports = exports 'C:' || exported
       end
       else if left(desc,1) = 'P' then do
-        if left(exported,3) = 'ZYQ' then call fail 'Reserved external procedure name' exported
+        if left(exported,3) = 'ZYQ' then call fail 'SIM987','Reserved external procedure name' exported
         if objectname <> '' then do
           do p = 2 to pos(':',desc)-1
-            if pos(substr(desc,p,1),'VIFQBCSifqbcsUJW') = 0 then call fail 'Unsupported external parameter type'
+            if pos(substr(desc,p,1),'VIFQBCSifqbcsUJW') = 0 then call fail 'SIM9A4','Unsupported external parameter type'
             if substr(desc,p,1) = 'U' then do
               profile = metadata('#proc' || (p-2) || entryof(desc))
-              if pos('R',left(profile,pos(':',profile)-1)) > 0 then call fail 'Unsupported external callback qualification'
+              if pos('R',left(profile,pos(':',profile)-1)) > 0 then call fail 'SIM9A3','Unsupported external callback qualification'
               objectoptions = objectoptions 'P=' || (p-2) || '=' || profile
             end
           end
@@ -2406,14 +2409,14 @@ block: procedure expose bridge bitarrays current timed timerdepth localroots nam
               if wordpos(word(names,jqual),localnames) > 0 then leave
               jqual = wordpos(qualifier,slots,jqual+1)
             end
-            if jqual = 0 then call fail 'Missing external result class'
+            if jqual = 0 then call fail 'SIM977','Missing external result class'
             resultname = word(names,jqual)
           end
           symbol = symbol || ':' || resultname
         end
         exports = exports symbol
       end
-      else call fail 'Expected external class or procedure' exported
+      else call fail 'SIM926','Expected external class or procedure' exported
     end
   end
   if declaredblock then timerdepth = timerdepth+1
@@ -2487,7 +2490,7 @@ expression: procedure = .string expose tok kind backend names
     else do
       x = expression(8)
       t = left(x,1)
-      if t <> 'I' & realtype(t) = 0 then call fail 'Expected number'
+      if t <> 'I' & realtype(t) = 0 then call fail 'SIM933','Expected number'
       lhs = x
       if sign = '-' then do
         lhs = fresh(t)
@@ -2574,9 +2577,9 @@ expression: procedure = .string expose tok kind backend names
     if left(lhs,1) = 'Z' then lhs = readfield(word(translate(substr(lhs,2),' ','#'),1),substr(lhs,pos('#',lhs)+1))
     if left(lhs,1) = 'M' then lhs = implicitcall(lhs)
     if left(lhs,1) = 'H' then lhs = readfield('r2',substr(lhs,2))
-    if left(lhs,1) = 'K' then call fail 'Expected value'
+    if left(lhs,1) = 'K' then call fail 'SIM94D','Expected value'
     if left(lhs,1) = 'P' then do
-      if substr(lhs,2,1) = 'V' then call fail 'Procedure has no result'
+      if substr(lhs,2,1) = 'V' then call fail 'SIM74E','Procedure has no result'
       lhs = invoke(lhs,'',0)
     end
     if left(lhs,1) = 'A' then do
@@ -2586,7 +2589,7 @@ expression: procedure = .string expose tok kind backend names
     end
   end
   else do
-    if wordpos(kind,'I F Q S C') = 0 then call fail 'Expected expression'
+    if wordpos(kind,'I F Q S C') = 0 then call fail 'SIM925','Expected expression'
     lhs = fresh(kind)
     if kind = 'Q' then call emit 'qload' reg(lhs) || ',' || tok
     else call emit 'load' reg(lhs) || ',' || tok
@@ -2641,7 +2644,7 @@ expression: procedure = .string expose tok kind backend names
       lhs = identity(lhs,rhs,op)
       iterate
     end
-    if t = 'R' then call fail 'Use == or =/= for object references'
+    if t = 'R' then call fail 'SIM9B1','Use == or =/= for object references'
     if n >= 18 then do
       call checktype lhs,'B'
       call checktype rhs,'B'
@@ -2671,7 +2674,7 @@ expression: procedure = .string expose tok kind backend names
         rhs = asreal(rhs,t)
       end
       if realtype(t) = 0 then call checktype rhs,t
-      if n > 9 & t <> 'I' & realtype(t) = 0 then call fail 'Expected numeric operands'
+      if n > 9 & t <> 'I' & realtype(t) = 0 then call fail 'SIM705','Expected numeric operands'
       if t = 'C' then do
         lhs = characterrank(lhs)
         rhs = characterrank(rhs)
@@ -2774,7 +2777,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
       lab = jumplabel(cmd)
       nlabel = wordpos('#label' || cmd,names)
       if nlabel > 0 then lab = word(translate(word(slots,nlabel),' ','~'),2)
-      if wordpos(lab,defined) > 0 then call fail 'Duplicate label'
+      if wordpos(lab,defined) > 0 then call fail 'SIM508','Duplicate label'
       defined = defined lab
       call emit lab || ':'
       call scan
@@ -2915,6 +2918,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
     msg = expression(1)
     call checktype msg,'S'
     call need ')'
+    call emit 'sayx "ZYQ104 "'
     call emit 'say' reg(msg)
     call emit 'exit 1'
   end
@@ -2935,7 +2939,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
       if left(implicit,1) = 'R' & tok = '.' then call objectstmt implicit
       return
     end
-    if left(target,1) = 'D' then call fail 'Cannot assign to constant'
+    if left(target,1) = 'D' then call fail 'SIM905','Cannot assign to constant'
     if left(target,1) = 'P' then do
       if target = current & (tok = ':=' | tok = ':-') & retval <> '' then target = retval
       else do
@@ -2945,7 +2949,7 @@ statementbody: procedure expose timed states safepoints withinmethod localroots 
       end
     end
     offset = ''
-    if left(target,1) = 'K' then call fail 'Expected variable'
+    if left(target,1) = 'K' then call fail 'SIM94E','Expected variable'
     if left(target,1) = 'Z' then do
       offset = word(translate(substr(target,2),' ','#'),1)
       target = substr(target,pos('#',target)+1)
@@ -3071,7 +3075,7 @@ fileoutput: procedure
     call emit 'call2' tmp || ',sendimage(),' || obj || ',' || tmp
     return
   end
-  if wordpos(fn,'OUTTEXT OUTCHAR OUTINT OUTFIX OUTREAL OUTFRAC') = 0 then call fail 'Unsupported file operation' fn
+  if wordpos(fn,'OUTTEXT OUTCHAR OUTINT OUTFIX OUTREAL OUTFRAC') = 0 then call fail 'SIM9A7','Unsupported file operation' fn
   call need '('
   buf = ''
   x = expression(1)
@@ -3154,7 +3158,7 @@ forloop: procedure expose tok looplimit ln
     call emit 'iadd' looplimit || ',g94,g95'
   end
   t = left(v,1)
-  if wordpos(t,'I F Q B C S R') = 0 then call fail 'Expected scalar loop variable'
+  if wordpos(t,'I F Q B C S R') = 0 then call fail 'SIM944','Expected scalar loop variable'
   if t = 'R' then call need ':-'
   else if t = 'S' & tok = ':-' then call scan
   else call need ':='
@@ -3176,7 +3180,7 @@ forloop: procedure expose tok looplimit ln
     if t = 'R' then call qualify start,refclass(v)
     call emit 'copy' reg(v) || ',' || reg(start)
     if tok = 'STEP' then do
-      if t <> 'I' & realtype(t) = 0 then call fail 'Expected numeric loop variable'
+      if t <> 'I' & realtype(t) = 0 then call fail 'SIM938','Expected numeric loop variable'
       zero = '0'
       if realtype(t) then zero = '0.0'
       call scan
@@ -3366,14 +3370,14 @@ procprofile: procedure = .string expose names slots tok
     wide = tok = 'LONG'
     if wide | tok = 'SHORT' then call scan
     k = wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER')
-    if k = 0 then call fail 'Expected procedure result type'
+    if k = 0 then call fail 'SIM941','Expected procedure result type'
     typ = substr('IFBSC',k,1)
     if wide then typ = longtype()
     call scan
   end
-  if declared <> 'V' & declared <> typ then call fail 'Procedure result mismatch'
+  if declared <> 'V' & declared <> typ then call fail 'SIM983','Procedure result mismatch'
   call need 'PROCEDURE'
-  if tok <> parameter then call fail 'Procedure parameter name mismatch'
+  if tok <> parameter then call fail 'SIM981','Procedure parameter name mismatch'
   proto = routine(typ,2)
   profile = word(slots,1)
   names = subword(names,2)
@@ -3399,21 +3403,21 @@ bindproc: procedure = .string expose bindings names
   entry = entryof(actual)
   key = word(translate(entry,' ','@'),1)
   if left(entry,2) = 'cb' then key = substr(entry,pos('~',entry)+1)
-  if substr(profile,2,1) <> substr(actual,2,1) then call fail 'Procedure result mismatch'
+  if substr(profile,2,1) <> substr(actual,2,1) then call fail 'SIM983','Procedure result mismatch'
   if left(entryof(profile),1) <> '*' then do
-    if left(profile,pos(':',profile)) <> left(actual,pos(':',actual)) then call fail 'Procedure signature mismatch'
+    if left(profile,pos(':',profile)) <> left(actual,pos(':',actual)) then call fail 'SIM984','Procedure signature mismatch'
     prototype = entryof(profile)
-    if namemodes(prototype) <> namemodes(key) then call fail 'Procedure mode mismatch'
+    if namemodes(prototype) <> namemodes(key) then call fail 'SIM980','Procedure mode mismatch'
     do p = 2 to pos(':',profile)-1
       if upper(substr(profile,p,1)) = 'R' then do
         part = '#' || (p-2)
         if p = 2 then part = '#result'
-        if metadata(part || prototype) <> metadata(part || key) then call fail 'Procedure qualification mismatch'
+        if metadata(part || prototype) <> metadata(part || key) then call fail 'SIM982','Procedure qualification mismatch'
       end
     end
   end
   else if substr(profile,2,1) = 'R' then do
-    if metadata('#result' || entryof(profile)) <> metadata('#result' || key) then call fail 'Procedure qualification mismatch'
+    if metadata('#result' || entryof(profile)) <> metadata('#result' || key) then call fail 'SIM982','Procedure qualification mismatch'
   end
   if left(entry,2) = 'cb' then return 'I' || substr(entry,4,pos('~',entry)-4)
   desc = fresh('I')
@@ -3485,7 +3489,7 @@ callbackruntime: procedure expose callbacks bindings
       body = body || '0a'x || skip || ':' || '0a'x
     end
     say word(route,1) ' .locals=' || high
-    say body || ' say "Procedure signature mismatch"'
+    say body || ' say "ZYQ804 Procedure signature mismatch"'
     call dbexit 1
   end
   return
@@ -3514,7 +3518,7 @@ blocklabels: procedure expose transfers names slots tok idx kind tokenstart ln d
     if tok = 'END' & depth = 0 then leave
     if tok = 'BEGIN' then depth = depth+1
     if tok = ':' & depth = 0 & previous <> '' then do
-      if wordpos(previous,seen) > 0 then call fail 'Duplicate label' previous
+      if wordpos(previous,seen) > 0 then call fail 'SIM508','Duplicate label' previous
       seen = seen previous
       lab = fresh('L')
       destinations = destinations lab
@@ -3548,7 +3552,7 @@ labelbinding: procedure = .string expose names slots
     if left(word(slots,n),1) = 'J' then return word(slots,n)
   end
   n = wordpos('#label' || key,names)
-  if n = 0 then call fail 'Undefined label' key
+  if n = 0 then call fail 'SIM525','Undefined label' key
   return word(slots,n)
 
 /* A switch entry is evaluated in its declaration environment on each
@@ -3570,7 +3574,7 @@ initswitch: procedure expose tok tokenstart idx ln
     if tok <> ',' then leave
     call scan
   end
-  if tok <> ';' then call fail 'Expected end of switch declaration'
+  if tok <> ';' then call fail 'SIM923','Expected end of switch declaration'
   call emit 'setattrs' sw || ',' || words(entries)
   do j = 1 to words(entries)
     call emit 'attrlink' temp || ',' || sw || ',' || j
@@ -3637,7 +3641,7 @@ bindjump: procedure = .string expose ibmlabels tok kind names slots
     call emit done || ':'
     return result
   end
-  if kind <> 'ID' then call fail 'Expected label or switch'
+  if kind <> 'ID' then call fail 'SIM92E','Expected label or switch'
   key = tok
   n = wordpos(key,names)
   call scan
@@ -3652,7 +3656,7 @@ bindjump: procedure = .string expose ibmlabels tok kind names slots
       return selected
     end
   end
-  if t = 'W' then call fail 'Expected switch'
+  if t = 'W' then call fail 'SIM94B','Expected switch'
   return labelbinding(key)
 
 gototarget: procedure expose destinations
@@ -3675,7 +3679,7 @@ gototarget: procedure expose destinations
     call emit 'ilte g77,g103,g77'
     call emit 'brt' active || ',g77'
     call emit dead || ':'
-    call emit 'say "Inactive label activation"'
+    call emit 'say "ZYQ007 Inactive label activation"'
     call emit 'exit 1'
     call emit active || ':'
   end
@@ -3705,7 +3709,7 @@ jumpdispatch: procedure expose jumpowner destinations current
   call emit 'exit 1'
   call emit jumplabel('_unwind') || ':'
   if current = '' then do
-    call emit 'say "Inactive label activation"'
+    call emit 'say "ZYQ007 Inactive label activation"'
     call emit 'exit 1'
   end
   else do
@@ -3717,14 +3721,14 @@ jumpdispatch: procedure expose jumpowner destinations current
 /* Signatures are P, result type, argument types, colon, RXAS entry. */
 routine: procedure = .string expose canescape names slots tok kind idx ln templates
   arg typ = .string, methodinfo = .int
-  if kind <> 'ID' then call fail 'Expected procedure name'
+  if kind <> 'ID' then call fail 'SIM321','Expected procedure name'
   pname = tok
   call scan
   params = ''
   if tok = '(' then do
     call scan
     do forever
-      if kind <> 'ID' | wordpos(tok,params) > 0 then call fail 'Invalid parameter'
+      if kind <> 'ID' | wordpos(tok,params) > 0 then call fail 'SIM96E','Invalid parameter'
       params = params tok
       call scan
       if tok <> ',' then leave
@@ -3746,7 +3750,7 @@ routine: procedure = .string expose canescape names slots tok kind idx ln templa
       mode = tok
       call scan
       do forever
-        if wordpos(tok,params) = 0 then call fail 'Unknown parameter'
+        if wordpos(tok,params) = 0 then call fail 'SIM302','Unknown parameter'
         if mode = 'NAME' then byname = byname tok
         else byvalue = byvalue tok
         call scan
@@ -3784,12 +3788,12 @@ routine: procedure = .string expose canescape names slots tok kind idx ln templa
         call scan
       end
       else do
-        if k = 0 then call fail 'Expected parameter type'
+        if k = 0 then call fail 'SIM93E','Expected parameter type'
         call scan
       end
       paramtype = substr('IFBSCRVJW',k,1)
       if wide then do
-        if k <> 2 then call fail 'Expected REAL'
+        if k <> 2 then call fail 'SIM91A','Expected REAL'
         paramtype = longtype()
       end
       resulttype = paramtype
@@ -3803,15 +3807,15 @@ routine: procedure = .string expose canescape names slots tok kind idx ln templa
       end
       do forever
         i = wordpos(tok,params)
-        if i = 0 | wordpos(tok,specified) > 0 then call fail 'Invalid parameter specification'
-        if wordpos(tok,byname) > 0 & wordpos(tok,byvalue) > 0 then call fail 'Conflicting parameter modes'
+        if i = 0 | wordpos(tok,specified) > 0 then call fail 'SIM96F','Invalid parameter specification'
+        if wordpos(tok,byname) > 0 & wordpos(tok,byvalue) > 0 then call fail 'SIM90D','Conflicting parameter modes'
         if pos(paramtype,'UJW') > 0 then do
-          if wordpos(tok,byvalue) > 0 then call fail 'Invalid VALUE parameter'
+          if wordpos(tok,byvalue) > 0 then call fail 'SIM960','Invalid VALUE parameter'
           if paramtype = 'J' & wordpos(tok,byname) > 0 then modes = left(modes,i-1) || 'N' || substr(modes,i+1)
         end
         else if paramtype = upper(paramtype) & wordpos(tok,byname) > 0 then modes = left(modes,i-1) || 'N' || substr(modes,i+1)
         if (paramtype = lower(paramtype) | paramtype = 'S') & wordpos(tok,byvalue) > 0 then do
-          if pos(paramtype,'rs') > 0 then call fail 'Invalid VALUE array type'
+          if pos(paramtype,'rs') > 0 then call fail 'SIM95F','Invalid VALUE array type'
           modes = left(modes,i-1) || 'D' || substr(modes,i+1)
         end
         if qualifier <> '' then do
@@ -3843,19 +3847,19 @@ routine: procedure = .string expose canescape names slots tok kind idx ln templa
   slots = 'P' || typ || signature || ':' || entry slots
   if pos('N',modes) > 0 | pos('D',modes) > 0 then templates = templates entry || ':' || modes
   if methodinfo = 2 then return entry
-  if kind <> 'ID' then call fail 'Expected procedure body'
+  if kind <> 'ID' then call fail 'SIM93F','Expected procedure body'
   record = pname || ':' || idx || ':' || ln || ':' || tok || ':' || translate(strip(params),':',' ')
   /* Record bodies now, resolve identifiers with the complete block
      environment after all declarations have been read. */
   depth = 0
   do while depth > 0 | tok <> ';'
-    if kind = 'EOF' then call fail 'Unterminated procedure'
+    if kind = 'EOF' then call fail 'SIM319','Unterminated procedure'
     /* Only a procedure-local class can retain a returning activation.
        Discover these while indexing bodies, before compiling siblings. */
     if kind = 'ID' & tok = 'CLASS' then canescape = 1
     if tok = 'BEGIN' then depth = depth+1
     if tok = 'END' then do
-      if depth = 0 then call fail 'Expected semicolon after procedure'
+      if depth = 0 then call fail 'SIM305','Expected semicolon after procedure'
       depth = depth-1
     end
     call scan
@@ -3880,7 +3884,7 @@ compilepending: procedure expose current names slots idx ln tok kind count templ
   if classes <> '' then call classbodies classes
   do k = 1 to words(pending)
     call compilebody word(pending,k),0
-    if tok <> ';' then call fail 'Expected semicolon after procedure'
+    if tok <> ';' then call fail 'SIM305','Expected semicolon after procedure'
   end
   idx = savedidx
   ln = savedln
@@ -4275,8 +4279,8 @@ classstorage: procedure = .string expose globals
 
 classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymbols
   arg base = .string
-  if foreignclass(base) then call fail 'Cannot prefix with a cREXX class'
-  if kind <> 'ID' then call fail 'Expected class name'
+  if foreignclass(base) then call fail 'SIM909','Cannot prefix with a cREXX class'
+  if kind <> 'ID' then call fail 'SIM321','Expected class name'
   cname = tok
   call scan
   counter = reg(classstorage('I'))
@@ -4292,7 +4296,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
   if tok = '(' then do
     call scan
     do forever
-      if kind <> 'ID' | wordpos(tok,params) > 0 then call fail 'Invalid class parameter'
+      if kind <> 'ID' | wordpos(tok,params) > 0 then call fail 'SIM963','Invalid class parameter'
       params = params tok
       call scan
       if tok <> ',' then leave
@@ -4306,7 +4310,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
   if tok = 'VALUE' then do
     call scan
     do forever
-      if wordpos(tok,params) = 0 | wordpos(tok,privateparams) > 0 then call fail 'Invalid class VALUE parameter'
+      if wordpos(tok,params) = 0 | wordpos(tok,privateparams) > 0 then call fail 'SIM962','Invalid class VALUE parameter'
       privateparams = privateparams tok
       call scan
       if tok <> ',' then leave
@@ -4336,7 +4340,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
           call scan
         end
         call need 'PROCEDURE'
-        if kind <> 'ID' then call fail 'Expected virtual procedure name'
+        if kind <> 'ID' then call fail 'SIM94F','Expected virtual procedure name'
         virtualname = tok
         names = '!' || counter || '.' || tok names
         slots = 'V' || virtualtype slots
@@ -4346,12 +4350,12 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
       end
     end
     if tok = ';' & inside = 0 then do
-      if words(fields) <> words(params) then call fail 'Missing parameter type'
+      if words(fields) <> words(params) then call fail 'SIM978','Missing parameter type'
       inside = 2
       leave
     end
     if tok = 'BEGIN' then do
-      if words(fields) <> words(params) then call fail 'Missing parameter type'
+      if words(fields) <> words(params) then call fail 'SIM978','Missing parameter type'
       inside = 1
       call scan
     end
@@ -4363,7 +4367,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
       parentcls = lookup()
       if tok = 'CLASS' then do
         call scan
-        if wordpos(tok,children) > 0 then call fail 'Duplicate nested class'
+        if wordpos(tok,children) > 0 then call fail 'SIM508','Duplicate nested class'
         children = children tok
         call classdecl parentcls
         iterate
@@ -4375,7 +4379,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
     end
     if tok = 'CLASS' & inside = 1 then do
       call scan
-      if wordpos(tok,children) > 0 then call fail 'Duplicate nested class'
+      if wordpos(tok,children) > 0 then call fail 'SIM508','Duplicate nested class'
       children = children tok
       call classdecl ''
       iterate
@@ -4383,7 +4387,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
     widefield = tok = 'LONG'
     if widefield then call scan
     k = wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER')
-    if widefield & k <> 2 then call fail 'Expected REAL'
+    if widefield & k <> 2 then call fail 'SIM91A','Expected REAL'
     reftype = ''
     if tok = 'REF' then do
       call scan
@@ -4412,7 +4416,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
         marker = wordpos('!' || ownerkey || '.' || methodname,names)
         if marker > 0 then do
           declared = substr(word(slots,marker),2)
-          if declared <> '' & declared <> fieldtype then call fail 'Virtual result type mismatch'
+          if declared <> '' & declared <> fieldtype then call fail 'SIM50D','Virtual result type mismatch'
           leave
         end
         parent = wordpos('@' || ownerkey,names)
@@ -4433,25 +4437,25 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
     if tok = 'ARRAY' & inside = 1 then do
       call scan
       fieldname = tok
-      if kind <> 'ID' | wordpos(tok,fields) > 0 then call fail 'Invalid array field'
+      if kind <> 'ID' | wordpos(tok,fields) > 0 then call fail 'SIM961','Invalid array field'
       fields = fields fieldname
       arrayfield = 'A' || classstorage(fieldtype)
       if reftype <> '' then arrayfield = arrayfield || '~' || reftype
       vectors = vectors arrayfield
       call scan
-      if tok <> '(' then call fail 'Expected array bounds'
+      if tok <> '(' then call fail 'SIM91D','Expected array bounds'
       arrays = arrays || '/' || arrayfield || '/' || idx || '/' || ln
       do while tok <> ';'
-        if kind = 'EOF' then call fail 'Missing array declaration terminator'
+        if kind = 'EOF' then call fail 'SIM305','Missing array declaration terminator'
         call scan
       end
       call scan
       iterate
     end
     do forever
-      if kind <> 'ID' | wordpos(tok,fields) > 0 then call fail 'Invalid field'
+      if kind <> 'ID' | wordpos(tok,fields) > 0 then call fail 'SIM96A','Invalid field'
       if inside = 0 then do
-        if wordpos(tok,params) = 0 then call fail 'Unknown class parameter'
+        if wordpos(tok,params) = 0 then call fail 'SIM302','Unknown class parameter'
       end
       fields = fields tok
       vector = classstorage(fieldtype)
@@ -4470,8 +4474,8 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
   /* CBL 2.2 also permits a single statement as the class body.
      Index it now and resolve it with the other operating rules. */
   if inside = 0 then do
-    if kind <> 'ID' | tok = 'END' then call fail 'Expected class body'
-    if words(fields) <> words(params) then call fail 'Missing parameter type'
+    if kind <> 'ID' | tok = 'END' then call fail 'SIM921','Expected class body'
+    if words(fields) <> words(params) then call fail 'SIM978','Missing parameter type'
     names = '#single' || counter names
     slots = '-' slots
   end
@@ -4545,8 +4549,8 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
       terminator = "END"
       if inside = 0 then terminator = ";"
       do while tok <> terminator | depth > 0
-        if kind = "EOF" then call fail "Unterminated class"
-        if tok = "END" & depth = 0 then call fail "Expected semicolon after class body"
+        if kind = "EOF" then call fail 'SIM319',"Unterminated class"
+        if tok = "END" & depth = 0 then call fail 'SIM305',"Expected semicolon after class body"
         if tok = 'BEGIN' then depth = depth+1
         if tok = 'END' then depth = depth-1
         call scan
@@ -4556,7 +4560,7 @@ classdecl: procedure expose names slots tok kind current idx ln dbclasses dbsymb
   if inside = 1 then do
     call need 'END'
     do while tok <> ';'
-      if kind = 'EOF' then call fail 'Expected semicolon'
+      if kind = 'EOF' then call fail 'SIM305','Expected semicolon'
       call scan
     end
   end
@@ -4796,7 +4800,7 @@ identity: procedure = .string
     if op = 'ne' then call emit 'ieq' reg(same) || ',' || reg(same) || ',0'
     return same
   end
-  if left(x,1) <> 'R' | left(y,1) <> 'R' then call fail 'Expected object references for == or =/='
+  if left(x,1) <> 'R' | left(y,1) <> 'R' then call fail 'SIM93A','Expected object references for == or =/='
   xr = reg(left(x,pos(':',x)-1))
   yr = reg(left(y,pos(':',y)-1))
   result = fresh('B')
@@ -4834,7 +4838,7 @@ conditional: procedure = .string
         if subtype(othercls,cls) then leave
         cls = parentclass(cls)
       end
-      if cls = '' then call fail 'Incompatible reference alternatives'
+      if cls = '' then call fail 'SIM959','Incompatible reference alternatives'
     end
     result = result || ':' || cls
   end
@@ -4898,14 +4902,14 @@ extremum: procedure = .string expose tok names slots
   call need '('
   a = expression(1)
   t = left(a,1)
-  if t <> 'I' & realtype(t) = 0 then call fail 'Expected numbers'
+  if t <> 'I' & realtype(t) = 0 then call fail 'SIM934','Expected numbers'
   result = fresh(t)
   flag = reg(fresh('B'))
   call emit 'copy' reg(result) || ',' || reg(a)
   arity = 1
   do while tok = ','
     arity = arity+1
-    if arity > 18 then call fail 'At most 18 arguments to MIN or MAX'
+    if arity > 18 then call fail 'SIM903','At most 18 arguments to MIN or MAX'
     call scan
     b = expression(1)
     if realtype(left(b,1)) | realtype(t) then do
@@ -5123,7 +5127,7 @@ textquery: procedure = .string expose tok inputused
   /* A statement editing SUB has already consumed the dot. */
   if tok = '.' then call scan
   fn = tok
-  if wordpos(fn,'LENGTH SUB MAIN GETCHAR MORE POS START STRIP GETINT GETREAL GETFRAC') = 0 then call fail 'Unknown text attribute'
+  if wordpos(fn,'LENGTH SUB MAIN GETCHAR MORE POS START STRIP GETINT GETREAL GETFRAC') = 0 then call fail 'SIM533','Unknown text attribute'
   call scan
   n = fresh('I')
   call emit 'strlen' reg(n) || ',' || r
@@ -5252,7 +5256,7 @@ textedit: procedure expose tok
     call emit 'call1 r1,txwrite(),' || r
     return
   end
-  if fn <> 'SETPOS' & fn <> 'PUTCHAR' then call fail 'Unsupported text operation'
+  if fn <> 'SETPOS' & fn <> 'PUTCHAR' then call fail 'SIM9A9','Unsupported text operation'
   call scan
   call need '('
   v = expression(1)
@@ -5349,7 +5353,7 @@ entier: procedure = .string
   x = expression(1)
   call need ')'
   if left(x,1) = 'I' then return x
-  if realtype(left(x,1)) = 0 then call fail 'Expected number'
+  if realtype(left(x,1)) = 0 then call fail 'SIM933','Expected number'
   result = fresh('I')
   r = reg(result)
   check = reg(fresh('F'))
@@ -5598,7 +5602,7 @@ inputruntime: procedure expose syscards cardimage
   say numericline('stof r1',0)
   say ' ret r1'
   say 'badreal:'
-  say ' say "Invalid real input"'
+  say ' say "ZYQ801 Invalid real input"'
   call dbexit 1
   say 'infrac() .locals=11'
   say ' load r10,1'
@@ -5665,7 +5669,7 @@ inputruntime: procedure expose syscards cardimage
   say 'intreturn:'
   say ' ret r1'
   say 'invalidint:'
-  say ' say "Expected integer input"'
+  say ' say "ZYQ800 Expected integer input"'
   call dbexit 1
   return
 
@@ -5760,7 +5764,7 @@ resolved: procedure = .string expose names slots
     if n > 0 then return word(slots,n)
     node = parentclass(node)
   end
-  call fail 'Unknown member'
+  call fail 'SIM532','Unknown member'
   return ''
 
 dispatch: procedure expose names slots resumable states context
@@ -5808,8 +5812,8 @@ virtualcall: procedure expose names slots
     if subtype(candidate,cls) = 0 then iterate
     override = resolved(candidate,name)
     if override = spec then iterate
-    if left(override,pos(':',override)) <> left(spec,pos(':',spec)) then call fail 'Incompatible virtual override'
-    if namemodes(entryof(override)) <> namemodes(entryof(spec)) then call fail 'Incompatible virtual parameter modes'
+    if left(override,pos(':',override)) <> left(spec,pos(':',spec)) then call fail 'SIM95A','Incompatible virtual override'
+    if namemodes(entryof(override)) <> namemodes(entryof(spec)) then call fail 'SIM95B','Incompatible virtual parameter modes'
     skip = fresh('L')
     call emit 'ieq' flag || ',' || tag || ',' || substr(classkey(candidate),2)
     call emit 'brf' skip || ',' || flag
@@ -6110,7 +6114,7 @@ outputtail: procedure
 metadata: procedure = .string expose names slots
   arg key = .string
   n = wordpos(key,names)
-  if n = 0 then call fail 'Unresolved declaration' key
+  if n = 0 then call fail 'SIM525','Unresolved declaration' key
   return word(slots,n)
 
 entryof: procedure = .string
@@ -6177,7 +6181,7 @@ qualify: procedure expose names slots
   call checktype x,'R'
   actual = refclass(x)
   if actual = 'NONE' | subtype(actual,cls) then return
-  if subtype(cls,actual) = 0 then call fail 'Incompatible classes'
+  if subtype(cls,actual) = 0 then call fail 'SIM956','Incompatible classes'
   ok = fresh('L')
   tag = reg(fresh('I'))
   flag = reg(fresh('B'))
@@ -6191,7 +6195,7 @@ qualify: procedure expose names slots
     call emit 'ieq' flag || ',' || tag || ',' || substr(classkey(candidate),2)
     call emit 'brt' ok || ',' || flag
   end
-  call emit 'say "Invalid object qualification"'
+  call emit 'say "ZYQ010 Invalid object qualification"'
   call emit 'exit 1'
   call emit ok || ':'
   return
@@ -6212,8 +6216,8 @@ thisobject: procedure = .string expose context names slots
   call checktype cls,'K'
   binding = wordpos('#this' || classkey(cls),names)
   if binding > 0 then return word(slots,binding)
-  if context = '' then call fail 'THIS outside class'
-  if subtype(context,cls) = 0 then call fail 'Invalid THIS qualifier'
+  if context = '' then call fail 'SIM52D','THIS outside class'
+  if subtype(context,cls) = 0 then call fail 'SIM52D','Invalid THIS qualifier'
   return 'R2:' || cls
 
 refpath: procedure = .string expose tok
@@ -6238,7 +6242,7 @@ refpath: procedure = .string expose tok
 
 checkremote: procedure expose ibmscope names
   arg cls = .string
-  if ibmscope & wordpos('#children' || classkey(cls),names) > 0 then call fail 'SIM531 Remote access to class with local classes'
+  if ibmscope & wordpos('#children' || classkey(cls),names) > 0 then call fail 'SIM531','Remote access to class with local classes'
   return
 
 refattribute: procedure = .string expose system
@@ -6255,7 +6259,7 @@ refattribute: procedure = .string expose system
   if system = 'SIMULATION' & wordpos(attr,'IDLE TERMINATED EVTIME NEXTEV') > 0 then return processquery(obj,attr)
   field = resolved(cls,attr)
   if left(field,1) = 'P' then do
-    if substr(field,2,1) = 'V' then call fail 'Procedure has no result'
+    if substr(field,2,1) = 'V' then call fail 'SIM74E','Procedure has no result'
     return invoke(field,r || '!' || cls || '!' || attr,0)
   end
   if left(field,1) = 'A' then do
@@ -6354,7 +6358,7 @@ setquery: procedure = .string
   arg obj = .string, attr = .string
   cls = refclass(obj)
   if wordpos(attr,'FIRST LAST EMPTY CARDINAL') > 0 then call qualify obj,'Kg23:0'
-  else if subtype(cls,'Kg21:0') = 0 then call fail 'Expected linkage'
+  else if subtype(cls,'Kg21:0') = 0 then call fail 'SIM930','Expected linkage'
   if attr = 'CARDINAL' then do
     total = fresh('I')
     call emit 'call1' reg(total) || ',cardinal(),' || reg(obj)
@@ -6397,7 +6401,7 @@ setoperation: procedure
   anchor = expression(1)
   call checktype anchor,'R'
   if attr = 'INTO' then call qualify anchor,'Kg23:0'
-  else if refclass(anchor) <> 'NONE' & subtype(refclass(anchor),'Kg21:0') = 0 then call fail 'Expected linkage'
+  else if refclass(anchor) <> 'NONE' & subtype(refclass(anchor),'Kg21:0') = 0 then call fail 'SIM930','Expected linkage'
   call need ')'
   direction = reg(fresh('I'))
   if attr = 'FOLLOW' then call emit 'load' direction || ',1'
@@ -6594,7 +6598,7 @@ suspend: procedure expose states context withinmethod methodstates
     call emit label || ':'
     return
   end
-  if context = '' then call fail 'Suspension requires a class body'
+  if context = '' then call fail 'SIM98A','Suspension requires a class body'
   point = fresh('L')
   states = states point
   call emit 'attrseti g10,r' || (classframe(context)+1) || ',' || words(states)
@@ -6630,7 +6634,7 @@ driveruntime: procedure expose bodies transfers
     say ' br dispatchnext'
     say 'skipobject' || tag || ':'
   end
-  say ' say "Object has no operating rule"'
+  say ' say "ZYQ802 Object has no operating rule"'
   call dbexit 1
   if transfers then do
     say 'abortobject:'
@@ -6696,7 +6700,7 @@ simstatement: procedure expose ln names ibmscope tok context driveused methodsta
     valid = fresh('L')
     resumed = fresh('L')
     call emit 'brt' valid || ',' || reg(val)
-    call emit 'say "Object NONE"'
+    call emit 'say "ZYQ077 Object NONE"'
     call emit 'exit 1'
     call emit valid || ':'
     if cmd = 'RESUME' then do
@@ -6707,7 +6711,7 @@ simstatement: procedure expose ln names ibmscope tok context driveused methodsta
     call emit 'attrgeti' sink || ',' || reg(val) || ',g10'
     call emit 'igt' sink || ',' || sink || ',0'
     call emit 'brt' detached || ',' || sink
-    call emit 'say "Object is not detached"'
+    call emit 'say "ZYQ803 Object is not detached"'
     call emit 'exit 1'
     call emit detached || ':'
     if withinmethod & cmd = 'RESUME' then do
@@ -6728,7 +6732,7 @@ simstatement: procedure expose ln names ibmscope tok context driveused methodsta
       call emit 'brf' resumed || ',g73'
       call emit 'ine g77,g101,g102'
       call emit 'brt' resumed || ',g77'
-      call emit 'say "Inactive label activation"'
+      call emit 'say "ZYQ007 Inactive label activation"'
       call emit 'exit 1'
     end
     call emit resumed || ':'
@@ -6748,7 +6752,7 @@ simstatement: procedure expose ln names ibmscope tok context driveused methodsta
   end
   if cmd = 'WAIT' then do
     call qualify val,'Kg23:0'
-    if withinmethod = 0 & subtype(context,'Kg24:0') = 0 then call fail 'WAIT requires a process'
+    if withinmethod = 0 & subtype(context,'Kg24:0') = 0 then call fail 'SIM9B4','WAIT requires a process'
     direction = reg(fresh('I'))
     call emit 'load' direction || ',0'
     call emit 'call3' sink || ',insertitem(),g18,' || reg(val) || ',' || direction
@@ -6774,7 +6778,7 @@ simstatement: procedure expose ln names ibmscope tok context driveused methodsta
   end
   else if context = '' then call queuecall 'call1' sink || ',advance(),' || due
   else do
-    if subtype(context,'Kg24:0') = 0 then call fail 'HOLD requires a process'
+    if subtype(context,'Kg24:0') = 0 then call fail 'SIM953','HOLD requires a process'
     mode = reg(fresh('I'))
     call emit 'load' mode || ',0'
     call emit 'call3' sink || ',schedule(),r' || (classframe(context)+1) || ',' || due || ',' || mode
@@ -7187,7 +7191,7 @@ statistic: procedure = .string expose tok normalused libraryused
 
 realvector: procedure = .string
   spec = substr(arrayactual(),2)
-  if realtype(left(spec,1)) = 0 then call fail 'Expected real array'
+  if realtype(left(spec,1)) = 0 then call fail 'SIM942','Expected real array'
   return reg(spec)
 
 /* The first data cell is 4. Return the last cell, rejecting other ranks. */
@@ -7536,19 +7540,19 @@ virtualspec: procedure expose tok names slots funcs debug
   end
   else if tok <> 'PROCEDURE' then do
     k = wordpos(tok,'INTEGER REAL BOOLEAN TEXT CHARACTER')
-    if k = 0 then call fail 'Expected virtual result type'
+    if k = 0 then call fail 'SIM950','Expected virtual result type'
     typ = substr('IFBSC',k,1)
     call scan
   end
   call need 'PROCEDURE'
-  if tok <> name then call fail 'Virtual procedure name mismatch'
+  if tok <> name then call fail 'SIM9B2','Virtual procedure name mismatch'
   entry = routine(typ,2)
   names = counter || '.' || name subword(names,2)
   if typ = 'R' then do
     names = '#result' || entry names
     slots = target slots
   end
-  funcs = funcs || entry || ' .locals=2' || '0a'x || ' say "Unmatched virtual procedure"' || '0a'x
+  funcs = funcs || entry || ' .locals=2' || '0a'x || ' say "ZYQ805 Unmatched virtual procedure"' || '0a'x
   if debug then funcs = funcs || ' call db_failure()' || '0a'x
   funcs = funcs || ' exit 1' || '0a'x
   return
@@ -7609,7 +7613,7 @@ compilemethods: procedure expose names slots idx ln tok kind context
     names = pname '#method' || entryof(methodslot) names
     slots = methodslot receiverreg slots
     call compilebody record,1
-    if tok <> ';' then call fail 'Expected semicolon after method'
+    if tok <> ';' then call fail 'SIM305','Expected semicolon after method'
     names = subword(names,3)
     slots = subword(slots,3)
   end
@@ -7667,7 +7671,7 @@ inspectstmt: procedure expose localroots tok names slots inputused cardimage tex
   receiver = reg(connected)
   call emit 'copy' receiver || ',' || reg(obj)
   done = fresh('L')
-  if tok <> 'DO' & tok <> 'WHEN' then call fail 'Expected DO or WHEN'
+  if tok <> 'DO' & tok <> 'WHEN' then call fail 'SIM918','Expected DO or WHEN'
   do forever
     nextcase = fresh('L')
     cls = refclass(obj)
@@ -7707,7 +7711,7 @@ inspectstmt: procedure expose localroots tok names slots inputused cardimage tex
 /* Section 2.2: insert the next class body at INNER, or just before
    the final END when the prefix has no explicit INNER. */
 innerstmt: procedure expose context current
-  if context = '' | left(current,9) <> 'PV:object' then call fail 'INNER outside class body'
+  if context = '' | left(current,9) <> 'PV:object' then call fail 'SIM315','INNER outside class body'
   call scan
   call nextrule 0
   return
@@ -7738,7 +7742,7 @@ nextrule: procedure expose context innerchain idx ln tok kind names slots finish
     call need ':'
     hi = expression(1)
     call need ')'
-    if tok <> ';' then call fail 'Expected one-dimensional array attribute'
+    if tok <> ';' then call fail 'SIM93C','Expected one-dimensional array attribute'
     call checktype lo,'I'
     call checktype hi,'I'
     arr = reg(substr(fieldarray(receiverreg,field),2))
@@ -7766,7 +7770,7 @@ nextrule: procedure expose context innerchain idx ln tok kind names slots finish
   else slots = '1' slots
   if singlebody then do
     call statement
-    if tok <> ';' then call fail 'Expected semicolon after class body'
+    if tok <> ';' then call fail 'SIM305','Expected semicolon after class body'
   end
   else if tok <> ';' then do while tok <> 'END'
     if tok <> ';' then call statement
@@ -8340,14 +8344,14 @@ filevalue: procedure = .string expose inputused
     call lookahead obj,ft,h
     return 'I' || substr(x,2)
   end
-  if ft = 3 | ft = 4 then call fail 'Unsupported byte file attribute' attr
+  if ft = 3 | ft = 4 then call fail 'SIM99C','Unsupported byte file attribute' attr
   if wordpos(attr,'IMAGE POS LENGTH MORE') > 0 then return imagequery(obj,attr)
-  if ft <> 1 & ft <> 6 then call fail 'Unsupported file attribute' attr
+  if ft <> 1 & ft <> 6 then call fail 'SIM9A6','Unsupported file attribute' attr
   if attr = 'INCHAR' then do
     call emit 'call1' r || ',filechar(),' || obj
     return 'C' || substr(x,2)
   end
-  if wordpos(attr,'LASTITEM ININT INREAL INFRAC') = 0 then call fail 'Unsupported file attribute' attr
+  if wordpos(attr,'LASTITEM ININT INREAL INFRAC') = 0 then call fail 'SIM9A6','Unsupported file attribute' attr
   call emit 'call1' r || ',filelast(),' || obj
   if attr = 'LASTITEM' then return x
   if ft = 1 then do
@@ -8589,7 +8593,7 @@ filestatement: procedure expose tok
     call emit 'ichkrng' tmp || ',0,0'
     return
   end
-  call fail 'Unsupported file operation' attr
+  call fail 'SIM9A7','Unsupported file operation' attr
   return
 
 mathfn: procedure = .boolean expose names
@@ -8604,7 +8608,7 @@ mathvalue: procedure = .string expose tok normalused libraryused
   x = expression(1)
   call need ')'
   typ = left(x,1)
-  if typ <> 'I' & realtype(typ) = 0 then call fail 'Expected numeric argument'
+  if typ <> 'I' & realtype(typ) = 0 then call fail 'SIM935','Expected numeric argument'
   flag = reg(fresh('B'))
   if fn = 'ABS' | fn = 'SIGN' then do
     zero = '0'
@@ -9418,7 +9422,7 @@ ioruntime: procedure expose libraryused
   end
   else say ' sayx g44'
   say ' brf nooverflow,g70'
-  say ' say "SIMULA edit overflow"'
+  say ' say "ZYQ996W SIMULA edit overflow"'
   say 'nooverflow:'
   say ' ret'
   if files then do
@@ -10680,7 +10684,7 @@ dbevent: procedure expose debug dbsites dbopts
 
 dbcontrol: procedure expose tok debug
   arg fn = .string
-  if debug = 0 then call fail 'Diagnostics require an instrumented main program'
+  if debug = 0 then call fail 'SIM90E','Diagnostics require an instrumented main program'
   args = ''
   j = 0
   if tok = '(' then do
@@ -10689,7 +10693,7 @@ dbcontrol: procedure expose tok debug
       if args <> '' then call need ','
       argitem = expression(1)
       args = args argitem
-      if words(args) > 18 then call fail 'Too many diagnostic arguments'
+      if words(args) > 18 then call fail 'SIM98C','Too many diagnostic arguments'
     end
     call scan
   end
@@ -10698,7 +10702,7 @@ dbcontrol: procedure expose tok debug
   if fn = 'NOTRACE' then limit = 0
   if fn = 'TRACE' then limit = 1
   if fn = 'TRACEON' | fn = 'TRACEOFF' then limit = 18
-  if n > limit | (fn = 'TRACETXT' & n <> 2) then call fail 'Invalid diagnostic argument count'
+  if n > limit | (fn = 'TRACETXT' & n <> 2) then call fail 'SIM966','Invalid diagnostic argument count'
   do j = 1 to n
     if j = 2 & (fn = 'TRACETXT' | fn = 'SYMBDUMP') then call checktype word(args,j),'S'
     else call checktype word(args,j),'I'

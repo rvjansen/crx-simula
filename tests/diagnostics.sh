@@ -5,6 +5,29 @@ trap 'rm -rf "$work"' EXIT
 run() {
     ./simc --run "$@" "$work/program.rxbin" >"$work/out" 2>"$work/err"
 }
+reject_numbered() {
+    printf '%s\n' "$1" >"$work/reject.sim"
+    rc=0
+    run "$work/reject.sim" || rc=$?
+    test "$rc" = 1
+    grep -Fxq "$2" "$work/err"
+}
+reject_numbered 'begin integer i,i end' 'SIM508 E LINE 1: Duplicate declaration near [I]'
+reject_numbered 'begin integer i
+i:=1 end' 'SIM305 E LINE 2: Expected ; near [I]'
+reject_numbered 'begin outtext("bad' 'SIM104 E LINE 1: Newline in literal near ["bad]'
+reject_numbered "begin outchar('a" 'SIM105 E LINE 1: Newline in literal near ["a]'
+reject_numbered 'begin xyz:=1 end' 'SIM525 E LINE 1: Unknown identifier or unsupported construct near [XYZ]'
+rc=0
+run "$work/missing.sim" || rc=$?
+test "$rc" = 1
+grep -Fxq "SIMA04 E Cannot read $work/missing.sim" "$work/err"
+echo 'begin error("user message") end' >"$work/user.sim"
+rc=0
+run "$work/user.sim" || rc=$?
+test "$rc" = 1
+grep -Fxq 'ZYQ104 user message' "$work/out"
+
 run --trace --symbdump --profile examples/factorial.sim
 grep -qx '6! = 720' "$work/out"
 grep -qx 'TRACE line 4 ASSIGN F = 720' "$work/err"

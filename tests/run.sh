@@ -124,7 +124,7 @@ for name in jumpresume expired; do
     rc=0
     rxvm "build/$name.rxbin" >"build/$name.actual" || rc=$?
     test "$rc" = 1
-    printf '%s\n' 'Inactive label activation' | diff -u - "build/$name.actual"
+    printf '%s\n' 'ZYQ007 Inactive label activation' | diff -u - "build/$name.actual"
     echo "PASS tests/$name.sim"
 done
 # The solver assumes ASCII SPACE. Keep the original unchanged and exercise

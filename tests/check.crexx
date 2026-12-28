@@ -372,7 +372,7 @@ corpus: procedure expose testroot work nl htab label
     else status = shell('cd' work '&& timeout 10' driver '--lib .. "$OLDPWD/tests/compat/sources/' || file || '" program.rxas 2>diagnostic')
     if status <> 0 then do
       diag = space(readfile(work || '/diagnostic'))
-      if status <> 1 | left(diag,5) <> 'Line ' | hasref(key) | key = 'count-in-octal' then call fail diag
+      if status <> 1 | left(diag,3) <> 'SIM' | word(diag,3) <> 'LINE' | hasref(key) | key = 'count-in-octal' then call fail diag
       state = 'rejected'
       if suite = 'cim-corpus' then state = cimfragment(key)
       if state = 'wrapped' then do
@@ -1047,9 +1047,9 @@ controlchecks: procedure expose nl work
     end
     if word(row,3) = '0008' | wordpos(key,'expired block repeat callblock callrepeat') > 0 then do
       status = 1
-      expected = 'Inactive label activation'
-      if key = 'null' then expected = 'Object NONE'
-      if key = 'finished' | key = 'returned' then expected = 'Object is not detached'
+      expected = 'ZYQ007 Inactive label activation'
+      if key = 'null' then expected = 'ZYQ077 Object NONE'
+      if key = 'finished' | key = 'returned' then expected = 'ZYQ803 Object is not detached'
     end
     if suite = 'control' & key = 'nested' then expected = '812'
     call equal execute(data,status),expected || nl

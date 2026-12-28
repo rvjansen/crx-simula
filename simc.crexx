@@ -49,7 +49,7 @@ drive: procedure = .int
       i = i+1
       if i > parameters[0] then return help(2)
       encoding = lower(parameters[i])
-      if encoding <> 'utf-8' & encoding <> 'cp1047' then return problem('Unknown source encoding:' encoding)
+      if encoding <> 'utf-8' & encoding <> 'cp1047' then return problem('SIMA10 E Unknown source encoding:' encoding)
       cp1047 = encoding = 'cp1047'
     end
     else if flag == '--cards' then cards = 1
@@ -88,7 +88,7 @@ drive: procedure = .int
   runafter = mode = '--run'
   if runafter then mode = '--rxbin'
   source = parameters[i]
-  if rxfs..isfile(source) <> 1 then return problem('Cannot read' source)
+  if rxfs..isfile(source) <> 1 then return problem('SIMA04 E Cannot read' source)
   windows = rxfs..windows()
   suffix = ''
   if windows then suffix = '.exe'
@@ -104,7 +104,7 @@ drive: procedure = .int
     runner = 'rxlean' || suffix
     forge = 'rxforge' || suffix
   end
-  else if mode = '--native' & rxfs..isfile(forge) <> 1 then return problem('Install the matching rxforge add-on beside simc')
+  else if mode = '--native' & rxfs..isfile(forge) <> 1 then return problem('SIMA07 E Install the matching rxforge add-on beside simc')
   slash = .int
   if i < lastfile then output = parameters[i+1]
   else do
@@ -123,21 +123,21 @@ drive: procedure = .int
     if mode = '--relink' then output = stem || '.linked.rxas'
   end
   if output = '' then return help(2)
-  if rxfs..isdir(output) = 1 then return problem('Output is a directory:' output)
+  if rxfs..isdir(output) = 1 then return problem('SIMA0C E Output is a directory:' output)
   if exporting then do
     if cards | ibmdeck then return help(2)
     slash = lastpos('/',output)
     if windows then slash = max(slash,lastpos('\',output))
     libname = lower(substr(output,slash+1))
-    if length(libname) <= 6 | right(libname,6) <> '.rxbin' then return problem('Expected namespace.rxbin output')
+    if length(libname) <= 6 | right(libname,6) <> '.rxbin' then return problem('SIMA06 E Expected namespace.rxbin output')
     args[n+1] = '--crexx'
     args[n+2] = left(libname,length(libname)-6)
     n = n+2
   end
   destination = canonical(output)
-  if rxfs..locatorequal(canonical(source),destination) then return problem('Output would overwrite source')
+  if rxfs..locatorequal(canonical(source),destination) then return problem('SIMA0F E Output would overwrite source')
   executable = home || 'simc' || suffix
-  if rxfs..locatorequal(canonical(executable),destination) then return problem('Output would overwrite simc')
+  if rxfs..locatorequal(canonical(executable),destination) then return problem('SIMA0E E Output would overwrite simc')
   source = rxfs..abspath(source)
   work = ''
   do attempt = 1 to 32
@@ -147,7 +147,7 @@ drive: procedure = .int
       leave
     end
   end
-  if work = '' then return problem('Cannot create temporary directory beside' output)
+  if work = '' then return problem('SIMA00 E Cannot create temporary directory beside' output)
   base = work || '/program'
   result = 1
   deck = 0
@@ -167,7 +167,7 @@ drive: procedure = .int
       result = build(executable,args,mode,asmtool,forge,windows,base,suffix,output,plugins,dirs,libraries)
     end
   on signal notready
-    result = problem('Cannot read or write files for' output)
+    result = problem('SIMA05 E Cannot read or write files for' output)
   end
   call rxfs..delete work || '/cards'
   call rxfs..delete base || '.rxas'
@@ -191,7 +191,7 @@ drive: procedure = .int
     if deck = 2 then result = processrun(runner,program,.addressredirect.input_binary(input as .binary))
     else result = processrun(runner,program)
   on signal channel_error
-    return problem('Cannot launch' runner)
+    return problem('SIMA02 E Cannot launch' runner)
   end
   return result
 
@@ -326,14 +326,14 @@ resolveapps: procedure = .int
     if start = 0 then leave
     start = start+length(marker)
     cursor = pos('"',assembly,start)
-    if cursor = 0 then return problem('Malformed library name')
+    if cursor = 0 then return problem('SIMA09 E Malformed library name')
     lib = substr(assembly,start,cursor-start)
     if wordpos(lib,seen) > 0 then iterate
-    if lib = '' | verify(lib,'abcdefghijklmnopqrstuvwxyz0123456789_') <> 0 then return problem('Invalid library name' lib)
+    if lib = '' | verify(lib,'abcdefghijklmnopqrstuvwxyz0123456789_') <> 0 then return problem('SIMA08 E Invalid library name' lib)
     seen = seen lib
     file = simula..locate(dirs,lib || '.rxbin')
-    if file = '' then return problem('Missing cREXX library' lib)
-    if rxfs..locatorequal(canonical(file),canonical(output)) then return problem('Output would overwrite library' file)
+    if file = '' then return problem('SIMA0A E Missing cREXX library' lib)
+    if rxfs..locatorequal(canonical(file),canonical(output)) then return problem('SIMA0D E Output would overwrite library' file)
     libraries[libraries[0]+1] = rxfs..abspath(file)
   end
   return 0
@@ -367,7 +367,7 @@ build: procedure = .int
       /* rxforge otherwise prefers the caller's SDK to its own archive.
          CREXX updates the child environment without invoking a shell. */
       address crexx "unsetenv CREXX_HOME"
-      if rc <> 0 then return problem('Cannot isolate the bundled linker')
+      if rc <> 0 then return problem('SIMA01 E Cannot isolate the bundled linker')
       cc = getenv('CC')
       if cc = '' then cc = 'cc'
       if windows then cc = 'cl'
@@ -399,12 +399,12 @@ build: procedure = .int
         link[link[0]+1] = directory || 'library.rxbin'
       end
       status = processrun(tool,link)
-      if status <> 0 then return problem('Native linking failed. Check that' cc 'is on PATH and configured.')
+      if status <> 0 then return problem('SIMA0B E Native linking failed. Check that' cc 'is on PATH and configured.')
       product = base || suffix
     end
-    if rxfs..rename(product,output) <> 0 then return problem('Cannot publish' output)
+    if rxfs..rename(product,output) <> 0 then return problem('SIMA03 E Cannot publish' output)
   on signal channel_error
-    return problem('Cannot launch' tool)
+    return problem('SIMA02 E Cannot launch' tool)
   end
   return 0
 

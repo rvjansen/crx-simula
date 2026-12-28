@@ -8,12 +8,12 @@ source	status	diagnostic
 99-bottles-of-beer-2.simula	passed	-
 a+b.simula	passed	-
 abc-problem.simula	passed	-
-abstract-type-1.simula	rejected	Line 2: Expected BEGIN near [LISTVAL]
-abstract-type-2.simula	rejected	Line 2: Expected BEGIN near [HASHKEY]
+abstract-type-1.simula	rejected	SIM915 E LINE 2: Expected BEGIN near [LISTVAL]
+abstract-type-2.simula	rejected	SIM915 E LINE 2: Expected BEGIN near [HASHKEY]
 accumulator-factory.simula	passed	-
 ackermann-function.simula	passed	-
 anagrams-deranged-anagrams.simula	passed	-
-anagrams.simula	rejected	Line 2: Expected BEGIN near [CIM]
+anagrams.simula	rejected	SIM915 E LINE 2: Expected BEGIN near [CIM]
 apply-a-callback-to-an-array.simula	passed	-
 array-concatenation.simula	passed	-
 array-length-1.simula	passed	-
@@ -25,7 +25,7 @@ avl-tree-2.simula	passed	-
 babbage-problem.simula	passed	-
 balanced-brackets.simula	passed	-
 binary-digits.simula	passed	-
-binary-search.simula	rejected	Line 26: Duplicate declaration near [BINARYSEARCH]
+binary-search.simula	rejected	SIM508 E LINE 26: Duplicate declaration near [BINARYSEARCH]
 bitwise-operations.simula	passed	-
 brace-expansion-1.simula	module	arraylists.smi
 brace-expansion-2.simula	passed	-
@@ -34,9 +34,9 @@ calendar.simula	passed	-
 case-sensitivity-of-identifiers.simula	passed	-
 chaos-game.simula	passed	-
 classes.simula	passed	-
-comments-1.simula	rejected	Line 2: Expected BEGIN near []
-comments-2.simula	rejected	Line 2: Expected BEGIN near []
-comments-3.simula	rejected	Line 2: Expected BEGIN near []
+comments-1.simula	rejected	SIM915 E LINE 2: Expected BEGIN near []
+comments-2.simula	rejected	SIM915 E LINE 2: Expected BEGIN near []
+comments-3.simula	rejected	SIM915 E LINE 2: Expected BEGIN near []
 conditional-structures-1.simula	passed	-
 conditional-structures-2.simula	passed	-
 conways-game-of-life.simula	passed	-
@@ -50,9 +50,9 @@ determine-if-a-string-is-numeric.simula	passed	-
 dining-philosophers.simula	passed	-
 dogs.simula	passed	-
 empty-program.simula	passed	-
-exponentiation-order.simula	rejected	Line 1: Expected BEGIN near [OUTTEXT]
+exponentiation-order.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [OUTTEXT]
 factorial.simula	passed	-
-fibonacci-sequence.simula	rejected	Line 1: Expected BEGIN near [INTEGER]
+fibonacci-sequence.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [INTEGER]
 five-weekends.simula	passed	-
 fizzbuzz.simula	passed	-
 function-definition.simula	passed	-
@@ -74,37 +74,37 @@ multiplication-tables.simula	passed	-
 nested-function.simula	passed	-
 ordered-words.simula	passed	-
 palindrome-detection.simula	passed	-
-perfect-numbers.simula	rejected	Line 1: Expected BEGIN near [BOOLEAN]
+perfect-numbers.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [BOOLEAN]
 pi-1.simula	module	bignum.smi
 pi-2.simula	assembled	Unbounded digit generator
 power-set.simula	passed	-
 prime-decomposition.simula	assembled	Large input, see bounded factorization check
-primes---allocate-descendants-to-their-ancestors.simula	rejected	Line 161: Duplicate declaration near [LIST_OF_REAL]
-program-termination.simula	rejected	Line 1: Expected BEGIN near [IF]
-rain.simula	rejected	Line 2: Expected ; near [:]
+primes---allocate-descendants-to-their-ancestors.simula	rejected	SIM508 E LINE 161: Duplicate declaration near [LIST_OF_REAL]
+program-termination.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [IF]
+rain.simula	rejected	SIM305 E LINE 2: Expected ; near [:]
 reverse-a-string.simula	passed	-
 roman-numerals-decode.simula	passed	-
 roman-numerals-encode.simula	passed	-
-rot-13.simula	rejected	Line 1: Expected BEGIN near [TEXT]
+rot-13.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [TEXT]
 runtime-evaluation-in-an-environment.simula	passed	-
 safe-primes-and-unsafe-primes.simula	assembled	Needs an output check
-set.simula	rejected	Line 27: Virtual procedure name mismatch near [CLONE]
+set.simula	rejected	SIM9B2 E LINE 27: Virtual procedure name mismatch near [CLONE]
 short-circuit-evaluation.simula	passed	-
 sieve-of-eratosthenes-1.simula	passed	-
 sieve-of-eratosthenes-2.simula	passed	-
 sort-an-array-of-composite-structures.simula	passed	-
 sorting-algorithms-bubble-sort.simula	passed	-
-sorting-algorithms-quicksort.simula	rejected	Line 1: Expected BEGIN near [PROCEDURE]
+sorting-algorithms-quicksort.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [PROCEDURE]
 sorting-algorithms-sleep-sort.simula	passed	-
-string-case.simula	rejected	Line 1: Expected BEGIN near [TEXT]
-string-concatenation.simula	rejected	Line 1: Expected BEGIN near [TEXT]
+string-case.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [TEXT]
+string-concatenation.simula	rejected	SIM915 E LINE 1: Expected BEGIN near [TEXT]
 string-length-1.simula	passed	-
 string-length-2.simula	limited	ASCII only. GETCHAR returns code points, not UTF-8 bytes
-sum-multiples-of-3-and-5.simula	rejected	Line 22: Unknown identifier or unsupported construct near [SUMMULTIPLES]
+sum-multiples-of-3-and-5.simula	rejected	SIM525 E LINE 22: Unknown identifier or unsupported construct near [SUMMULTIPLES]
 the-twelve-days-of-christmas.simula	passed	-
 tokenize-a-string-with-escaping.simula	passed	-
 tokenize-a-string.simula	passed	-
 vector-products.simula	passed	-
 village.simula	passed	-
-word-frequency.simula	rejected	Line 2: Expected BEGIN near [CIM]
-zeckendorf-number-representation.simula	rejected	Line 20: Unknown identifier or unsupported construct near [=]
+word-frequency.simula	rejected	SIM915 E LINE 2: Expected BEGIN near [CIM]
+zeckendorf-number-representation.simula	rejected	SIM525 E LINE 20: Unknown identifier or unsupported construct near [=]

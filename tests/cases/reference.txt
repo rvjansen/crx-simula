@@ -172,7 +172,7 @@
 ||
 @out-overflow
 |**|
-|SIMULA edit overflow|
+|ZYQ996W SIMULA edit overflow|
 ||
 @printer
 |hi|
@@ -180,7 +180,7 @@
 ||
 @put-overflow
 |**|
-|SIMULA edit overflow|
+|ZYQ996W SIMULA edit overflow|
 ||
 @records
 |aZ9  |

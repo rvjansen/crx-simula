@@ -118,7 +118,7 @@ Native **arithmetic** is a separate option available for both bytecode and nativ
 If you omit the semicolon after `integer pages` on line 2 of `shop.sim`, the command `simc --run shop.sim` produces this message.
 
 ```text
-Line 3: Expected ; near [PAGES]
+SIM305 E LINE 3: Expected ; near [PAGES]
 ```
 
 The compiler reports line 3 because it encounters `pages` at the start of the assignment while still expecting a semicolon. The correction belongs at the end of line 2, where the declaration should read `integer pages;`.

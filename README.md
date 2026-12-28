@@ -644,6 +644,12 @@ program termination. Run `make enquiries` to check the library routines.
 
 ## Source diagnostics
 
+Compiler errors include a message number, severity and source line, for example
+`SIM305 E LINE 3: Expected ; near [PAGES]`. E means compilation stops immediately.
+Runtime diagnostics use ZYQ numbers. See the [message catalogue](doc/simc-messages.md)
+and [IBM 360/370 cross-reference](doc/simc-360-messages.md).
+SIM9xx, SIMAxx and ZYQ8xx are reserved for local extensions.
+
 Run `./simc --run --trace --symbdump --profile examples/factorial.sim`
 to follow assignments, inspect final values and count executions.
 Use `--trace=100` to keep the last hundred events for a failure.
