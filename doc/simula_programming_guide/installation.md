@@ -57,6 +57,8 @@ Keep the directory intact. The driver invokes itself for one stage of compilatio
 
 The shell searches the directories on `PATH` for commands. Adding the directory containing `simc` and its `bin` subdirectory makes the compiler, runners and disassembler available from any working directory.
 
+Before setting PATH, you can check the compiler in its installation directory. In PowerShell, use `.\simc --help` to select the program in the current directory. Command Prompt normally searches that directory first, so `simc --help` works there. In Bash or Zsh, use `./simc --help`.
+
 The following commands apply to the current terminal session. In the directory containing `simc` or `simc.exe`, use the command for your shell.
 
 ### Linux and macOS (Bash or Zsh)
@@ -104,7 +106,7 @@ simc --run hello.sim
 rxlean hello.rxbin
 ```
 
-The first command lists options. The next command compiles, assembles and runs the program. The last one runs the saved bytecode. You should see `Hello, World` twice. If help works but assembly fails, check for `rxas-boot` in `bin`. If no bytecode file appears, check the compiler diagnostic and write access to the source directory.
+The first command lists options. The next command compiles, assembles and runs the program. The last one runs the saved bytecode. You should see `Hello, World` twice. If the banner shows an older compiler, locate it with `Get-Command simc` in PowerShell, `where simc` in Command Prompt or `command -v simc` on macOS and Linux. If help works but assembly fails, check for `rxas-boot` in `bin`. If no bytecode file appears, check the compiler diagnostic and write access to the source directory.
 
 ## Add native linking
 

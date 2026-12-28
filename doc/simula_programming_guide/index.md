@@ -44,6 +44,8 @@ Entries refer to the operating procedure or example in this volume. For language
 | Libraries, replacing a procedure | [Relinking](libraries.md#replace-a-procedure) |
 | Library deployment | [Installation failures](integration.md#diagnose-an-installation-failure) |
 | Library replacement | [Build order](members.md#replace-a-member-safely) |
+| macOS distribution | [Signing and notarization](source.md#prepare-a-macos-distribution) |
+| Make targets | [Building](source.md#build-a-working-copy), [testing](source.md#select-the-tests), [release](source.md#create-and-complete-a-github-release) |
 | Native executables | [Compiler output files](running.md#compiler-output-files) |
 | Options | [Selection by step](options.md#decide-when-a-selection-takes-effect) |
 | Orders, pricing | [Procedure](orders.md) and [virtual operation](objects.md) |

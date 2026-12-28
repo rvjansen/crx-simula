@@ -62,4 +62,4 @@ Set these in the environment of the running program. With `--run` the child inhe
 
 ---
 
-[Previous](answers.md) · [Contents](README.md) · [Next — Appendix C. Building the Compiler from Source](source.md)
+[Previous](answers.md) · [Contents](README.md) · [Next — Appendix C. Building, Testing and Distributing the Compiler](source.md)

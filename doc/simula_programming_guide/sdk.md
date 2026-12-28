@@ -16,7 +16,14 @@ rxdas "$installation/classlib.rxbin" >exports.txt
 grep -i 'data.stringtreemap.put' exports.txt
 ```
 
-With the full SDK use `rxdas classlib >exports.txt`. In Command Prompt use `rxdas "C:\Simula\classlib.rxbin" >exports.txt` (adjusting the installation path) and search the saved listing with `findstr /i`. Look for an exported implementation, its factory and its method signatures. A reference to a symbol elsewhere in the listing does not establish that this library implements it.
+With the full SDK use `rxdas classlib >exports.txt`. In Windows Command Prompt, adjust the installation path and issue
+
+```text
+rxdas "C:\Simula\classlib.rxbin" >exports.txt
+findstr /i /l "data.stringtreemap.put" exports.txt
+```
+
+Look for an exported implementation, its factory and its method signatures. A reference to a symbol elsewhere in the listing does not establish that this library implements it.
 
 The Simula compiler does this inspection on the first cREXX import of a compilation and holds the result for later imports in that compilation. A program with no such imports skips the inspection. The compiler knows how to read the signatures. There is no separate list of map or stack methods to maintain in the Simula source translator.
 

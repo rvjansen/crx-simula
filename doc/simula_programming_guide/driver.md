@@ -92,7 +92,7 @@ rxlean batch.rxbin <orders.dat
 rxlean batch.rxbin <tomorrow.dat
 ```
 
-The packaged runner prints totals 7 and 11. The runner needs the bytecode, its runtime dependencies and the data. A change to `batch.sim` has no effect on these runs until a successful translation replaces the bytecode.
+The packaged runner prints totals 7 and 11. These commands use `rxlean` on PATH. If you run the program from the installation directory in PowerShell, use `.\rxlean` to select the local runner. The runner needs the bytecode, its runtime dependencies and the data. A change to `batch.sim` has no effect on these runs until a successful translation replaces the bytecode.
 
 To inspect the boundary between the translator and the assembler, issue the following with a full SDK on PATH.
 
