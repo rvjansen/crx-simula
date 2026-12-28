@@ -24,8 +24,11 @@ For IBM programs, see the [Release 12 options](#ibm-release-12-options),
 
 ## Run in a browser or with WASI
 
-Open `build/wasi/simula.html` offline, or extract `build/wasi/crx-simula-wasi.zip`
-and use Wasmtime in Windows Command Prompt or a POSIX shell.
+Choose a successful [WebAssembly compiler run](https://github.com/rvjansen/crx-simula/actions/workflows/wasi.yml)
+on `main`. Under **Artifacts**, download **crx-simula-wasi** and extract the ZIP.
+Open `simula.html` offline in a browser. For local builds the same page is
+in `build/wasi/`. To use Wasmtime instead, run the following in the extracted
+directory from Windows Command Prompt or a POSIX shell.
 
 ```sh
 wasmtime simc.wasm < examples/recursive.sim > program.rxas && wasmtime simrun.wasm < program.rxas

@@ -4,8 +4,10 @@
 
 ## Start in a browser
 
-You can try the first print-shop program with just `simula.html`. If you have
-`crx-simula-wasi.zip`, extract it and open `simula.html` in Safari or Chrome.
+You can try the first print-shop program with just `simula.html`. Sign in to GitHub,
+choose a successful [WebAssembly compiler run](https://github.com/rvjansen/crx-simula/actions/workflows/wasi.yml)
+on `main` and select **crx-simula-wasi** under **Artifacts**.
+Extract `crx-simula-wasi.zip` and open `simula.html` in Safari or Chrome.
 [Appendix C](source.md#build-the-webassembly-edition) describes how to build
 the package. The page includes the editor, compiler, assembler and program
 runner. It works offline and keeps your source on your device.

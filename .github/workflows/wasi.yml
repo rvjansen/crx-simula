@@ -1,0 +1,74 @@
+name: WebAssembly compiler
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasi:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CREXX_SOURCE: ${{ github.workspace }}/crexx-src
+      CREXX_BUILD: ${{ github.workspace }}/crexx-build
+      CMAKE_BUILD_PARALLEL_LEVEL: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: adesutherland/CREXX
+          ref: 227f77d70dd4e5400714bae68f41ade8345b358b
+          path: crexx-src
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: emscripten-core/emsdk
+          ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd # 7.0.5
+          path: emsdk
+          persist-credentials: false
+      - name: Install build tools and Wasmtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y cmake ninja-build llvm-18-dev zlib1g-dev libzstd-dev libssl-dev libedit-dev xxd
+          archive=wasmtime-v51.0.2-x86_64-linux
+          curl -fsSL --retry 3 "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.2/$archive.tar.xz" -o wasmtime.tar.xz
+          echo 'e612cc8230a5c48671944e35d5f49ebe485c4280ab5caed201ec52b6e5f6ebfe  wasmtime.tar.xz' | sha256sum -c -
+          tar -xf wasmtime.tar.xz "$archive/wasmtime"
+          echo "$PWD/$archive" >> "$GITHUB_PATH"
+          ./emsdk/emsdk install 7.0.5
+          ./emsdk/emsdk activate 7.0.5
+      - name: Build native cREXX tools with LLVM WebAssembly support
+        run: |
+          cmake -S "$CREXX_SOURCE" -B "$CREXX_BUILD" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DENABLE_LLAMA=OFF \
+            -DCREXX_BUILD_RESEARCH_COMPILERS=OFF -DENABLE_PARSER_MODE=OFF \
+            -DCREXX_BUILD_COMMIT="$(git -C "$CREXX_SOURCE" rev-parse HEAD)" \
+            -DCREXX_ENABLE_JIT=ON -DLLVM_DIR="$(llvm-config-18 --cmakedir)"
+          grep -Fx 'CREXX_LLVM_HAS_WASM32:INTERNAL=ON' "$CREXX_BUILD/CMakeCache.txt"
+          cmake --build "$CREXX_BUILD" --target rxc rxas rxas-boot rxforge rxvm_jit_orc \
+            rxlean_forge_lib rxvml rxpashim fs_provider_package library
+          echo "$CREXX_BUILD/bin" >> "$GITHUB_PATH"
+      - name: Build Forge runtime and test the offline package
+        run: |
+          source emsdk/emsdk_env.sh
+          emcmake cmake -S "$CREXX_SOURCE/ports/ui-web-wasm" -B build/forge -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCREXX_HOST_BUILD_DIR="$CREXX_BUILD" \
+            -DCREXX_WASM_BUILD_TESTING=OFF
+          cmake --build build/forge --target rxlean_forge_wasm
+          make test-wasi
+          unzip -q build/wasi/crx-simula-wasi.zip -d build/package
+          cd build/package
+          cmp simula.html ../wasi/simula.html
+          wasmtime simc.wasm < examples/recursive.sim > ../program.rxas
+          wasmtime simrun.wasm < ../program.rxas > ../result
+          printf '5040/7\n' | diff -u - ../result
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crx-simula-wasi
+          path: build/package/
+          if-no-files-found: error
