@@ -20,7 +20,9 @@ The companion [Language Reference](../simula_language_reference/README.md) state
 
 ## Conventions
 
-A listing headed by a filename is a complete source file. Save it as UTF-8 without a byte order mark. The names given to files are suggestions unless the program opens a file by name. Commands assume a shell at the repository root, an executable `./simc` and a writable `build` directory. The supplied package can also be used. Adjust the paths as described in the first chapter.
+A listing headed by a filename is a complete source file. Save it as UTF-8 without a byte order mark. The names given to files are suggestions unless the program opens a file by name. Commands assume the [installation and working directory](installation.md#the-shop-directory) described in Chapter 0. The compiler is on `PATH` and the current directory is `shop`.
+
+For supplied programs, copy the required `.sim` files from the installation’s `examples` and `examples/guide` directories directly into `shop`. You can also save the listings there as you go. Some advanced examples use additional files from the [source repository](https://github.com/rvjansen/crx-simula). For commands that name files under `tests` or `examples/crexx`, copy those folders into `shop` with the same relative paths.
 
 Examples use ordinary line input and native arithmetic unless an option is shown. Spaces in printed numeric fields are significant. A block marked as output shows what the program writes, without a shell prompt. Exercises have [worked answers](answers.md).
 

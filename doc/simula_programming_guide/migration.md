@@ -6,7 +6,7 @@
 
 A job listing can contain control statements, program text and data. For a multi-step deck or a translation outside IBM mode, make a separate file for the Simula source. Retain the data records in their original order in another file. Make a note of each DD name, record format and logical record length. Translate the control information into compiler options and host file selections.
 
-For IBM-1047 source, use `./simc --source-encoding cp1047 --run sample.sim`. For a job deck the same encoding applies to JCL, source and in-stream data. If the host already converts the file to UTF-8, use the default. Convert other EBCDIC code pages to UTF-8 before translation. Selecting `--charset ebcdic` alone cannot make an EBCDIC source deck readable.
+For IBM-1047 source, use `simc --source-encoding cp1047 --run sample.sim`. For a job deck the same encoding applies to JCL, source and in-stream data. If the host already converts the file to UTF-8, use the default. Convert other EBCDIC code pages to UTF-8 before translation. Selecting `--charset ebcdic` alone cannot make an EBCDIC source deck readable.
 
 ## Run a job deck directly
 
@@ -25,7 +25,7 @@ begin outint(inint,2); outimage end
 ```
 
 ```sh
-./simc --mode ibm370 --run sample.jcl build/sample.rxbin
+simc --mode ibm370 --run sample.jcl sample.rxbin
 ```
 
 The expected report is 42. The driver extracts one source section introduced by `//SIM.SYSIN DD *` or `//SYSIN DD *`. It keeps the original source line numbers for diagnostics. A card starting with `/*` ends the section. A new `//` control card also ends it. These markers must start in column 1. Indent a Simula integer division operator if it would otherwise begin a source card.
@@ -33,14 +33,14 @@ The expected report is 42. The driver extracts one source section introduced by 
 With `--run`, the optional following `//GO.SYSIN DD *` section supplies the program's standard input in place of redirected or terminal input. With no GO section the driver passes through the usual standard input. The data are not stored in the bytecode or executable. To repeat the run with a different value, supply it directly to the runner.
 
 ```sh
-echo 17 | rxlean build/sample.rxbin
+echo 17 | rxlean sample.rxbin
 ```
 
-Select `--cards` to discard source sequence numbers and `--sysin-cards` to give the running program 80-column images. These are independent choices. For a complete example, run the [Appendix I index builder](../programming_guide_360/jcl/appendix-i.jcl) from the repository root.
+Select `--cards` to discard source sequence numbers and `--sysin-cards` to give the running program 80-column images. These are independent choices. For a complete example, run the [Appendix I index builder](../programming_guide_360/jcl/appendix-i.jcl) after saving the linked file in `shop`.
 
 ```sh
-./simc --mode ibm370 --cards --sysin-cards --ibm-scope --run \
-    doc/programming_guide_360/jcl/appendix-i.jcl build/index.rxbin
+simc --mode ibm370 --cards --sysin-cards --ibm-scope --run \
+    appendix-i.jcl index.rxbin
 ```
 
 Compare the fourteen output lines with the [archived report](../../tests/ibm/appendix-i.txt). The command selects execution. The EXEC card does not start a program. The driver reads [diagnostic parameters](debugging.md#run-a-job-deck) from EXEC cards. Other job controls do not set compiler options or allocate host files. Multiple source sections, repeated GO input and unsupported SYSIN forms such as DD DSN are rejected. For such jobs, separate the steps and supply the files explicitly.
@@ -71,7 +71,7 @@ end
 ```
 
 ```sh
-printf 'AA 004\nBB 002\nCC 001\n' | ./simc --cards --sysin-cards --run cards.sim build/cards-book.rxbin
+printf 'AA 004\nBB 002\nCC 001\n' | simc --cards --sysin-cards --run cards.sim cards-book.rxbin
 ```
 
 Expect `AABBCC   7`. The fields remain attached to the card image when INIMAGE supplies a new card. The 72-column source option and 80-column data option operate at different stages.
@@ -93,8 +93,8 @@ Expect `AABBCC   7`. The fields remain attached to the card image when INIMAGE s
 ## Compare a recorded transfer
 
 ```sh
-./simc --run tests/ibm/control/switch.sim build/default-switch.rxbin
-./simc --ibm-labels --run tests/ibm/control/switch.sim build/ibm-switch.rxbin
+simc --run tests/ibm/control/switch.sim default-switch.rxbin
+simc --ibm-labels --run tests/ibm/control/switch.sim ibm-switch.rxbin
 ```
 
 The first line is `Y` and the second is `XY`. Inspect the [source](../../tests/ibm/control/switch.sim). The switch index is 2 in both runs. The difference is the transfer through a default LABEL parameter. An explicit NAME specification makes a different contract with the caller.

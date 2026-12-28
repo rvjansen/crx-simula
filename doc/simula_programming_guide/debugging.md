@@ -6,11 +6,10 @@ A report shows a wrong total. First find the assignment that last changed it. If
 
 ## Follow a value
 
-Run the factorial example from the distribution directory.
+Copy `factorial.sim` from the installation’s examples directory into `shop`.
 
 ```sh
-./simc --run --trace --symbdump examples/factorial.sim \
-    build/factorial.rxbin 2>build/factorial.log
+simc --run --trace --symbdump factorial.sim 2>factorial.log
 ```
 
 The report still reads `6! = 720`. The last four lines of the log show how the result was obtained.
@@ -28,7 +27,7 @@ The compiler puts the selected facilities in the program. They remain available 
 
 ## Keep the last events
 
-Save this program as `build/range.sim`.
+Save this program as `range.sim`.
 
 ```simula
 begin integer i; integer array a(1:2);
@@ -38,7 +37,7 @@ end
 ```
 
 ```sh
-./simc --trace=2 --symbdump --run build/range.sim
+simc --trace=2 --symbdump --run range.sim
 ```
 
 The third assignment to I displaces the first in the two-entry buffer. The runtime prints the following lines on standard error before the VM reports the bounds error. The completion code remains 8.
@@ -113,8 +112,8 @@ A reference such as `P=#3` identifies an object slot. Look for its class and num
 ## Count executions
 
 ```sh
-./simc --run --profile examples/factorial.sim \
-    build/profile.rxbin 2>build/profile.log
+simc --run --profile factorial.sim \
+    profile.rxbin 2>profile.log
 ```
 
 Find these entries in the profile.

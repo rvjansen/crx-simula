@@ -35,7 +35,7 @@ end
 ```
 
 ```sh
-printf '3 4 2 1\n' | ./simc --run orders.sim build/orders.rxbin
+echo 3 4 2 1 | simc --run orders.sim
 ```
 
 **Output**
@@ -50,9 +50,13 @@ Total        51
 
 ## Why the inner block is needed
 
-The bounds of `pages` are established on entry to the block declaring the array. First obtain n, then enter that block. With no orders the program avoids the allocation. This example assumes a complete input record and nonnegative page counts.
+An **inner block** is a block nested inside another block. In Listing 2.1, the outer block extends from `begin` on line 1 to `end` on line 25. The inner block starts with the `begin` after `then` on line 4 and finishes with the `end` just before `else` on line 22. The declarations on lines 5–8 are local to this inner block.
 
-The second pass over the array demonstrates a useful program check. The charges displayed on the detail lines must add to the total accumulated during input. Keep amounts in cents while doing integer arithmetic.
+Why put the array declaration inside this block? Line 3 reads the number of orders into `n`. If `n` is positive, the program enters the inner block and uses that value to set the bounds of `pages(1:n)` on line 5. For the sample input, `n` is 3, so the array has three elements. If `n` is zero, the program skips the block and prints `No orders` on line 23 without allocating an array.
+
+The first loop (lines 11–14) reads the page counts and adds the charges to `total`. The second loop (lines 15–20) prints each order. The `end` on line 20 closes only the second loop. Line 21 still belongs to the inner block and prints the total. The individual charges should add up to this figure. All amounts are in whole cents.
+
+The example assumes a complete input record and nonnegative page counts.
 
 ## Change a rule in one place
 

@@ -10,11 +10,11 @@ The following job builds an ordinary tariff, derives a rush tariff in a second c
 
 | Name | Function in this job |
 | --- | --- |
-| `examples/guide/tariff.sim` | Source file containing the class declaration |
+| `tariff.sim` | Source file containing the class declaration |
 | `Tariff` | Simula identifier used in a declaration, prefix, REF or NEW |
 | `prices` | Library member selected by the external declaration |
-| `build/guide/lib` | Directory given to the compiler by `--lib` |
-| `build/guide/lib/prices.smi` | Complete path used to retrieve the class image |
+| `lib` | Directory given to the compiler by `--lib` |
+| `lib/prices.smi` | Complete path used to retrieve the class image |
 
 In `external class Tariff=prices;` the name to the left of the equals sign must occur in the export directory of the member. The name to the right selects the member. The equals sign does not rename Tariff. A declaration of `external class Price=prices;` would ask for a different class. The AS clause used with a cREXX import is described in [Chapter 14](sdk.md).
 
@@ -32,7 +32,7 @@ For example, to look for project members before shared ones, use the following s
 
 ```sh
 export SIMULA_PATH="$HOME/simula/lib:/usr/local/lib/simula"
-./simc --lib build/guide/lib --lib "shared members" --run examples/guide/quote.sim build/guide/quote.rxbin
+simc --lib lib --lib "shared members" --run quote.sim
 ```
 
 On Windows use a semicolon between directories, for example `set "SIMULA_PATH=C:\Simula\lib;D:\shared"` in Command Prompt. Empty entries are ignored. Quote each command-line path containing spaces.
@@ -57,9 +57,9 @@ end;
 Save the class declaration itself. Do not surround it with a main program. The integer parameter rate belongs to each object. The virtual specification provides a point at which a subclass can supply a different calculation. The procedure quote is common to all tariffs.
 
 ```sh
-mkdir -p build/guide/lib
-./simc --module examples/guide/tariff.sim build/guide/lib/prices.smi
-head -n 1 build/guide/lib/prices.smi
+mkdir -p lib
+simc --module tariff.sim lib/prices.smi
+head -n 1 lib/prices.smi
 ```
 
 The first record in this compiler version reads
@@ -88,9 +88,9 @@ end;
 The external declaration must precede the use of Tariff as a prefix. It makes the inherited parameter rate and the virtual specification available while the compiler checks Rush.
 
 ```sh
-./simc --module --lib build/guide/lib examples/guide/rush.sim \
-    build/guide/lib/urgent.smi
-head -n 1 build/guide/lib/urgent.smi
+simc --module --lib lib rush.sim \
+    lib/urgent.smi
+head -n 1 lib/urgent.smi
 ```
 
 The header now reads
@@ -120,8 +120,7 @@ end
 ```
 
 ```sh
-./simc --lib build/guide/lib --run examples/guide/quote.sim \
-    build/guide/quote.rxbin
+simc --lib lib --run quote.sim
 ```
 
 **Expected report**
@@ -140,10 +139,10 @@ Follow the two calls in turn.
 To check the dependency yourself, copy just the derived image into a fresh directory and compile the client against that directory.
 
 ```sh
-mkdir -p build/guide/issue
-cp build/guide/lib/urgent.smi build/guide/issue/
-./simc --run --lib build/guide/issue examples/guide/quote.sim \
-    build/guide/issue/quote.rxbin
+mkdir -p issue
+cp lib/urgent.smi issue/
+simc --run --lib issue quote.sim \
+    issue/quote.rxbin
 ```
 
 The result is unchanged. The client compiler assigns the class tags, storage locations and virtual matches for the resulting program. At execution time a purely Simula client needs neither the image nor the original Simula source. Retain the images for subsequent translations.
@@ -165,10 +164,10 @@ AVL begin
 The fragment is the start of a prefixed block. To run the complete pair from the repository, issue
 
 ```sh
-./simc --module tests/compat/sources/avl-tree-1.simula \
-    build/guide/lib/avl.smi
-./simc --lib build/guide/lib --run tests/compat/sources/avl-tree-2.simula \
-    build/guide/tree.rxbin
+simc --module tests/compat/sources/avl-tree-1.simula \
+    lib/avl.smi
+simc --lib lib --run tests/compat/sources/avl-tree-2.simula \
+    tree.rxbin
 ```
 
 This form introduces the prefix's declarations into the block. Use an ordinary object class for a constructor that executes statements and initializes per-object fields.

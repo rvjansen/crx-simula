@@ -8,7 +8,7 @@ The [crx-simula repository](https://github.com/rvjansen/crx-simula) contains the
 
 1. Sign in to GitHub with an account that can read the repository. Open **Actions** and select [Native compiler](https://github.com/rvjansen/crx-simula/actions/workflows/native.yml).
 2. Choose a successful version tag run or a main branch build. Record the commit identifier so that you can retrieve the matching sources.
-3. In **Artifacts**, select the package for your operating system and processor. If the artifact has expired, choose a newer successful run or build from source.
+3. In **Artifacts**, select the package for your operating system and processor. If the artifact has expired, choose a newer successful run or [build from source](source.md).
 
 | System | Base package |
 | --- | --- |
@@ -30,52 +30,83 @@ tar -xzf crx-simula-linux-x64.tar.gz -C simula
 cd simula
 ```
 
-On macOS substitute the appropriate Mac archive name. On Windows use **Extract All** for both archives and open PowerShell in the folder containing `simc.exe`.
+On macOS substitute the appropriate Mac archive name. On Windows use **Extract All** for both archives and open Command Prompt or PowerShell in the folder containing `simc.exe`.
 
 Keep the directory intact. The driver invokes itself for one stage of compilation, so keep its original name. Look for `simc`, `rxlean`, `rxvm`, `library.rxbin`, `classlib.rxbin`, `classlib_native.rxbin` and the `bin`, `providers` and `examples` subdirectories. Executable names on Windows end in `.exe`. The assembler and disassembler belong in `bin`. If you move the installation, move the whole directory.
 
+## The compiler on PATH
+
+The shell searches the directories on `PATH` for commands. Adding the directory containing `simc` and its `bin` subdirectory makes the compiler, runners and disassembler available from any working directory.
+
+The following commands apply to the current terminal session. In the directory containing `simc` or `simc.exe`, use the command for your shell.
+
+### Linux and macOS (Bash or Zsh)
+
+```sh
+export PATH="$PWD:$PWD/bin:$PATH"
+```
+
+For future sessions, add the same line to `~/.bashrc` for interactive Bash shells or `~/.zshrc` for Zsh, replacing both occurrences of `$PWD` with the full installation path. Bash login shells use a login file such as `~/.bash_profile`.
+
+### Windows Command Prompt (cmd)
+
+```text
+set "PATH=%CD%;%CD%\bin;%PATH%"
+```
+
+### Windows PowerShell
+
+```text
+$env:Path = "$PWD;$PWD\bin;$env:Path"
+```
+
+For future sessions in either Windows shell, open **Edit environment variables for your account**. Under **User variables**, edit **Path** and add two entries with **New**. One is the full installation directory, for example `C:\Simula`, and the other is its subdirectory `C:\Simula\bin`. After saving, open a new terminal.
+
+## The shop directory
+
+The examples use a working directory called `shop`. It can be anywhere you have write access. In the same terminal, change to the directory where you want to keep your work. These commands work in each shell listed above.
+
+```text
+mkdir shop
+cd shop
+```
+
 ## Check the installation
 
-Save the following plain text as `hello.sim` beside the driver. Check that the editor has not appended `.txt`.
+In `shop`, save the following plain text as `hello.sim`. Check that the editor has not appended `.txt`.
 
 ```simula
 begin outtext("Hello, World"); outimage end
 ```
 
-On macOS or Linux, issue
-
-```sh
-./simc --help
-./simc --run hello.sim
-./rxlean hello.rxbin
-```
-
-On Windows, issue
-
 ```text
-.\simc.exe --help
-.\simc.exe --run hello.sim
-.\rxlean.exe hello.rxbin
+simc --help
+simc --run hello.sim
+rxlean hello.rxbin
 ```
 
 The first command lists options. The next command compiles, assembles and runs the program. The last one runs the saved bytecode. You should see `Hello, World` twice. If help works but assembly fails, check for `rxas-boot` in `bin`. If no bytecode file appears, check the compiler diagnostic and write access to the source directory.
 
 ## Add native linking
 
-To produce a standalone executable, download the matching forge artifact from the same run. For example, pair the Linux ARM64 package with `crx-simula-forge-linux-arm64`. Extract it so that `forge` and `bin` are neighbours. The add-on includes its own copies of `examples`, both class libraries and `library.rxbin` under `forge`. Its static provider archives are in `forge/providers`. Keep the original libraries beside `simc` for both bytecode and native builds. Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
+To produce a standalone executable, download the matching Forge add-on from the same build as the base package. For Linux ARM64, the add-on is named
 
-## Build from source
+`crx-simula-forge-linux-arm64`
 
-Use this route if you plan to change the compiler. Install GNU Make, a C toolchain and a recent cREXX SDK. Put the SDK's binary directory on PATH. The build needs `rxc`, `rxas-boot`, `rxforge`, the static `rxfs` provider and `library.rxbin`. The [packaging workflow](../../.github/workflows/native.yml) identifies the SDKs used for testing.
+Extract the add-on into the installation directory. Both `bin` and `forge` sit directly inside `simula`, alongside the compiler.
 
-```sh
-git clone https://github.com/rvjansen/crx-simula.git
-cd crx-simula
-make
-./simc --run examples/hello.sim
+```text
+simula/
+|-- simc
+|-- bin/
+|-- forge/
+|   `-- providers/
+`-- providers/
 ```
 
-On Windows run these commands in Git Bash with the x64 Visual Studio tools configured and use `./simc.exe`. Keep the SDK on PATH when using a locally built driver. The [build notes](../../README.md#build-the-native-compiler-from-source) describe how to set SDK_BIN for a separate library directory.
+This simplified view shows the two separate `providers` directories. The add-on includes its own copies of `examples`, both class libraries and `library.rxbin` under `forge`. Its static provider archives are in `forge/providers`. Keep the original libraries beside `simc` for both bytecode and native builds.
+
+Install the Xcode Command Line Tools on macOS, a C compiler and development libraries on Linux, or Visual Studio C++ Build Tools and the Windows SDK on Windows. Use an x64 Developer Command Prompt on Windows. See the [native linking instructions](../../README.md#build-a-standalone-executable) for platform dependencies and commands.
 
 ---
 

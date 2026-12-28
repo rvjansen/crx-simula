@@ -11,12 +11,12 @@ Start with the compiler installation used for the job. The base package includes
 With the package, inspect the installed library as follows. The output can be large.
 
 ```sh
-mkdir -p build/guide
-./bin/rxdas classlib.rxbin >build/guide/exports.txt
-grep -i 'data.stringtreemap.put' build/guide/exports.txt
+installation=$(dirname "$(command -v simc)")
+rxdas "$installation/classlib.rxbin" >exports.txt
+grep -i 'data.stringtreemap.put' exports.txt
 ```
 
-With the full SDK use `rxdas classlib >build/guide/exports.txt`. In Command Prompt use `bin\rxdas.exe classlib.rxbin` and search the saved listing with `findstr /i`. Look for an exported implementation, its factory and its method signatures. A reference to a symbol elsewhere in the listing does not establish that this library implements it.
+With the full SDK use `rxdas classlib >exports.txt`. In Command Prompt use `rxdas "C:\Simula\classlib.rxbin" >exports.txt` (adjusting the installation path) and search the saved listing with `findstr /i`. Look for an exported implementation, its factory and its method signatures. A reference to a symbol elsewhere in the listing does not establish that this library implements it.
 
 The Simula compiler does this inspection on the first cREXX import of a compilation and holds the result for later imports in that compilation. A program with no such imports skips the inspection. The compiler knows how to read the signatures. There is no separate list of map or stack methods to maintain in the Simula source translator.
 
@@ -35,15 +35,15 @@ end;
 ```
 
 ```sh
-./simc --run uuid.sim
-./rxvm uuid.rxbin
+simc --run uuid.sim
+rxvm uuid.rxbin
 ```
 
-The compiler looks for the class in `classlib.rxbin` first, then in `classlib_native.rxbin`. To inspect the latter, run `./bin/rxdas classlib_native.rxbin`. You can use classes from both libraries in one program. The usual parameter and result restrictions apply.
+The compiler looks for the class in `classlib.rxbin` first, then in `classlib_native.rxbin`. To inspect the latter, run `rxdas "$installation/classlib_native.rxbin"`. You can use classes from both libraries in one program. The usual parameter and result restrictions apply.
 
 When a call requires the native class library, `--run` selects RXVM, which can load the plugins in `providers/`. Use RXVM for subsequent runs of that bytecode. Application libraries also use RXVM. Programs using only the ordinary SDK class library continue to use RXLEAN.
 
-With the matching Forge add-on installed, run `./simc --native uuid.sim` and then `./uuid`. Forge links the providers into the executable. You can move the executable to another compatible machine without copying any plugins.
+With the matching Forge add-on installed, run `simc --native uuid.sim` and then `./uuid`. Forge links the providers into the executable. You can move the executable to another compatible machine without copying any plugins.
 
 ## Choose local names
 
@@ -83,7 +83,7 @@ end
 ```
 
 ```sh
-./simc --run examples/guide/tickets.sim build/guide/tickets.rxbin
+simc --run tickets.sim
 ```
 
 **Expected report**
@@ -133,20 +133,20 @@ An application can supply its own cREXX classes. For example, `external crexx cl
 
 The filename is the lowercase namespace plus `.rxbin`. The [library search order](members.md#search-several-libraries) is the same as for Simula members. The working directory comes first, followed by each `--lib` directory and then `SIMULA_PATH`. The first file with the requested name must export the class. A local alias has no effect on the filename. Use `--cim` for names longer than twelve characters.
 
-Try the repository's [NumericProbe](../../tests/crexxnumeric.crexx) and [Simula caller](../../tests/crexxnumeric.sim). Build the application library with the full cREXX SDK. Start at the repository root.
+Try the repository's [NumericProbe](../../tests/crexxnumeric.crexx) and [Simula caller](../../tests/crexxnumeric.sim). Build the application library with the full cREXX SDK. The two source files belong in `shop/tests`.
 
 ```sh
-mkdir -p build/guide/probe
-rxc -o build/guide/probe/math tests/crexxnumeric
-rxas build/guide/probe/math
-./simc --lib build/guide/probe --mode decimal --run \
-    tests/crexxnumeric.sim build/guide/probe.rxbin
+mkdir -p probe
+rxc -o probe/math tests/crexxnumeric
+rxas probe/math
+simc --lib probe --mode decimal --run \
+    tests/crexxnumeric.sim probe.rxbin
 ```
 
 The driver passes the resolved application libraries to RXVM for `--run` and to Forge for `--native`. The executable includes the linked code. Bytecode records logical library names, so you can move it with its libraries. To run saved bytecode, pass the files before any `-a` program arguments.
 
 ```sh
-rxvm build/guide/probe.rxbin build/guide/probe/math.rxbin
+rxvm probe.rxbin probe/math.rxbin
 ```
 
 The statements of interest in the caller are

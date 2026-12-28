@@ -8,15 +8,15 @@ Part Four gives the full procedures for [building class images](members.md), [ca
 
 A member name identifies a file. An external identifier identifies a declaration in that file. Keep these two names separate when deciding how to organize a library.
 
-The checkout contains a [class](../../tests/modules/meter.sim), a [recursive procedure](../../tests/modules/fact.sim) and a [client](../../tests/modules/client.sim). From the repository root, issue the following commands with the SDK installed.
+The checkout contains a [class](../../tests/modules/meter.sim), a [recursive procedure](../../tests/modules/fact.sim) and a [client](../../tests/modules/client.sim). With the three files in `shop/tests/modules` and the SDK installed, the following commands build and run the client.
 
 ```sh
-mkdir -p build/booklib
-./simc --module tests/modules/meter.sim build/booklib/library.smi
-./simc --module tests/modules/fact.sim build/booklib/fact.smi
-./simc --lib build/booklib tests/modules/client.sim build/bookclient.rxas
-rxas build/bookclient
-rxvm build/bookclient.rxbin
+mkdir -p booklib
+simc --module tests/modules/meter.sim booklib/library.smi
+simc --module tests/modules/fact.sim booklib/fact.smi
+simc --lib booklib tests/modules/client.sim bookclient.rxas
+rxas bookclient
+rxvm bookclient.rxbin
 ```
 
 The result is `120`. The client declares `external class meter=library;`. The compiler looks in `library.smi` for Meter. The declaration `external integer procedure fact;` selects `fact.smi` by default. Meter takes 4 as its parameter, its NEXT operation supplies 5, and the procedure evaluates the factorial of 5.
@@ -26,9 +26,9 @@ The result is `120`. The client declares `external class meter=library;`. The co
 Save the client assembly. After compiling a replacement procedure with an unchanged interface into the same library, issue
 
 ```sh
-./simc --relink --lib build/booklib build/bookclient.rxas build/revised.rxas
-rxas build/revised
-rxvm build/revised.rxbin
+simc --relink --lib booklib bookclient.rxas revised.rxas
+rxas revised
+rxvm revised.rxbin
 ```
 
 The relinker locates the procedure by the identifying comments in the assembly. Preserve those comments. If the interface has changed, return to client compilation. A class change also requires client compilation because its layout and virtual bindings are fixed there.
@@ -58,8 +58,8 @@ The result is `fold` although B was inserted first. The factory creates a cREXX 
 ## Compare two implementations
 
 ```sh
-./simc --module examples/stringtreemap.sim build/treemap.smi
-./simc --lib build --run tests/crexxmap.sim build/bookmaps.rxbin
+simc --module stringtreemap.sim booklib/treemap.smi
+simc --lib booklib --run tests/crexxmap.sim bookmaps.rxbin
 ```
 
 The expected line is `maps agree`. The [Simula map](../../examples/stringtreemap.sim) uses an AVL tree. The [test](../../tests/crexxmap.sim) checks both maps after insertions and deletions as well as the contents of an earlier iterator. This is a useful pattern for replacing one module at a time in a running application. Keep the same data and compare the observable results before comparing [execution costs](../stringtreemap.md#comparison).

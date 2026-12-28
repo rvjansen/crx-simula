@@ -20,4 +20,4 @@ if argcount > 0 then begin
 end
 ```
 
-See [Passing program arguments](../simula_programming_guide/running.md#pass-program-arguments) for invocation examples.
+See [Passing program arguments](../simula_programming_guide/running.md#pass-command-line-arguments) for invocation examples.

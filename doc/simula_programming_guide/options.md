@@ -23,8 +23,8 @@ For a job containing control cards, see [Run a job deck directly](migration.md#r
 Use `--sysin-cards` for data read by the program. SYSIN starts with length 80 and position 81. Each INIMAGE reads one host line, pads a short line with blanks or discards positions beyond 80. The end image starts with `/*` followed by blanks. These rules matter to a program that tests positions or reads fixed fields, even if a simple ININT gives the same number in both modes.
 
 ```sh
-./simc --sysin-cards --run examples/guide/batch.sim \
-    build/guide/cards.rxbin <build/guide/orders.dat
+simc --sysin-cards --run batch.sim \
+    cards.rxbin <orders.dat
 ```
 
 This run uses the ordinary source file and card data. It prints `Pages   7`. If the source also has sequence numbers, add `--cards`. If only the source came from cards, use `--cards` alone. The driver rejects `--cards` with `--relink` because the latter reads generated assembly.
@@ -52,9 +52,9 @@ With `--mode ibm370`, the compiler models IBM hexadecimal floating point. A REAL
 Repeat [Listing 9.1](diagnosis.md#isolate-an-arithmetic-difference) with the following commands after saving it as `steps.sim`.
 
 ```sh
-./simc --run steps.sim build/guide/binary.rxbin
-./simc --run --mode decimal --digits 34 steps.sim build/guide/dec.rxbin
-./simc --run --mode ibm370 steps.sim build/guide/hex.rxbin
+simc --run steps.sim binary.rxbin
+simc --run --mode decimal --digits 34 steps.sim dec.rxbin
+simc --run --mode ibm370 steps.sim hex.rxbin
 ```
 
 The three counts are 27, 28 and 27. Equality of the first and third counts establishes only that both loops stop on the same pass. To compare the arithmetic, print the control variable immediately before and after the last addition.
@@ -73,11 +73,11 @@ end
 ```
 
 ```sh
-src=examples/guide/selection.sim
-./simc --run "$src" build/guide/u.rxbin
-./simc --run --mode ibm370 "$src" build/guide/e.rxbin
-./simc --run --mode ibm370 --cim "$src" build/guide/c.rxbin
-./simc --run --charset ebcdic "$src" build/guide/r.rxbin
+src=selection.sim
+simc --run "$src" u.rxbin
+simc --run --mode ibm370 "$src" e.rxbin
+simc --run --mode ibm370 --cim "$src" c.rxbin
+simc --run --charset ebcdic "$src" r.rxbin
 ```
 
 | Selection | Rank of A and result |
@@ -100,8 +100,8 @@ Use `--ibm-labels` for the Release 12 behaviour of a bare switch element supplie
 A job requiring all four IBM conventions might be translated as follows. Use this combination only after the individual trials.
 
 ```sh
-./simc --cards --sysin-cards --ibm-scope --ibm-labels \
-    --mode ibm370 --rxbin deck.sim build/guide/deck.rxbin
+simc --cards --sysin-cards --ibm-scope --ibm-labels \
+    --mode ibm370 --rxbin deck.sim deck.rxbin
 ```
 
 ## Supply the execution environment

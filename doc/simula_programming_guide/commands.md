@@ -17,7 +17,7 @@ For the order of operations, output handling and completion status, see [Chapter
 | --- | --- |
 | `--rxas` or omitted | Assembly source with suffix `.rxas` |
 | `--rxbin` | Assembled program with suffix `.rxbin` |
-| `--run` | Assemble and execute. Append `--` after the filenames to [pass program arguments](running.md#pass-program-arguments). |
+| `--run` | Assemble and execute. Append `--` after the filenames to [pass program arguments](running.md#pass-command-line-arguments). |
 | `--native` | Host executable, with `.exe` on Windows |
 | `--module` | Class or procedure member with suffix `.smi` |
 | `--crexx` | [Export a Simula member](integration.md#call-simula-from-crexx) as a cREXX library with suffix `.rxbin` |
@@ -62,4 +62,4 @@ Set these in the environment of the running program. With `--run` the child inhe
 
 ---
 
-[Previous](answers.md) · [Contents](README.md) · [Next — Index](index.md)
+[Previous](answers.md) · [Contents](README.md) · [Next — Appendix C. Building the Compiler from Source](source.md)

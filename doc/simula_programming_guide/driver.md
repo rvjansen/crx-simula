@@ -6,7 +6,7 @@ A shop receives a new file of orders every morning. The program that totals them
 
 ## Prepare a work directory
 
-Use the directory containing `simc` as the current directory. The supplied [source files](../../examples/guide/README.md) are under `examples/guide` in the checkout. If you have only the base package, create the same directories beside the driver and save the listings under the names shown. The shell commands in Part Four use macOS or Linux. Windows commands below use Command Prompt.
+The [source files](../../examples/guide/README.md) for Part Four are in `examples/guide` in the installation. Copy the `.sim` files directly into `shop` or save each listing there under the name shown. The shell commands in Part Four use macOS or Linux. Windows commands below use Command Prompt.
 
 **Listing 11.1 — [batch.sim](../../examples/guide/batch.sim)**
 
@@ -25,21 +25,19 @@ end
 The first integer counts the orders. The remaining integers give the page counts. Supply exactly three orders for the first run. A fourth page count would be left unread. A missing count would cause an attempt to read beyond the supplied data.
 
 ```sh
-mkdir -p build/guide/lib
-printf '3 4 2 1\n' >build/guide/orders.dat
-./simc --run examples/guide/batch.sim build/guide/batch.rxbin \
-    <build/guide/orders.dat >build/guide/report.txt
-cat build/guide/report.txt
+printf '3 4 2 1\n' >orders.dat
+simc --run batch.sim \
+    <orders.dat >report.txt
+cat report.txt
 ```
 
-On Windows, start in the directory containing `simc.exe`. Use one line for each command. A caret at the end of a line continues the command in Command Prompt.
+In Windows Command Prompt, the same example uses the following commands. A caret at the end of a line continues the command in Command Prompt.
 
 ```text
-mkdir build\guide\lib
->build\guide\orders.dat echo 3 4 2 1
-.\simc.exe --run examples\guide\batch.sim build\guide\batch.rxbin ^
-    <build\guide\orders.dat >build\guide\report.txt
-type build\guide\report.txt
+>orders.dat echo 3 4 2 1
+simc --run batch.sim ^
+    <orders.dat >report.txt
+type report.txt
 ```
 
 **Expected report**
@@ -57,13 +55,13 @@ simc [action] [options] [--] input-file [output-file]
 simc --run [options] [--] input-file [output-file] -- [argument ...]
 ```
 
-Read the brackets as optional items. Enter one action at most. Actions and options may be interspersed before the first filename. The driver accepts one or two hyphens, so `-run` and `--run` have the same effect. Use lower-case option names. A value occupies the next argument. Write `--lib build/guide/lib`, with a space, and quote a path containing blanks as one argument.
+Read the brackets as optional items. Enter one action at most. Actions and options may be interspersed before the first filename. The driver accepts one or two hyphens, so `-run` and `--run` have the same effect. Use lower-case option names. A value occupies the next argument. Write `--lib lib`, with a space, and quote a path containing blanks as one argument.
 
-With `--run`, a second use of `--` is available after the filenames. It introduces [program arguments](running.md#pass-program-arguments).
+With `--run`, a second use of `--` is available after the filenames. It introduces [program arguments](running.md#pass-command-line-arguments).
 
-The first ordinary operand ends option processing. For example, in `simc job.sim --run` the second operand names an output file. The driver can therefore write assembly to a file literally named `--run`. Put the action first. To translate a file named `-trial.sim`, issue `./simc --rxas -- -trial.sim trial.rxas`. The double hyphen by itself ends option processing.
+The first ordinary operand ends option processing. For example, in `simc job.sim --run` the second operand names an output file. The driver can therefore write assembly to a file literally named `--run`. Put the action first. To translate a file named `-trial.sim`, issue `simc --rxas -- -trial.sim trial.rxas`. The double hyphen by itself ends option processing.
 
-Use `./simc --help` to list the actions and options of the installed driver. The option list is particularly useful when the development machine and the machine running the job were installed at different times.
+Use `simc --help` to list the actions and options of the installed driver. The option list is particularly useful when the development machine and the machine running the job were installed at different times.
 
 ## Select the stopping point
 
@@ -88,20 +86,20 @@ Do not combine `--rxbin` with `--run`. The latter already keeps the bytecode. To
 Compile once and use a different input file for the second day.
 
 ```sh
-./simc --rxbin examples/guide/batch.sim build/guide/batch.rxbin
-printf '2 6 5\n' >build/guide/tomorrow.dat
-./rxlean build/guide/batch.rxbin <build/guide/orders.dat
-./rxlean build/guide/batch.rxbin <build/guide/tomorrow.dat
+simc --rxbin batch.sim
+printf '2 6 5\n' >tomorrow.dat
+rxlean batch.rxbin <orders.dat
+rxlean batch.rxbin <tomorrow.dat
 ```
 
-The packaged runner prints totals 7 and 11. In a source checkout use `rxlean` from PATH in place of `./rxlean`. On Windows use `.\rxlean.exe` from the package. The runner needs the bytecode, its runtime dependencies and the data. A change to `batch.sim` has no effect on these runs until a successful translation replaces the bytecode.
+The packaged runner prints totals 7 and 11. The runner needs the bytecode, its runtime dependencies and the data. A change to `batch.sim` has no effect on these runs until a successful translation replaces the bytecode.
 
 To inspect the boundary between the translator and the assembler, issue the following with a full SDK on PATH.
 
 ```sh
-./simc --rxas examples/guide/batch.sim build/guide/batch.rxas
-rxas build/guide/batch
-rxvm build/guide/batch.rxbin <build/guide/orders.dat
+simc --rxas batch.sim
+rxas batch
+rxvm batch.rxbin <orders.dat
 ```
 
 RXAS contains generated VM instructions, procedure entries and runtime support. The assembler resolves instruction operands and emits bytecode. The VM executes that bytecode. An assembler diagnostic referring to a line of RXAS therefore uses a different line count from a Simula diagnostic. Keep the matching assembly when reporting a failure.
@@ -109,13 +107,13 @@ RXAS contains generated VM instructions, procedure entries and runtime support. 
 ## Produce a host executable
 
 ```sh
-./simc --native examples/guide/batch.sim build/guide/batch
-build/guide/batch <build/guide/orders.dat
+simc --native batch.sim batch
+./batch <orders.dat
 ```
 
 The driver first assembles the program. It then invokes `rxforge` with the lean runtime and a host C toolchain. On macOS and Linux the default compiler is `cc`. For example, prefix the first command with `CC=clang` to select clang. Supply an executable name in CC. The Windows driver uses `cl` in a configured x64 developer environment. See [Add native linking](installation.md#add-native-linking).
 
-Two uses of the word native are easily confused. The action `--native` selects the deliverable. The option `--mode native` selects arithmetic. A native executable can use decimal arithmetic. For example, `./simc --native --mode decimal --digits 34 examples/guide/batch.sim build/guide/day` links an executable with decimal operations wherever the program uses real arithmetic. The integer page total is unchanged.
+Two uses of the word native are easily confused. The action `--native` selects the deliverable. The option `--mode native` selects arithmetic. A native executable can use decimal arithmetic. For example, `simc --native --mode decimal --digits 34 batch.sim day` links an executable with decimal operations wherever the program uses real arithmetic. The integer page total is unchanged.
 
 ## Locate the component that failed
 
@@ -136,19 +134,19 @@ A successful build returns zero. Invalid driver syntax normally returns 2. File 
 The driver builds under a temporary directory beside the requested output and renames the product after a successful build. It checks for a directory as destination and protects the source and driver paths. If translation fails, yesterday's bytecode may still exist. An execution failure occurs after publication and can leave today's bytecode in place.
 
 ```sh
-if ./simc --rxbin examples/guide/batch.sim build/guide/day.rxbin \
-    2>build/guide/compile.log
+if simc --rxbin batch.sim day.rxbin \
+    2>compile.log
 then
-    rxlean build/guide/day.rxbin <build/guide/orders.dat \
-        >build/guide/day.new &&
-        mv build/guide/day.new build/guide/day.txt
+    rxlean day.rxbin <orders.dat \
+        >day.new &&
+        mv day.new day.txt
 else
-    cat build/guide/compile.log >&2
+    cat compile.log >&2
     exit 1
 fi
 ```
 
-This source-checkout job tests the build status before running the program. It publishes the report only after the runner succeeds. A shell opens a redirected output before starting the command, so redirecting straight to yesterday's report could destroy it even if compilation failed. For an unattended job, retain the input, source revision, exact command and standard error for each step.
+This job tests the build status before running the program. It publishes the report only after the runner succeeds. A shell opens a redirected output before starting the command, so redirecting straight to yesterday's report could destroy it even if compilation failed. For an unattended job, retain the input, source revision, exact command and standard error for each step.
 
 ---
 

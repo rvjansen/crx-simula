@@ -24,10 +24,9 @@ end
 ```
 
 ```sh
-mkdir -p build/guide/lib
-./simc --module examples/stringtreemap.sim build/guide/lib/treemap.smi
-./simc --run --lib build/guide/lib examples/guide/both.sim \
-    build/guide/both.rxbin
+mkdir -p lib
+simc --module stringtreemap.sim lib/treemap.smi
+simc --run --lib lib both.sim
 ```
 
 The report reads `proof/final`. Both objects use key A. The different values show which map each operation reached. The local name StringTreeMap denotes the Simula class exported by treemap. RexxMap denotes the SDK export data.StringTreeMap. The type of the receiver determines how the compiler translates get.
@@ -82,9 +81,8 @@ end
 Compile the library and then the main program.
 
 ```sh
-./simc --module examples/guide/desk.sim build/guide/lib/desk.smi
-./simc --lib build/guide/lib --run examples/guide/front.sim \
-    build/guide/front.rxbin
+simc --module desk.sim lib/desk.smi
+simc --lib lib --run front.sim
 ```
 
 **Expected report**
@@ -118,9 +116,9 @@ The alias Notes is included among the declarations supplied by the member. A cli
 To inspect the second interface, save the client assembly.
 
 ```sh
-./simc --lib build/guide/lib examples/guide/front.sim \
-    build/guide/front.rxas
-grep -i autoload build/guide/front.rxas
+simc --lib lib front.sim \
+    front.rxas
+grep -i autoload front.rxas
 ```
 
 Look for the factory, put and get entries of data.stringtreemap. The generated metadata associates those symbols with classlib. A missing Simula member is detected while translating the EXTERNAL declaration. A missing SDK export can be detected during the same translation. A missing runtime library may first become apparent when the VM loads the resulting program.
@@ -135,14 +133,14 @@ Choose the delivery method according to the receiving machine. First run the two
 | Bytecode for a VM | Supply front.rxbin and a matching runner installation with classlib.rxbin and library.rxbin available. Test loading from the intended working directory. |
 | Host executable | Build for the target system and architecture. Supply the executable and application data. Check any host runtime dependencies on the destination machine. |
 
-For a bytecode installation, use the matching packaged runner or SDK runner. A source build with the SDK on PATH can repeat the test with `rxlean build/guide/front.rxbin`. The program prints fold and bind without reading the Simula class image again. The VM resolves the autoload entries using the available libraries.
+For a bytecode installation, use the matching packaged runner or SDK runner. A source build with the SDK on PATH can repeat the test with `rxlean front.rxbin`. The program prints fold and bind without reading the Simula class image again. The VM resolves the autoload entries using the available libraries.
 
 For a host executable, issue
 
 ```sh
-./simc --native --lib build/guide/lib examples/guide/front.sim \
-    build/guide/front
-build/guide/front
+simc --native --lib lib front.sim \
+    front
+./front
 ```
 
 The driver detects the classlib autoload records and supplies both classlib.rxbin and library.rxbin to rxforge during linking. The executable contains the linked code. A later replacement of the SDK library files will not update that executable. A change to the SDK used by a bytecode installation can affect the next run. Keep the SDK revision and compiler revision with the issue records.
@@ -166,12 +164,12 @@ say m.next()
 The [Simula class](../../examples/crexx/meter.sim) stores the integer supplied at construction. NEXT returns one more than the stored value. ADVANCE changes that value. Use the full cREXX SDK to build and run the caller.
 
 ```sh
-mkdir -p build/bridge
-./simc --module examples/crexx/meter.sim build/bridge/meter.smi
-./simc --crexx build/bridge/meter.smi
-rxc -i build/bridge -o build/bridge/readmeter examples/crexx/readmeter
-rxas build/bridge/readmeter
-rxvm build/bridge/readmeter.rxbin build/bridge/meter.rxbin
+mkdir -p bridge
+simc --module examples/crexx/meter.sim bridge/meter.smi
+simc --crexx bridge/meter.smi
+rxc -i bridge -o bridge/readmeter examples/crexx/readmeter
+rxas bridge/readmeter
+rxvm bridge/readmeter.rxbin bridge/meter.rxbin
 ```
 
 The two lines are `5` and `15`. The client uses the generated factory and methods. Simula fields stay private to the module. Each factory call creates a distinct Simula object. The library keeps those objects alive for its entire lifetime, even after the caller drops its last reference. Reuse objects in long-running jobs.
@@ -181,19 +179,19 @@ The two lines are `5` and `15`. The client uses the generated factory and method
 A standalone Simula procedure becomes a namespace function. The [ROT13 procedure](../../examples/crexx/rot13.sim) accepts and returns TEXT. Its [cREXX caller](../../examples/crexx/rotate.crexx) uses ordinary strings. In the same directory as before, issue
 
 ```sh
-./simc --module examples/crexx/rot13.sim build/bridge/rot13.smi
-./simc --crexx build/bridge/rot13.smi
-rxc -i build/bridge -o build/bridge/rotate examples/crexx/rotate
-rxas build/bridge/rotate
-rxvm build/bridge/rotate.rxbin build/bridge/rot13.rxbin
+simc --module examples/crexx/rot13.sim bridge/rot13.smi
+simc --crexx bridge/rot13.smi
+rxc -i bridge -o bridge/rotate examples/crexx/rotate
+rxas bridge/rotate
+rxvm bridge/rotate.rxbin bridge/rot13.rxbin
 ```
 
 The caller prints `Uryyb, Jbeyq!` followed by `Hello, World!`. For a native caller, supply the exported library at link time.
 
 ```sh
-rxforge --lean --no-stdlib -o build/bridge/rotate \
-    build/bridge/rotate.rxbin build/bridge/rot13.rxbin
-./build/bridge/rotate
+rxforge --lean --no-stdlib -o bridge/rotate \
+    bridge/rotate.rxbin bridge/rot13.rxbin
+./bridge/rotate
 ```
 
 ### Check the interface

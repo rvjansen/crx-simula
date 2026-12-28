@@ -7,9 +7,9 @@
 Run each step separately when a combined command gives too little information. With a matching SDK, use this known program first.
 
 ```sh
-./simc examples/recursive.sim build/trace.rxas
-rxas build/trace
-rxvm build/trace.rxbin
+simc recursive.sim trace.rxas
+rxas trace
+rxvm trace.rxbin
 ```
 
 The expected result is `5040/7`. The two fields give the factorial and the number of procedure entries. If this succeeds, substitute the failing source and retain its options. Preserve the first diagnostic and the source line preceding it.
@@ -43,13 +43,13 @@ begin
 end
 ```
 
-Run once with each selection, for example `./simc --mode decimal --run steps.sim build/steps.rxbin`. The counts for native, decimal and IBM modes are 27, 28 and 27 respectively. A change of representation affects the accumulated step and the final bound comparison. If the requirement is exactly 28 observations, count them explicitly.
+Run once with each selection, for example `simc --mode decimal --run steps.sim`. The counts for native, decimal and IBM modes are 27, 28 and 27 respectively. A change of representation affects the accumulated step and the final bound comparison. If the requirement is exactly 28 observations, count them explicitly.
 
 ## Read the storage report
 
 ```sh
-./simc --rxbin tests/gcload.sim build/load.rxbin
-SIMULA_GC_STATS=1 rxvm build/load.rxbin
+simc --rxbin tests/gcload.sim load.rxbin
+SIMULA_GC_STATS=1 rxvm load.rxbin
 ```
 
 The setting requests a final collection and writes statistics to standard output. Remove the setting before comparing application reports. Distinguish the total number of allocations from the number of slots acquired and the number of live objects. Many allocations with a stable slot count can indicate successful reuse.

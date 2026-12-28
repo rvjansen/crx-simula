@@ -45,6 +45,7 @@ First edition · Working draft
 
 - [Appendix A. Answers to Exercises](answers.md)
 - [Appendix B. Compiler Command Summary](commands.md)
+- [Appendix C. Building the Compiler from Source](source.md)
 - [Bibliography](bibliography.md)
 - [Index](index.md)
 

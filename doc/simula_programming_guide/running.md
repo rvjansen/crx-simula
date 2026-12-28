@@ -2,11 +2,13 @@
 
 *Simula 67 Programming Guide* · [Contents](README.md) · [Index](index.md)
 
-## Select an installation
+## Prepare the working directory
 
-Complete the [installation check](installation.md#check-the-installation) first. Work in the directory containing the driver and create a subdirectory called `build` for the results. On Windows substitute `.\simc.exe` for `./simc` in the examples.
+The [installation check](installation.md#check-the-installation) leaves you in `shop`. If you start a new session, return to that directory. The examples throughout this book assume that `simc` is on `PATH` and that source files and compiler output share this directory.
 
-## Make the first run
+## Run your first program
+
+Save the following program as `shop.sim` in your working directory.
 
 **Listing 1.1 — `shop.sim`**
 
@@ -20,8 +22,10 @@ begin
 end
 ```
 
+Compile and run the program with this command.
+
 ```sh
-./simc --run shop.sim build/shop.rxbin
+simc --run shop.sim
 ```
 
 **Output**
@@ -30,9 +34,13 @@ end
 Pages  7
 ```
 
-The declaration gives `pages` a type. The assignment forms the total. The next two calls place characters in the same output image. `OUTIMAGE` sends the image. Change the field width from 3 to 5 and run again. The figure moves two positions to the right.
+The declaration on line 2 gives the variable `pages` the type `integer`. The assignment forms the total. The next two calls place characters in the same output image. `OUTIMAGE` sends the image. Change the field width from 3 to 5 and run again. The figure moves two positions to the right.
 
-## Read standard input
+## Program arguments
+
+You can supply values to a program in two ways. The program can read data from standard input while it runs, or you can pass arguments on the command line when you start it.
+
+### Read from standard input
 
 Save this program as `sum.sim`. Each call of ININT reads the next integer from SYSIN.
 
@@ -47,12 +55,12 @@ end;
 ```
 
 ```sh
-echo "10 20" | ./simc --run sum.sim
+echo 10 20 | simc --run sum.sim
 ```
 
-The shell sends one line to the program, which prints `30`. You can also run `./simc --run sum.sim` and type the two numbers, or redirect a file with `< numbers.txt`.
+The shell sends one line to the program, which prints `30`. You can also run `simc --run sum.sim` and type the two numbers. In Bash, Zsh and Command Prompt, `simc --run sum.sim < numbers.txt` reads from a file. In PowerShell, the equivalent is `Get-Content numbers.txt | simc --run sum.sim`.
 
-## Pass program arguments
+### Pass command-line arguments
 
 Use the crx-simula extensions ARGCOUNT and ARGUMENT when each value should keep its position on the command line. Save this example as `args.sim`.
 
@@ -67,7 +75,7 @@ end;
 ```
 
 ```sh
-./simc --run args.sim -- "North Sea" 20
+simc --run args.sim -- "North Sea" 20
 ```
 
 Place `--` after the source and optional output filename. The shell quotes keep `North Sea` together. ARGCOUNT is 2 and ARGUMENT(2) returns the text `20`. The program prints two lines.
@@ -83,25 +91,39 @@ To run the saved bytecode, use the runner's `-a` separator. A native executable 
 
 ```sh
 rxlean args.rxbin -a "North Sea" 20
-./simc --native args.sim build/args
-./build/args "North Sea" 20
+simc --native args.sim
+./args "North Sea" 20
 ```
 
-## Keep the right product
+Here `./args` runs the executable you just created in `shop`. On Windows the equivalent is `.\args.exe`. The compiler itself is already on `PATH`.
 
-| If you want to… | Issue this command |
+## Compiler output files
+
+The compiler can produce three kinds of files from `shop.sim`. The choice depends on how you plan to use the result.
+
+| Compiler command | Output file |
 | --- | --- |
-| Inspect generated instructions | `./simc shop.sim build/shop.rxas` |
-| Save bytecode for later | `./simc --rxbin shop.sim build/shop.rxbin` |
-| Run saved bytecode with the SDK | `rxvm build/shop.rxbin` |
-| Run saved bytecode with the package | `./rxlean build/shop.rxbin` |
-| Produce a host executable | `./simc --native shop.sim build/shop` |
+| `simc --rxas shop.sim` | `shop.rxas` contains the generated assembly instructions. |
+| `simc --rxbin shop.sim` | `shop.rxbin` contains bytecode for a cREXX runner. |
+| `simc --native shop.sim` | `shop` (`shop.exe` on Windows) runs directly on the host platform. |
 
-With the SDK you may assemble the saved RXAS separately by issuing `rxas build/shop`. This makes it possible to distinguish translation from assembly failures. A native executable is built for the host platform. Native **arithmetic** is a separate choice and applies to either kind of executable.
+The base package runs the saved bytecode with `rxlean shop.rxbin`. The SDK uses `rxvm shop.rxbin`.
+
+The SDK also lets you assemble the `.rxas` file separately with `rxas shop`. This helps identify whether an error occurred during translation or assembly.
+
+Native **arithmetic** is a separate option available for both bytecode and native executables.
 
 ## Recognize an unsuccessful translation
 
-Remove the separator after `integer pages` and translate again. The diagnostic may identify the next name because that is where the compiler discovers that the declaration cannot continue. Restore the separator before proceeding.
+If you omit the semicolon after `integer pages` on line 2 of `shop.sim`, the command `simc --run shop.sim` produces this message.
+
+```text
+Line 3: Expected ; near [PAGES]
+```
+
+The compiler reports line 3 because it encounters `pages` at the start of the assignment while still expecting a semicolon. The correction belongs at the end of line 2, where the declaration should read `integer pages;`.
+
+The message shows `PAGES` because the compiler converts identifiers to upper case as it reads them. In Simula, `pages`, `Pages` and `PAGES` all name the same variable.
 
 The driver publishes a new output file only after a successful build. A file left after a failed translation may therefore be an older program. In a command procedure use `&&` between compilation and execution, or select `--run`.
 
