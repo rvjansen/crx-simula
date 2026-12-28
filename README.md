@@ -267,7 +267,8 @@ already stored in REAL retains its short rounding when widened. See the
 
 ## UTF-8 and character handling
 
-Save source as UTF-8 without a BOM. Text positions count Unicode code
+Save source as UTF-8 without a BOM (the default) or select EBCDIC input
+with `--source-encoding cp1047`. Text positions count Unicode code
 points. Identifiers use ASCII. Use `--charset unicode` or `--charset ebcdic`
 to select how CHAR, RANK and CHARACTER comparisons work.
 
@@ -296,9 +297,10 @@ current cursors may differ.
 For IBM conventions use the *Simula Programmer’s Guide* for
 360/370, especially Appendix A, “Hardware representation of the source
 language”. [hello.sim](examples/hello.sim) uses the source from the
-guide's SIMCG smoke test. Supply decoded text with one record per line.
+guide's SIMCG smoke test. Supply one record per line. For example,
+`./simc --source-encoding cp1047 --cards deck.sim` reads an IBM-1047 deck.
 Use `./simc --cards deck.sim` to discard columns after 72, including
-sequence numbers. In `--mode ibm370`, simc also accepts a single decoded
+sequence numbers. In `--mode ibm370`, simc also accepts a single
 [job deck](doc/simula_programming_guide/migration.md#run-a-job-deck-directly)
 starting with `//`. It compiles the in-stream `//SIM.SYSIN DD *` or
 `//SYSIN DD *` source. With `--run`, an optional following `//GO.SYSIN DD *`

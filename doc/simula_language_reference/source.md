@@ -29,13 +29,25 @@ The result is `38`. The two variables occupy separate storage. On leaving the in
 
 ## Source records
 
-Supply decoded source, one physical record per line. A new line is white space between tokens. It does not terminate a statement. A semicolon separates statements. A dollar sign is also accepted as a separator. A separator immediately before `END` permits an empty final statement.
+Supply one physical source record per line. The default encoding is UTF-8 without a byte order mark. For EBCDIC code page 1047, use `--source-encoding cp1047`. Either X'15' or X'25' ends a line in CP1047. The compiler decodes the entire file before processing cards or job control statements.
 
-`--cards` retains columns 1 through 72 before scanning. Columns 73 onward may then contain sequence numbers. Job control statements and data records must be separated from source before compilation. `--sysin-cards` concerns records read by the executing program.
+For example, to compile and run a CP1047 source file with sequence numbers in columns 73 through 80, use
+
+```sh
+./simc --source-encoding cp1047 --cards --run sample.sim
+```
+
+The `--charset` option controls character operations in the running program. It does not select the source encoding.
+
+A new line is white space between tokens. It does not terminate a statement. A semicolon separates statements. A dollar sign is also accepted as a separator. A separator immediately before `END` permits an empty final statement.
+
+`--cards` retains columns 1 through 72 before scanning. Columns 73 onward may then contain sequence numbers. With `--mode ibm370`, the driver can extract source and in-stream data from a [job deck](../simula_programming_guide/migration.md#run-a-job-deck-directly). `--sysin-cards` concerns records read by the executing program.
 
 ## Identifiers
 
-An identifier begins with an ASCII letter. Following characters may be letters, decimal digits or underscores. The default scanner converts letters to upper case and retains the first twelve characters. `customerCodeA` and `customerCodeB` therefore designate the same name. `--cim` retains the suffix. Use consistent options when compiling related members.
+An identifier begins with a letter (A–Z or a–z). Subsequent characters may be letters, decimal digits (0–9) or underscores. These rules apply to both UTF-8 and EBCDIC CP1047 source files. Accented letters and other national characters are not permitted in identifiers.
+
+The default scanner converts letters to upper case and retains the first twelve characters. `customerCodeA` and `customerCodeB` therefore designate the same name. `--cim` retains the suffix. Use consistent options when compiling related members.
 
 ## Comments
 
@@ -57,7 +69,9 @@ A leading sign is an operator. In particular, distinguish the ampersand adjoinin
 
 ## Execution
 
-Entry to a block creates an activation. Recursive entry creates another activation with its own local variables. A procedure declared in a block can refer to these variables. A local object can retain access to its declaring activation after normal return. A label in that activation nevertheless ceases to be a valid transfer destination. See [Storage and limits](limits.md).
+Each time a block or procedure runs, it has its own set of local variables. One such execution is called an **activation**. For example, if a procedure calls itself, the two calls have separate copies of each local variable.
+
+A procedure declared inside a block can refer to the block’s local variables. An object of a class declared in the block can retain access to those variables after the block finishes. Once the block finishes, however, a `GO TO` can no longer transfer control to a label in that activation. See [Storage and limits](limits.md).
 
 ---
 

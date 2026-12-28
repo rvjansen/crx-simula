@@ -8,7 +8,7 @@ An old job prints the right page totals but sorts customer codes in the wrong or
 
 | When | Selection |
 | --- | --- |
-| Reading source | `--cards` and `--cim` affect what reaches the parser and the names it sees. |
+| Reading source | `--source-encoding utf-8` (default) or `--source-encoding cp1047` selects the input encoding. `--cards` and `--cim` affect what reaches the parser and the names it sees. |
 | Binding declarations | Each `--lib` adds a directory to the [member search path](members.md#search-several-libraries). `--ibm-scope` restricts certain declarations and accesses. |
 | Generating operations | `--mode`, `--digits`, `--charset` and `--ibm-labels` affect the generated program. |
 | Generating input support | `--sysin-cards` determines how SYSIN will present the data when the program runs. |

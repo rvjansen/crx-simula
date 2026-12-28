@@ -6,7 +6,7 @@
 
 A job listing can contain control statements, program text and data. For a multi-step deck or a translation outside IBM mode, make a separate file for the Simula source. Retain the data records in their original order in another file. Make a note of each DD name, record format and logical record length. Translate the control information into compiler options and host file selections.
 
-If the original bytes are in an EBCDIC code page, decode the source to UTF-8 before translation. Selecting `--charset ebcdic` alone cannot make an EBCDIC source deck readable.
+For IBM-1047 source, use `./simc --source-encoding cp1047 --run sample.sim`. For a job deck the same encoding applies to JCL, source and in-stream data. If the host already converts the file to UTF-8, use the default. Convert other EBCDIC code pages to UTF-8 before translation. Selecting `--charset ebcdic` alone cannot make an EBCDIC source deck readable.
 
 ## Run a job deck directly
 

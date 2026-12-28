@@ -8,6 +8,13 @@ printf '0\n' >build/arguments.expected
 diff -u build/arguments.expected build/arguments.actual
 echo "PASS command-line arguments"
 
+# IBM-1047 brackets, caret and NOT differ from CP037. Test NL and LF.
+printf '\202\205\207\211\225\100\154\025\226\244\243\243\205\247\243\115\177\255\275\137\260\121\177\135\136\100\154\045\226\244\243\211\224\201\207\205\100\205\225\204' >build/1047.sim
+./simc --source-encoding cp1047 --run build/1047.sim build/1047.rxbin >build/1047.actual
+printf '[]^¬é\n' >build/1047.expected
+diff -u build/1047.expected build/1047.actual
+echo "PASS CP1047 source"
+
 check() {
     stem=build/$(basename "$1" .sim)
     if [ "$#" -eq 3 ]; then

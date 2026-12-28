@@ -26,7 +26,7 @@ build/compiler/simc.rxbin: build/compiler/simc.crexx build/compiler/simula.rxbin
 	rxas-boot build/compiler/simc
 
 # Keep downloaded SDKs, packaged toolchains and unrelated work in build/.
-TEST_STEMS := bad bounds cards concat-fixed env-ebcdic forced solve-ebcdic
+TEST_STEMS := 1047 bad bounds cards concat-fixed env-ebcdic forced solve-ebcdic
 BUILD_STEMS := simc simula check $(TEST_STEMS) $(basename $(notdir $(wildcard examples/*.sim tests/*.sim)))
 
 .PHONY: clean

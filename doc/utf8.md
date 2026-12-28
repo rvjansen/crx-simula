@@ -1,7 +1,8 @@
 # UTF-8 in the Simula compiler
 
 Use **UTF-8 without a byte order mark** for source and ordinary host text
-files. Simula text positions count Unicode code points. Identifiers use
+files by default. For IBM-1047 source or job decks, use
+`--source-encoding cp1047`. Simula text positions count Unicode code points. Identifiers use
 ASCII. The `--charset` option controls `CHAR`, `RANK` and CHARACTER
 comparisons. It leaves source encoding, TEXT operations and file
 formats unchanged.
