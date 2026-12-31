@@ -22,7 +22,7 @@ build/compiler/simc.crexx: simc.crexx FORCE
 	@if cmp -s $@.tmp $@; then $(RM) $@.tmp; else mv $@.tmp $@; fi
 
 build/compiler/simc.rxbin: build/compiler/simc.crexx build/compiler/simula.rxbin
-	rxc -i build/compiler -o build/compiler/simc build/compiler/simc
+	rxc -i build/compiler -o build/compiler/simc.rxas build/compiler/simc.crexx
 	rxas-boot build/compiler/simc
 
 # Keep downloaded SDKs, packaged toolchains and unrelated work in build/.
@@ -80,7 +80,7 @@ jesimport: build/check.rxbin
 
 build/check.rxbin: tests/check.crexx
 	mkdir -p build
-	rxc -o build/check tests/check
+	rxc -o build/check tests/check.crexx
 	rxas build/check
 
 .PHONY: compat cases seven precision hercules
@@ -125,7 +125,7 @@ build/hashkeys/hashkey.smi: tests/compat/sources/abstract-type-1.simula build/ha
 
 build/treemap-bench.rxbin: tests/treemap-bench.crexx
 	mkdir -p build
-	rxc -o build/treemap-bench tests/treemap-bench
+	rxc -o build/treemap-bench tests/treemap-bench.crexx
 	rxas build/treemap-bench
 
 # Local macOS releases use the current user's Keychain.
@@ -166,12 +166,22 @@ wasi: wasi-compiler
 	cp build/wasi/runner/simrun.wasm build/wasi/
 	python3 wasi/package.py "$(CREXX_SOURCE)"
 
-build/wasi/simc.wasm: simula.crexx wasi/frontend.awk wasi/emcc.sh wasi/unsupported.c
+# Use an SDK archive when available. Otherwise build locally without staging
+# any files into the user's cREXX installation.
+WASM_RUNTIME ?= $(or $(wildcard $(SDK_BIN)/librxlean_forge_wasm.a),build/wasi/runtime/librxlean_forge_wasm.a)
+
+build/wasi/runtime/librxlean_forge_wasm.a:
+	emcmake "$(CMAKE)" -S "$(CREXX_SOURCE)/ports/ui-web-wasm" -B build/wasi/runtime -G Ninja -DCMAKE_BUILD_TYPE=Release -DCREXX_GENERATED_DIR="$(CREXX_BUILD)/generated"
+	"$(CMAKE)" --build build/wasi/runtime --target rxlean_forge_wasm
+
+build/wasi/simula.rxbin: simula.crexx wasi/frontend.awk
 	mkdir -p build/wasi
 	awk -f wasi/frontend.awk simula.crexx > build/wasi/simula.crexx
-	rxc -o build/wasi/simula build/wasi/simula
+	rxc -o build/wasi/simula.rxas build/wasi/simula.crexx
 	rxas-boot build/wasi/simula
-	rxforge --target=wasi --cc "$(CURDIR)/wasi/emcc.sh" --no-stdlib -O1 -o $@ build/wasi/simula.rxbin "$(SDK_BIN)/library.rxbin"
+
+build/wasi/simc.wasm: build/wasi/simula.rxbin wasi/emcc.sh wasi/unsupported.c $(WASM_RUNTIME)
+	rxforge --target=wasi --wasm-runtime "$(abspath $(WASM_RUNTIME))" --cc "$(CURDIR)/wasi/emcc.sh" --no-stdlib -O1 -o $@ build/wasi/simula.rxbin "$(SDK_BIN)/library.rxbin"
 
 test-wasi: wasi $(SIMC)
 	./$(SIMC) examples/recursive.sim build/wasi/native.rxas

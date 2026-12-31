@@ -9,7 +9,7 @@ mkdir first 'second lib' moved
 rxc -o first/math "$root/tests/crexxnumeric"
 rxas first/math
 sed 's/namespace math /namespace other /' "$root/tests/crexxnumeric.crexx" >other.crexx
-rxc -o other other
+rxc -o other.rxas other.crexx
 rxas other
 mv other.rxbin 'second lib/'
 client="$root/tests/crexxapp.sim"

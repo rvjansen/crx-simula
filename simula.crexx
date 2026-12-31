@@ -1314,27 +1314,27 @@ sdknumber: procedure = .string expose backend
   if left(value,1) = 'I' then do
     if expected = 'D' then do
       call emit 'copy' tmp || ',' || reg(value)
-      call emit 'itod' tmp
+      call emit 'itod' tmp || ',' || tmp
     end
     else do
       /* numericline lowers itof to itod in the decimal-backed modes. */
       call emit 'itof' tmp || ',' || reg(value)
-      if backend <> 'native' then call emit 'dtof' tmp
+      if backend <> 'native' then call emit 'dtof' tmp || ',' || tmp
     end
     return tmp
   end
   if realtype(left(value,1)) = 0 then call fail 'SIM936','Expected numeric cREXX argument'
   item = asreal(value,'Q')
   call emit 'copy' tmp || ',' || reg(item)
-  if backend = 'native' & expected = 'D' then call emit 'ftod' tmp
-  if backend <> 'native' & expected = 'F' then call emit 'dtof' tmp
+  if backend = 'native' & expected = 'D' then call emit 'ftod' tmp || ',' || tmp
+  if backend <> 'native' & expected = 'F' then call emit 'dtof' tmp || ',' || tmp
   return tmp
 
 sdkreal: procedure = .string expose backend
   arg result = .string
   dest = reg(result)
-  if backend = 'native' & left(result,1) = 'D' then call emit 'dtof' dest
-  if backend <> 'native' & left(result,1) = 'F' then call emit 'ftod' dest
+  if backend = 'native' & left(result,1) = 'D' then call emit 'dtof' dest || ',' || dest
+  if backend <> 'native' & left(result,1) = 'F' then call emit 'ftod' dest || ',' || dest
   if backend = 'ibm370' then do
     call emit 'call2' dest || ',hround(),' || dest || ',g47'
     return 'Q' || substr(result,2)
@@ -3118,7 +3118,7 @@ renderfield: procedure = .string expose realused backend
     if realtype(left(x,1)) then x = rounded(x)
     call checktype x,'I'
     call emit 'copy' buf || ',' || reg(x)
-    call emit 'itos' buf
+    call emit 'itos' buf || ',' || buf
     if fn = 'OUTFRAC' then call emit 'call2' buf || ',fraction(),' || buf || ',' || reg(precision)
   end
   else do
@@ -4890,7 +4890,7 @@ rounded: procedure = .string
   call emit 'fadd' r || ',' || reg(x) || ',0.5'
   call emit done || ':'
   call emit 'fidiv' r || ',' || r || ',1.0'
-  call emit 'ftoi' r
+  call emit 'ftoi' r || ',' || r
   return result
 
 extremum: procedure = .string expose tok names slots
@@ -5358,7 +5358,7 @@ entier: procedure = .string
   r = reg(result)
   check = reg(fresh('F'))
   call emit 'fidiv' r || ',' || reg(x) || ',1.0'
-  call emit 'ftoi' r
+  call emit 'ftoi' r || ',' || r
   call emit 'itof' check || ',' || r
   call emit 'fgt' check || ',' || check || ',' || reg(x)
   call emit 'isub' r || ',' || r || ',' || check
@@ -5472,11 +5472,13 @@ inputruntime: procedure expose syscards cardimage
   say ' load g7,0'
   say ' load g8,0'
   say 'readpoint:'
-  say ' freadcdpt r1,g1'
+  say ' freadcdpt r3,g1'
   say ' ferror r2,g1'
   say ' ichkrng r2,0,0'
   say ' feof r2,g1'
   say ' brt endinput,r2'
+  say ' load r4,0'
+  say ' strchar r1,r3,r4'
   say ' ieq r2,r1,10'
   say ' brt recorddone,r2'
   say ' ieq r2,r1,13'
@@ -5599,7 +5601,7 @@ inputruntime: procedure expose syscards cardimage
   say ' br realstart'
   say 'realend:'
   say ' brf badreal,r2'
-  say numericline('stof r1',0)
+  say numericline('stof r1,r1',0)
   say ' ret r1'
   say 'badreal:'
   say ' say "ZYQ801 Invalid real input"'
@@ -6065,7 +6067,7 @@ realruntime: procedure
   say ' fmult r7,r1,r7'
   say ' fadd r7,r7,0.5'
   say ' fidiv r7,r7,1.0'
-  say ' ftoi r7'
+  say ' ftoi r7,r7'
   say ' idiv r8,r7,r6'
   say ' brf whole,a4'
   say ' ine r5,r8,10'
@@ -6073,7 +6075,7 @@ realruntime: procedure
   say ' load r8,1'
   say ' iadd r4,r4,1'
   say 'whole:'
-  say ' itos r8'
+  say ' itos r8,r8'
   say ' brf unsigned,r3'
   say ' concat r8,"-",r8'
   say 'unsigned:'
@@ -6081,7 +6083,7 @@ realruntime: procedure
   say ' concat r8,r8,"."'
   say ' imod r9,r7,r6'
   say ' iadd r9,r9,r6'
-  say ' itos r9'
+  say ' itos r9,r9'
   say ' load r10,1'
   say ' substring r11,r9,r10,r2'
   say ' append r8,r11'
@@ -6105,7 +6107,7 @@ outputtail: procedure
   say ' brf expappend,r5'
   say ' concat r8,r8,"0"'
   say 'expappend:'
-  say ' itos r4'
+  say ' itos r4,r4'
   say ' append r8,r4'
   say 'align:'
   say ' ret r8'
@@ -7103,7 +7105,7 @@ eventruntime: procedure expose transfers debug
     say ' load g121,20'
     say ' load g118,"SIMULATION CLOCK"'
     say ' copy g119,g14'
-    say ' ' || dbconvert('F') 'g119'
+    say ' ' || dbconvert('F') 'g119,g119'
     say ' concat g119," = ",g119'
     say ' call db_event()'
   end
@@ -7235,7 +7237,7 @@ statisticsruntime: procedure expose libraryused
     say numericline('flt r1,r3,1.0',0)
     say ' brt poisdone,r1'
     say numericline('fidiv r2,r3,1.0',0)
-    say numericline('ftoi r2',0)
+    say numericline('ftoi r2,r2',0)
     say 'poisdone:'
     say ' ret r2'
   end
@@ -7249,7 +7251,7 @@ statisticsruntime: procedure expose libraryused
     /* Integer loop control also works when decimal precision is too
        small to distinguish the shape from the shape minus one. */
     say numericline('fidiv r5,a2,1.0',0)
-    say numericline('ftoi r5',0)
+    say numericline('ftoi r5,r5',0)
     say numericline('itof r2,r5',0)
     say numericline('fsub r2,a2,r2',0)
     say numericline('load r3,0.0',0)
@@ -8141,8 +8143,8 @@ libraryruntime: procedure expose timed libraryused
     say ' iadd r2,r2,r4'
     say ' iadd r2,r2,r3'
     say ' iadd r1,r1,100'
-    say ' itos r1'
-    say ' itos r2'
+    say ' itos r1,r1'
+    say ' itos r2,r2'
     say ' load r7,1'
     say ' load r8,2'
     say ' substring r9,r1,r7,r8'
@@ -8849,9 +8851,9 @@ numericline: procedure = .string expose backend
     if hexop & a <> '0.0' then result = result || nl || 'call2' dest || ',hround(),' || dest || ',' || scale
     return result
   end
-  if op = 'itof' then return 'copy' dest || ',' || a || nl || 'itod' dest
-  if op = 'ftoi' then return 'dtoi' dest
-  if op = 'stof' then return 'stod' dest
+  if op = 'itof' then return 'itod' dest || ',' || a
+  if op = 'ftoi' then return 'dtoi' dest || ',' || a
+  if op = 'stof' then return 'stod' dest || ',' || a
   if op = 'attrgetf' then return 'call2' dest || ',decget(),' || b || ',' || a
   if op = 'attrsetf' then do
     if b = '0.0' then return 'call2 g51,deczero(),' || dest || ',' || a
@@ -8919,7 +8921,7 @@ binaryrealruntime: procedure expose backend workingdigits
   say numericline('fmult r1,r1,r6',0)
   say numericline('fidiv r7,r1,1.0',0)
   say numericline('fsub r8,r1,r7',0)
-  say numericline('ftoi r7',0)
+  say numericline('ftoi r7,r7',0)
   say numericline('flt r4,r8,0.5',0)
   say ' brt hfpheader,r4'
   say ' iadd r7,r7,1'
@@ -9335,7 +9337,7 @@ decimaloutput: procedure expose backend
   say ' didiv r13,r1,1.0d'
   say ' dsub r1,r1,r13'
   say ' dmult r1,r1,10.0d'
-  say ' dtoi r13'
+  say ' dtoi r13,r13'
   say ' copy r12,r13'
   say 'dpush:'
   say ' igt r5,r11,r9'
@@ -9689,7 +9691,7 @@ ioruntime: procedure expose libraryused
     say ' br filereadend'
     say 'filereadnext:'
     say ' copy r5,r3'
-    say ' freadcdpt r3,r1'
+    say ' call1 r3,hostpoint(),r1'
     say ' ferror r8,r1'
     say ' ichkrng r8,0,0'
     say ' feof r2,r1'
@@ -10059,13 +10061,22 @@ ioruntime: procedure expose libraryused
   say ' bgetu8 r3,r2,r1'
   say 'octetend:'
   say ' ret r3'
+  /* FREADCDPT returns a string. Keep the integer lookahead used by files. */
+  say 'hostpoint() .locals=4'
+  say ' freadcdpt r1,a1'
+  say ' load r2,0'
+  say ' strlen r3,r1'
+  say ' brf hostend,r3'
+  say ' strchar r2,r1,r2'
+  say 'hostend:'
+  say ' ret r2'
   say 'firstpoint() .locals=4'
   say ' attrgeti r1,a1,g58'
   say ' brf firsthost,r1'
   say ' call1 r2,readoctet(),a2'
   say ' ret r2'
   say 'firsthost:'
-  say ' freadcdpt r2,a2'
+  say ' call1 r2,hostpoint(),a2'
   say ' ret r2'
   say 'accessmode() .locals=6'
   say ' strupper r1,a2'
@@ -10131,7 +10142,7 @@ ioruntime: procedure expose libraryused
   say 'readpointio() .locals=6'
   say ' attrgeti r1,a1,g58'
   say ' brt rawpoint,r1'
-  say ' freadcdpt r1,a2'
+  say ' call1 r1,hostpoint(),a2'
   say ' ret r1'
   say 'rawpoint:'
   say ' call1 r1,readoctet(),a2'
@@ -10538,7 +10549,7 @@ gcruntime: procedure expose safepoints gcroots gcclasses system
     else if src = 'texts' then say ' isub r1,g0,g89'
     else if src = 'frames' then say ' getattrs r1,g81'
     else say ' copy r1,' || src
-    say ' itos r1'
+    say ' itos r1,r1'
     say ' sayx "GC ' || label || '="'
     say ' say r1'
   end
@@ -10651,7 +10662,7 @@ dbvalue: procedure
   arg item = .string
   call emit 'copy g119,' || reg(item)
   op = dbconvert(left(item,1))
-  if op <> '' then call emit op 'g119'
+  if op <> '' then call emit op 'g119,g119'
   if left(item,1) = 'R' then call emit 'concat g119,"#",g119'
   return
 
@@ -10914,7 +10925,7 @@ dbruntime: procedure expose dbopts dbsites dbclasses
   say ' brt db_finished,r2'
   say ' attrgeti r3,r1,g122'
   say ' brf db_unused,r3'
-  say ' itos r3'
+  say ' itos r3,r3'
   say ' attrgets r4,r1,g123'
   say ' concat g118,r3," "'
   say ' concat g118,g118,r4'
@@ -10952,14 +10963,14 @@ dbobjects: procedure expose dbclasses
     say ' ieq r2,r3,' || word(spec,1)
     say ' brf db_other' || j || ',r2'
     say ' copy r4,r1'
-    say ' itos r4'
+    say ' itos r4,r4'
     say ' concat g118,"' || word(spec,2) || ' #",r4'
     do k = 3 to words(spec) by 2
       field = word(spec,k+1)
       if pos(left(field,1),'IFQRSBC') = 0 then iterate
       say numericline('attrget' || component(field) 'r4,r1,' || reg(field),0)
       op = dbconvert(left(field,1))
-      if op <> '' then say ' ' || op 'r4'
+      if op <> '' then say ' ' || op 'r4,r4'
       say ' concat g118,g118,"  ' || word(spec,k) || '="'
       say ' concat g118,g118,r4'
     end

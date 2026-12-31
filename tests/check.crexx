@@ -64,12 +64,12 @@ readfile: procedure = .string
   if handle = 0 then call fail 'Cannot read' path
   data = ''
   eof = 0
-  cp = 0
+  cp = ''
   do forever
     assembler freadcdpt cp,handle
     assembler feof eof,handle
     if eof then leave
-    assembler appendchar data,cp
+    data = data || cp
   end
   assembler fclose eof,handle
   return data
@@ -326,7 +326,7 @@ reject: procedure expose work
   call equal readfile(out),'original'
   return
 
-corpus: procedure expose testroot work nl htab label
+corpus: procedure expose testroot work nl htab label refdata
   arg suite = .string
   compiler = './simc'
   driver = '"$OLDPWD/simc"'
