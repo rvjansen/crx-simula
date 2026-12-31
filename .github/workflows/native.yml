@@ -42,7 +42,7 @@ jobs:
           arch: x64
       - name: Cache the pinned cREXX SDK
         id: sdk
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: |
             crexx-build/bin
@@ -57,6 +57,14 @@ jobs:
         if: steps.sdk.outputs.cache-hit != 'true'
         shell: bash
         run: bash .github/scripts/build-sdk.sh crexx-src crexx-build ${{ matrix.platform }}
+      - name: Save the SDK before testing the Simula packages
+        if: steps.sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            crexx-build/bin
+            crexx-build/LICENSE
+          key: ${{ steps.sdk.outputs.cache-primary-key }}
       - name: Package compiler and run recursive Simula example
         shell: bash
         run: bash .github/scripts/native.sh crexx-build ${{ matrix.platform }}

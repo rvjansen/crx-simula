@@ -10,7 +10,7 @@ permissions:
 jobs:
   wasi:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 180
     env:
       CREXX_SOURCE: ${{ github.workspace }}/crexx-src
       CREXX_BUILD: ${{ github.workspace }}/crexx-build
@@ -36,7 +36,17 @@ jobs:
           echo "$PWD/$archive" >> "$GITHUB_PATH"
           ./emsdk/emsdk install 7.0.5
           ./emsdk/emsdk activate 7.0.5
-      - name: Build matching cREXX host tools and headers
+      # Match the native Linux x64 cache exactly. Never save a partial WASI host SDK there.
+      - uses: actions/cache/restore@v4
+        id: host
+        with:
+          path: |
+            crexx-build/bin
+            crexx-build/LICENSE
+          key: crexx-ubuntu-24.04-${{ hashFiles('.github/scripts/build-sdk.sh') }}
+      - name: Prepare matching cREXX host tools and headers
+        env:
+          CACHE_HIT: ${{ steps.host.outputs.cache-hit }}
         run: |
           bash .github/scripts/build-sdk.sh "$CREXX_SOURCE" "$CREXX_BUILD" wasi
           echo "$CREXX_BUILD/bin" >> "$GITHUB_PATH"

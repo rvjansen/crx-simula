@@ -30,6 +30,8 @@ cmake -S "$src" -B "$sdk" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DENABLE_LLAMA=OFF \
     -DCREXX_BUILD_RESEARCH_COMPILERS=OFF -DENABLE_PARSER_MODE=OFF \
     -DCREXX_BUILD_COMMIT="$revision" -DCREXX_ENABLE_JIT=ON -DLLVM_DIR="$llvm"
+# CMake generates matching headers even when the native host tools were restored.
+if [[ $platform == wasi && ${CACHE_HIT:-} == true ]]; then exit 0; fi
 targets=(rxc rxas-boot rxforge rxvm_jit_orc rxlean_forge_lib fs_provider_package library)
 if [[ $platform != wasi ]]; then
     targets+=(rxas rxdas rxvm rxlean rxvml rxpashim id_provider_package
