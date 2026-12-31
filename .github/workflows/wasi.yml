@@ -21,12 +21,6 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          repository: adesutherland/CREXX
-          ref: 227f77d70dd4e5400714bae68f41ade8345b358b
-          path: crexx-src
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
           repository: emscripten-core/emsdk
           ref: 5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd # 7.0.5
           path: emsdk
@@ -42,21 +36,9 @@ jobs:
           echo "$PWD/$archive" >> "$GITHUB_PATH"
           ./emsdk/emsdk install 7.0.5
           ./emsdk/emsdk activate 7.0.5
-      # Configure for generated headers, then stage the same host tools as native.yml.
-      - name: Prepare matching cREXX headers and Linux SDK
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build matching cREXX host tools and headers
         run: |
-          gh api repos/adesutherland/CREXX/releases/assets/937430166 \
-            -H 'Accept: application/octet-stream' > sdk.zip
-          echo '8a42cf2c4ee39227315026c1a70762077b407bceed9de7f26b021a673204b1ee  sdk.zip' | sha256sum -c -
-          unzip -q sdk.zip 'CREXX-linux-x64/bin/*'
-          cmake -S "$CREXX_SOURCE" -B "$CREXX_BUILD" -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DENABLE_LLAMA=OFF \
-            -DCREXX_BUILD_RESEARCH_COMPILERS=OFF -DENABLE_PARSER_MODE=OFF \
-            -DCREXX_BUILD_COMMIT="$(git -C "$CREXX_SOURCE" rev-parse HEAD)" \
-            -DCREXX_ENABLE_JIT=ON -DLLVM_DIR="$(llvm-config-18 --cmakedir)"
-          cp -a CREXX-linux-x64/bin/. "$CREXX_BUILD/bin/"
+          bash .github/scripts/build-sdk.sh "$CREXX_SOURCE" "$CREXX_BUILD" wasi
           echo "$CREXX_BUILD/bin" >> "$GITHUB_PATH"
       - name: Build Forge runtime and test the offline package
         run: |

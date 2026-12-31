@@ -8,10 +8,9 @@ and removes a private work directory. Install GNU coreutils for
 
 ## Test the distributable toolchain
 
-The [native workflow](../.github/workflows/native.yml) pins cREXX SDK
-archives from commit `227f77d70dd4e5400714bae68f41ade8345b358b`.
-The Linux asset is a rolling snapshot. When refreshing the SDK, update
-the asset IDs and SHA-256 values together and check the archive roots.
+The native and WASI workflows build cREXX from the same commit pinned
+in [build-sdk.sh](../.github/scripts/build-sdk.sh). Updating that revision
+also changes the native SDK cache keys.
 Use the full SDK only on the build machine. For example, from the
 repository root on Apple Silicon, run
 

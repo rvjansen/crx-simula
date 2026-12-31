@@ -22,28 +22,20 @@ for cpu in "${slices[@]}"; do
 done
 for cpu in "${slices[@]}"; do
     platform=macos-$cpu
-    # Match the matrix entry, including the asset ID in the cache key.
-    pin=$(awk -v platform="$platform" '
-        $1=="platform:" { selected=($2==platform) }
-        selected && $1=="asset:" { id=$2 }
-        selected && $1=="sha256:" { print id, $2; exit }
-    ' .github/workflows/native.yml)
-    read -r asset digest <<< "$pin"
-    [[ $asset =~ ^[0-9]+$ && $digest =~ ^[0-9a-f]{64}$ ]] || exit 1
-    zip="build/release-sdk/$asset.zip"
-    if [[ ! -f $zip ]]; then
-        curl -fsSL --retry 3 -H 'Accept: application/octet-stream' \
-            "https://api.github.com/repos/adesutherland/CREXX/releases/assets/$asset" -o "$work/sdk.zip"
-        echo "$digest  $work/sdk.zip" | shasum -a 256 -c -
-        mv "$work/sdk.zip" "$zip"
+    key=$(shasum -a 256 .github/scripts/build-sdk.sh | cut -d' ' -f1)
+    sdk="$PWD/build/release-sdk/$platform-$key"
+    if [[ ! -f $sdk/.complete ]]; then
+        prefix=/usr/local
+        if [[ $cpu == arm64 ]]; then prefix=/opt/homebrew; fi
+        PATH="$prefix/bin:$PATH" arch "-$cpu" /bin/bash .github/scripts/build-sdk.sh \
+            "$sdk-src" "$sdk" "$platform"
+        touch "$sdk/.complete"
     fi
-    echo "$digest  $zip" | shasum -a 256 -c -
-    unzip -q "$zip" -d "$work"
     # Apple's cc can still default to arm64 when invoked under Rosetta.
     mkdir "$work/cc-$cpu"
     printf '#!/bin/sh\nexec /usr/bin/arch -%s /usr/bin/cc -arch %s "$@"\n' "$host_cpu" "$cpu" > "$work/cc-$cpu/cc"
     chmod +x "$work/cc-$cpu/cc"
-    PATH="$work/cc-$cpu:$PATH" arch "-$cpu" /bin/bash .github/scripts/native.sh "$work/CREXX-sdk-$platform" "$platform"
+    PATH="$work/cc-$cpu:$PATH" arch "-$cpu" /bin/bash .github/scripts/native.sh "$sdk" "$platform"
 done
 if [[ $target == x86_64 ]]; then exit 0; fi
 

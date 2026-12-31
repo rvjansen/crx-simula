@@ -1,5 +1,5 @@
 /* Run from the isolated SDK work directory created by native.sh. */
-options levell
+options levelb
 import rxfnsb
 import _rxsysb
 

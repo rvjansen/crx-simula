@@ -42,9 +42,11 @@ On Apple silicon with Rosetta installed, use these targets from the repository r
 | Intel | `make sign-intel` | `make notarize-intel` | `make release-intel` |
 | Apple silicon and Intel | `make sign-universal` | `make notarize-universal` | `make release-universal` |
 
-The Intel and universal targets download the cREXX SDKs pinned in
-`.github/workflows/native.yml`. The ZIPs are cached under `build/release-sdk`
-and verified against SHA-256 on every build. The SDK tools run under
+The Intel and universal targets build the cREXX revision pinned in
+`.github/scripts/build-sdk.sh` and cache the SDKs under `build/release-sdk`.
+Each architecture needs its own Homebrew, CMake and Ninja. The upstream
+script selects LLVM 18 on Intel and unversioned LLVM on Apple silicon.
+The SDK tools run under
 their own architecture. The build runs Apple's C compiler on the host CPU
 and selects the output architecture with `-arch`. This lets Rosetta builds
 use ARM-only Command Line Tools without changing `xcode-select`.
