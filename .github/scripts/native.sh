@@ -25,6 +25,8 @@ if [[ $platform == windows-x64 ]]; then
     cp "$sdk/bin/"{rxas-boot.exe,vcruntime140.dll} "$work/package/bin/"
     cp "$sdk/bin/"{rxlean.exe,vcruntime140.dll} "$work/package/"
     cp "$sdk/bin/"{rxforge.exe,rxlean_forge.lib,rxvm_jit_orc.dll,msvcp140.dll,vcruntime140.dll,vcruntime140_1.dll} "$work/addon/forge/"
+    # The lean linker needs the Win32 imports used by rxid and rxplatform.
+    printf '%s\n' advapi32.lib user32.lib > "$work/addon/forge/crexx_native_ldflags_argv"
 else
     ext=
     cp "$sdk/bin/rxlean" "$work/package/"
