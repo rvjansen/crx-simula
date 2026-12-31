@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 tools=${TEXTTOOLS:-"$HOME/apps/TextTools"}
-export PATH="$tools:$PATH"
+export PATH="$tools/oorexx:$PATH"
 copy=0
 for arg do
     shift

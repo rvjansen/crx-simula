@@ -52,7 +52,8 @@ function Pandoc(doc)
       -- Omit the browser toolbar.
     elseif block.t == 'Para' and stringify(block):match('^%%includesource=') then
       -- Give anonymous TextTools source files stable, space-free names.
-      local file, lang = stringify(block):match('^%%includesource=(.-):(%w+)%%$')
+      local caption, lang, file = stringify(block):match('^%%includesource=(.-):(%w+):?(.-)%%$')
+      if file == '' then file = caption end
       listing = listing + 1
       local name = chapter .. '-' .. listing .. '.' .. lang
       assert(os.rename(file, name))

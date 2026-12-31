@@ -13,7 +13,7 @@ bibliographies in sync with those records. A Markdown link such as
 
 Run from the repository root. The default installation places TextTools
 at `~/apps/TextTools` and ooRexx at `~/apps/oorexx_release/bin/rexx`.
-Set `TEXTTOOLS` and `OOREXX` to override those paths. Use ooRexx for
+Set `TEXTTOOLS` and `OOREXX` to override those paths. The driver loads preprocessors from `$TEXTTOOLS/oorexx`. Use ooRexx for
 the TextTools scripts even if another Rexx interpreter is on PATH.
 
 ```sh
