@@ -46,9 +46,9 @@ verify: test differential compat cim-corpus cim-compat seven ibmprobes
 	diff -u tests/compat/current.tsv build/compatibility.tsv
 	diff -u tests/compat/cim.tsv build/cim-compatibility.tsv
 
-build/compiler/simula.rxbin: simula.crexx
+build/compiler/simula.rxbin: simula.crexx Makefile
 	mkdir -p build/compiler
-	rxc -o build/compiler/simula simula
+	rxc -n -o build/compiler/simula simula
 	rxas-boot build/compiler/simula
 
 build/%.rxas: examples/%.sim $(SIMC)
@@ -163,6 +163,17 @@ else
 CREXX_SOURCE = $(shell sed -n 's/^CMAKE_HOME_DIRECTORY:INTERNAL=//p' "$(CREXX_BUILD)/CMakeCache.txt")
 endif
 
+# Ninja calls emcc directly, bypassing Homebrew's Python selection wrapper.
+# Search past Xcode's Python 3.9 while respecting an explicit SDK interpreter.
+WASI_PYTHON = $(shell IFS=:; for dir in $$PATH; do \
+	for py in "$$dir"/python3 "$$dir"/python3.1[0-9]; do \
+		if test -x "$$py" && "$$py" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then \
+			printf '%s' "$$py"; exit 0; \
+		fi; \
+	done; \
+done)
+wasi wasi-configure build/wasi/runner/vm/librxlean_forge_wasm.a build/wasi/simc.wasm: export EMSDK_PYTHON ?= $(WASI_PYTHON)
+
 .PHONY: wasi-compiler
 wasi-compiler: build/wasi/simc.wasm
 
@@ -182,10 +193,10 @@ wasi: wasi-compiler wasi-configure
 	cp build/wasi/runner/simrun.wasm build/wasi/
 	python3 wasi/package.py "$(CREXX_SOURCE)"
 
-build/wasi/simula.rxbin: simula.crexx wasi/frontend.awk
+build/wasi/simula.rxbin: simula.crexx wasi/frontend.awk Makefile
 	mkdir -p build/wasi
 	awk -f wasi/frontend.awk simula.crexx > build/wasi/simula.crexx
-	rxc -o build/wasi/simula.rxas build/wasi/simula.crexx
+	rxc -n -o build/wasi/simula.rxas build/wasi/simula.crexx
 	rxas-boot build/wasi/simula
 
 build/wasi/simc.wasm: build/wasi/simula.rxbin wasi/emcc.sh wasi/unsupported.c $(WASM_RUNTIME)
