@@ -26,7 +26,7 @@ build/compiler/simc.rxbin: build/compiler/simc.crexx build/compiler/simula.rxbin
 	rxas-boot build/compiler/simc
 
 # Keep downloaded SDKs, packaged toolchains and unrelated work in build/.
-TEST_STEMS := 1047 bad bounds cards concat-fixed env-ebcdic forced solve-ebcdic
+TEST_STEMS := 1047 bad bounds missing-open cards concat-fixed env-ebcdic forced solve-ebcdic
 BUILD_STEMS := simc simula check $(TEST_STEMS) $(basename $(notdir $(wildcard examples/*.sim tests/*.sim)))
 
 .PHONY: clean
@@ -37,7 +37,7 @@ clean:
 	@$(RM) simc simc.exe build/compiler/simc.crexx build/compiler/simc.crexx.tmp build/compiler/simc.rxas build/compiler/simc.rxbin build/compiler/simula.rxas build/compiler/simula.rxbin
 	@rmdir build/compiler 2>/dev/null || true
 	@$(RM) $(foreach ext,rxas rxbin actual expected,$(addsuffix .$(ext),$(addprefix build/,$(BUILD_STEMS))))
-	@$(RM) $(addprefix build/,$(addsuffix .sim,$(TEST_STEMS))) build/bounds.log build/error.log
+	@$(RM) $(addprefix build/,$(addsuffix .sim,$(TEST_STEMS))) build/bounds.log build/missing-open.log build/error.log
 	@$(RM) build/compatibility.tsv build/cim-compatibility.tsv build/ibm.txt build/jes2.txt build/petstore-jes.txt build/petrush-jes.txt
 	@rmdir build 2>/dev/null || true
 

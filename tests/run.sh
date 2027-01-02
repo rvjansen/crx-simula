@@ -213,6 +213,12 @@ rxas build/bounds
 if rxvm build/bounds >build/bounds.log 2>&1; then exit 1; fi
 grep -q OUT_OF_RANGE build/bounds.log
 echo 'PASS runtime bounds check'
+echo 'BEGIN REF(INFILE) F; F :- NEW INFILE("build/missing-directory/input.txt"); F.OPEN(BLANKS(132)) END' >build/missing-open.sim
+./simc build/missing-open.sim
+rxas build/missing-open
+if rxvm build/missing-open >build/missing-open.log 2>&1; then exit 1; fi
+grep -Fq 'Cannot open file: build/missing-directory/input.txt' build/missing-open.log
+echo 'PASS missing input file diagnostic'
 check tests/name.sim '79224'
 check tests/sets.sim '310'
 check tests/events.sim '2121!'

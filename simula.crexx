@@ -8421,15 +8421,19 @@ filestatement: procedure expose tok
     call emit 'fopen' h || ',' || path || ',' || tmp
     call emit 'ine' tmp || ',' || h || ',0'
     opened = fresh('L')
+    if success <> '' then call emit 'copy' success || ',' || tmp
+    validhandle = fresh('L')
+    call emit 'brt' validhandle || ',' || tmp
     if success <> '' then do
-      call emit 'copy' success || ',' || tmp
-      validhandle = fresh('L')
-      call emit 'brt' validhandle || ',' || tmp
       call emit 'attrseti g53,' || obj || ',0'
       call emit 'br' opened
-      call emit validhandle || ':'
     end
-    else call emit 'ichkrng' tmp || ',1,1'
+    else do
+      call emit 'sayx "Cannot open file: "'
+      call emit 'say' path
+      call emit 'exit 1'
+    end
+    call emit validhandle || ':'
     call emit 'attrseti g41,' || obj || ',' || h
     call emit 'attrseti g54,' || obj || ',1'
     call emit 'attrseti g55,' || obj || ',1'
